@@ -1,0 +1,91 @@
+@font-face {
+  font-family: "Libron";
+  src: url("/fonts/Libron-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libron";
+  src: url("/fonts/Libron-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libron";
+  src: url("/fonts/Libron-Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libron";
+  src: url("/fonts/Libron-BoldItalic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  color: #f5f5f5;
+  background: #171717;
+  font-family: "Libron", Georgia, serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-width: 20rem;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: #171717;
+}
+
+.page-heading {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  padding: 2rem;
+  text-align: center;
+}
+
+.page-heading h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.page-content {
+  width: min(100% - 3rem, 48rem);
+  margin: 0 auto;
+  padding-bottom: 5rem;
+}
+
+.entry-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-list a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}

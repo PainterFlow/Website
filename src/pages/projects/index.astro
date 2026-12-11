@@ -1,0 +1,16 @@
+---
+import { getCollection } from "astro:content";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+
+const projects = (await getCollection("projects")).sort((a, b) => a.id.localeCompare(b.id));
+---
+
+<SiteLayout title="Projects">
+  {projects.length > 0 && (
+    <ul class="entry-list">
+      {projects.map((project) => (
+        <li><a href={`/projects/${project.id}/`}>{project.data.title}</a></li>
+      ))}
+    </ul>
+  )}
+</SiteLayout>
