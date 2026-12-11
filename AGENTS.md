@@ -28,7 +28,7 @@ Treat these as the current product notes, not as finished requirements. Ask the 
 ## Content and build plan
 
 - Astro with Markdown is the current framework candidate. Do not treat it as a final choice until the hosting investigation is complete.
-- The current deployment idea is to generate static site files and publish them with GitHub Actions to GitHub Pages. Check current hosting requirements and limits before relying on the older notes.
+- The current deployment idea is GitHub Pages with a static build published by GitHub Actions. If selected, the deployed files must be static. Browser-side JavaScript and interactive components are allowed, but GitHub Pages will not run Astro server routes or other server code. Check current hosting requirements and limits before relying on this plan.
 - The intended generated output folder is `dist/` if it fits the selected build setup.
 - A backlog idea proposes keeping each project's website content in a `blob/` folder in that project's own GitHub repository. Do not build around this idea until the user chooses it.
 - The Markdown renderer should support lists, italic, bold, underline, strikethrough, headings through level four, inline HTML, code blocks, inline code, tables, hyperlinks, images, and video embeds. The notes also request dividers, em dashes, spoilers, named text effects, arrows, small gray text, and GitHub-style notes or warnings. Confirm syntax and scope before implementing custom Markdown extensions.
