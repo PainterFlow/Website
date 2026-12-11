@@ -32,6 +32,21 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 
 Media mentions accept root-relative paths and HTTP or HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 
+For reusable media, add entries to `md-files/md-media.yml`.
+
+```yaml
+images:
+  blobui-settings:
+    src: /images/blobui-settings.webp
+    alt: BlobUI settings panel
+videos:
+  blobui-tour:
+    src: /videos/blobui-tour.mp4
+    title: BlobUI settings tour
+```
+
+Write `@blobui-settings` or `@blobui-tour` in a post or project to embed the corresponding file. IDs are case-sensitive and can contain letters, digits, hyphens and underscores. Each ID must start with a letter or digit and be unique across both sections. Unknown mentions stay as text. Use `alt: ""` for a decorative image.
+
 Start a blockquote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to create a GitHub-style alert.
 
 ```markdown
