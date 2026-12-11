@@ -1,0 +1,97 @@
+<article class="markdown-article">
+  <slot />
+</article>
+
+<script>
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>(".md-spoiler > button");
+    const content = button?.nextElementSibling;
+    if (!button || !(content instanceof HTMLElement)) return;
+
+    content.hidden = !content.hidden;
+    button.setAttribute("aria-expanded", String(!content.hidden));
+    button.textContent = content.hidden ? "Show spoiler" : "Hide spoiler";
+  });
+</script>
+
+<style is:global>
+  .markdown-article {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-article :is(img, video, iframe) {
+    max-width: 100%;
+  }
+
+  .markdown-article img {
+    height: auto;
+  }
+
+  .md-video-frame {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
+  }
+
+  .markdown-article pre {
+    overflow: auto;
+    padding: 1rem;
+  }
+
+  .markdown-article table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  .markdown-article :is(th, td) {
+    padding: 0.3rem 0.75rem;
+    border-bottom: 1px solid #525252;
+  }
+
+  .markdown-article :is(blockquote, .md-alert) {
+    margin-inline: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid #8a8a8a;
+  }
+
+  .markdown-article .md-alert-note { border-color: #82b8e4; }
+  .markdown-article .md-alert-tip { border-color: #8dbf91; }
+  .markdown-article .md-alert-important { border-color: #bf9b78; }
+  .markdown-article .md-alert-warning { border-color: #e4ba70; }
+  .markdown-article .md-alert-caution { border-color: #ed9696; }
+
+  .md-alert-label {
+    font-weight: bold;
+    margin-bottom: 0.25rem;
+  }
+
+  .md-muted {
+    color: #b6b6b6;
+  }
+
+  .md-spoiler button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .md-effect-glitch {
+    display: inline-block;
+    text-decoration: underline dashed;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .md-effect-glitch {
+      animation: md-glitch 2.5s steps(1, end) infinite;
+    }
+
+    @keyframes md-glitch {
+      0%, 96%, 100% { transform: none; }
+      92% { transform: translateX(0.06em) skewX(-8deg); }
+      94% { transform: translateX(-0.04em); }
+    }
+  }
+</style>

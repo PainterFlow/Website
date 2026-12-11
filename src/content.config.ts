@@ -1,15 +1,33 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 
+const postFiles = glob({ base: "./md-files/posts", pattern: "**/*.md" });
+
 const posts = defineCollection({
-  loader: glob({ base: "./src/content/posts", pattern: "**/*.md" }),
+  loader: {
+    ...postFiles,
+    load(context) {
+      const { logger } = context;
+      return postFiles.load({
+        ...context,
+        logger: Object.assign(Object.create(logger), {
+          warn(message: string) {
+            // An empty posts collection is valid. Keep the glob loader's watcher active.
+            if (!message.startsWith('No files found matching "**/*.md" in directory ')) {
+              logger.warn(message);
+            }
+          },
+        }),
+      });
+    },
+  },
   schema: z.object({
     title: z.string(),
   }),
 });
 
 const projects = defineCollection({
-  loader: glob({ base: "./src/content/projects", pattern: "**/*.md" }),
+  loader: glob({ base: "./md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
   }),

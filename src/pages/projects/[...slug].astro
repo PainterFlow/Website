@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
 export async function getStaticPaths() {
@@ -16,7 +17,7 @@ const { Content } = await render(project);
 ---
 
 <SiteLayout title={project.data.title}>
-  <article>
+  <MarkdownArticle>
     <Content />
-  </article>
+  </MarkdownArticle>
 </SiteLayout>

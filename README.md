@@ -1,2 +1,40 @@
 # painterflow.github.io
 My Own Website
+
+## Writing posts and projects
+
+Put each post in `md-files/posts/` and each project in `md-files/projects/`.
+Give each file a `title` in YAML frontmatter. For example, `md-files/posts/first-post.md` becomes `/posts/first-post/`.
+
+```markdown
+---
+title: First post
+---
+
+This is the body of the post.
+```
+
+Use standard Markdown for bullets, emphasis, headings, links, images and code. Astro also supports GitHub-flavored Markdown tables and strikethrough. Inline HTML works in repository-authored content. [Astro Markdown guide](https://docs.astro.build/en/guides/markdown-content/)
+
+| Syntax | Result |
+| --- | --- |
+| `++underlined++` or `<u>underlined</u>` | Underlined text |
+| `---` on its own line after a blank line | Divider |
+| `--` | Em dash |
+| `\|\| spoiler \|\|` | Click or press Enter to reveal the spoiler |
+| `[glitchy text]{glitch}` | Glitch effect |
+| `->`, `--->`, `——->`, `<->`, `<=>`, `...` | →, ⟶, ⟶, ↔, ⇔, … |
+| `-# Smaller text` | Small gray paragraph |
+| `@[Image description](/images/example.webp)` | Image with alt text |
+| `@[Video title](/videos/example.mp4)` | Video player |
+
+`glitch` is the available text effect. Use plain text inside the custom inline markers. Use inline code to show the markers literally.
+
+Media mentions accept root-relative paths and HTTP or HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
+
+Start a blockquote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to create a GitHub-style alert.
+
+```markdown
+> [!NOTE]
+> Add the alert text here.
+```

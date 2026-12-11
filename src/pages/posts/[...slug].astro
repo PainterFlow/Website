@@ -1,9 +1,11 @@
 ---
-import { getCollection, render } from "astro:content";
+import { render } from "astro:content";
+import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { getPosts } from "../../markdown/posts";
 
 export async function getStaticPaths() {
-  const posts = await getCollection("posts");
+  const posts = await getPosts();
 
   return posts.map((post) => ({
     params: { slug: post.id },
@@ -16,7 +18,7 @@ const { Content } = await render(post);
 ---
 
 <SiteLayout title={post.data.title}>
-  <article>
+  <MarkdownArticle>
     <Content />
-  </article>
+  </MarkdownArticle>
 </SiteLayout>
