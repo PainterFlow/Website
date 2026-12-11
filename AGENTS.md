@@ -45,6 +45,13 @@ These are the five tasks in the `Own Website` project query at the time this fil
 | General Plans | Planned | Record the site purpose, layout, pages, and content. |
 | Per-Project web src? | Backlog | Consider storing project page content in each project's repository under `blob/`. |
 
+## UI architecture
+
+- Build pages from reusable components and shared layouts.
+- Pass page content into components through props, slots, or data.
+- Keep posts and projects in Markdown instead of duplicating their page markup.
+- Use Astro components by default. Add React for a specific feature when it needs React-style interactivity.
+
 ## Development guidelines
 
 - Follow the user's intent. Explore the existing workspace before choosing an implementation. Ask about consequential behavior decisions when the notes do not settle them.
