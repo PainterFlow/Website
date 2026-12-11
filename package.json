@@ -1,0 +1,13 @@
+{
+  "name": "painterflow-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host localhost --port 3000 --strictPort",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^7.5.0"
+  }
+}
