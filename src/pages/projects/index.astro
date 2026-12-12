@@ -74,7 +74,11 @@ const projects = await getProjects();
     text-decoration: none;
   }
 
-  a:hover h2, a:focus-visible h2 {
+  a:hover {
+    opacity: 0.85;
+  }
+
+  a:focus-visible h2 {
     text-decoration: underline;
     text-underline-offset: .15em;
   }
