@@ -39,7 +39,7 @@ const projects = defineCollection({
         message: "Use a root-relative path or an HTTP or HTTPS URL for project previews.",
       }),
       alt: z.string(),
-    }).optional(),
+    }).or(z.string()).optional(),
   }),
 });
 
