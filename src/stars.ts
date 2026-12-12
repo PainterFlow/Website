@@ -17,7 +17,7 @@ function insideFace(x: number, y: number) {
 }
 
 // Each light profile occupies one layer of the WebGL texture array.
-function sprite(edge: string, halo: string, rays = 0) {
+function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06) {
   const flare = rays > 0;
   const image = document.createElement("canvas");
   image.width = image.height = 256;
@@ -40,7 +40,7 @@ function sprite(edge: string, halo: string, rays = 0) {
     pen.fillRect(-1, -1, 2, 2);
     pen.restore();
   }
-  light(1, flare ? 0.06 : 0.24);
+  light(1, flare ? coreRadius : 0.24);
   if (flare) {
     for (let i = 0; i < rays / 2; i++) {
       light(0.018, 0.12);
@@ -55,6 +55,7 @@ const white = sprite("#d5edff", "#89c8ff");
 const amber = sprite("#ffe5d4", "#ffb18b");
 const beacon = sprite("#d5eeff", "#70b9ff", 6);
 const pearl = sprite("#f8f9ff", "#ccdfff", 4);
+const glint = sprite("#f8fcff", "#93caff", 4, 0.075);
 const gold = sprite("#fff1e7", "#ffb989", 8);
 
 // Keep the brightest stars spread across both eyes and the smile.
@@ -66,9 +67,9 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | [number, number][];
+type Shape = "face" | Awaited<ReturnType<typeof elevenPoints>>;
 
-export async function elevenPoints(): Promise<[number, number][]> {
+export async function elevenPoints() {
   const font = "italic 320px Libron";
   await document.fonts.load(font, "11");
   const mask = document.createElement("canvas");
@@ -78,7 +79,11 @@ export async function elevenPoints(): Promise<[number, number][]> {
   const width = mask.width = Math.ceil(metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight);
   const height = mask.height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
   ctx.font = font;
-  ctx.fillText("11", metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+  const digitWidth = ctx.measureText("1").width;
+  const spacing = digitWidth * 0.8;
+  const left = metrics.actualBoundingBoxLeft + (metrics.width - spacing - digitWidth) / 2;
+  ctx.fillText("1", left, metrics.actualBoundingBoxAscent);
+  ctx.fillText("1", left + spacing, metrics.actualBoundingBoxAscent);
 
   const pixels = ctx.getImageData(0, 0, width, height).data;
   const scale = Math.max(width, height);
@@ -88,17 +93,27 @@ export async function elevenPoints(): Promise<[number, number][]> {
       points.push([(i % width - width / 2) / scale, (Math.floor(i / width) - height / 2) / scale]);
     }
   }
-  return points;
+  // Pixels are in row order. Use the right edge of the top row of the second digit.
+  const y = points[0][1];
+  let x = points[0][0];
+  for (const [u, v] of points) {
+    if (v !== y) break;
+    x = u;
+  }
+  const tips = [[x - spacing / scale, y, glint, 36], [x, y, glint, 36]] as const;
+  const tipPoints = points.filter(([, v]) => v < y + 0.07);
+  return { points, tips, tipPoints };
 }
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
-  const highlight = shape === "face" ? highlights[index] : undefined;
+  const highlight = shape === "face" ? highlights[index] : shape?.tips[index];
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (Array.isArray(shape)) {
-    const [u, v] = shape[Math.floor(Math.random() * shape.length)];
-    const scatter = () => size * 0.018 * (Math.random() + Math.random() - 1);
+  if (shape && shape !== "face") {
+    const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
+    const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
+    const scatter = () => highlight ? 0 : size * 0.018 * (Math.random() + Math.random() - 1);
     x = width / 2 + size * u + scatter();
     y = height / 2 + size * v + scatter();
   } else if (shape === "face") {
@@ -160,12 +175,13 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
 export type Star = ReturnType<typeof makeStar>;
 
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
-  const sprites = [ice, white, amber, beacon, pearl, gold];
+  const sprites = [ice, white, amber, beacon, pearl, gold, glint];
   let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
   let size = 0;
   let stars: Star[] = [];
+  const tipAnchors: Star[] = [];
   let positions = new Float32Array(0);
   const moving = new Set<number>();
   const reach = 170;
@@ -233,6 +249,11 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       positions[i * 2] = s.dx;
       positions[i * 2 + 1] = s.dy;
     }
+    tipAnchors.forEach((anchor, i) => {
+      const flare = stars[i];
+      positions[i * 2] = flare.dx = anchor.dx;
+      positions[i * 2 + 1] = flare.dy = anchor.dy;
+    });
     pushX = pushY = 0;
     return changed;
   }
@@ -282,14 +303,31 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     canvas.width = width * scale;
     canvas.height = height * scale;
     size = Math.min(width * 0.89, height * 0.70, 740);
-    const count = Math.round(size ** 2 / 32);
+    const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
+    tipAnchors.length = 0;
+    if (shape !== "face" && count > shape.tips.length) {
+      // Follow the nearest star in the digit, excluding the background and both flares.
+      const digits = stars.slice(shape.tips.length, count);
+      shape.tips.forEach((_, i) => {
+        const flare = stars[i];
+        const distance = (s: Star) => (s.x - flare.x) ** 2 + (s.y - flare.y) ** 2;
+        const anchor = digits.reduce((a, b) => distance(a) < distance(b) ? a : b);
+        tipAnchors.push(anchor);
+        flare.depth = anchor.depth;
+        flare.frequency = anchor.frequency;
+        flare.drift = anchor.drift;
+        flare.phase = anchor.phase;
+        flare.delay = anchor.delay;
+      });
+    }
     moving.clear();
     positions = new Float32Array(stars.length * 2);
     columns = Math.ceil(width / reach);
     cells.clear();
     stars.forEach((star, i) => {
+      if (i < tipAnchors.length) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
