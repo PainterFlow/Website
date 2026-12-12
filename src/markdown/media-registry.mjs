@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 
-export const mediaFile = new URL("../../md-files/md-media.yml", import.meta.url);
+export const mediaFile = new URL("../md-files/md-media.yml", import.meta.url);
 
 function isMapping(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

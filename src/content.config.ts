@@ -2,7 +2,7 @@ import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 import { mediaURL } from "./markdown/media-registry.mjs";
 
-const postFiles = glob({ base: "./md-files/posts", pattern: "**/*.md" });
+const postFiles = glob({ base: "./src/md-files/posts", pattern: "**/*.md" });
 
 const posts = defineCollection({
   loader: {
@@ -28,7 +28,7 @@ const posts = defineCollection({
 });
 
 const projects = defineCollection({
-  loader: glob({ base: "./md-files/projects", pattern: "**/*.md" }),
+  loader: glob({ base: "./src/md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
     description: z.string().optional(),
