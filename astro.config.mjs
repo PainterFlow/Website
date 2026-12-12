@@ -5,6 +5,19 @@ import { siteMarkdown } from "./src/markdown/site-markdown.mjs";
 
 export default defineConfig({
   output: "static",
+  vite: {
+    plugins: [{
+      name: "normalize-vite-watcher-errors",
+      apply: "serve",
+      configureServer({ config: { logger } }) {
+        // Vite passes watcher exceptions directly to Astro's string-only logger.
+        const logError = logger.error.bind(logger);
+        logger.error = (message, options) => {
+          logError(message?.stack ?? String(message), options);
+        };
+      },
+    }],
+  },
   integrations: [{
     name: "markdown-media",
     hooks: {

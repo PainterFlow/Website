@@ -1,8 +1,0 @@
-images:
-  preview-elephant:
-    src: https://developer.mozilla.org/shared-assets/images/examples/elephant.jpg
-    alt: An elephant at sunset
-videos:
-  preview-flowers:
-    src: https://developer.mozilla.org/shared-assets/videos/flower.mp4
-    title: A bee on a flower

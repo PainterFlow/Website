@@ -1,0 +1,17 @@
+images:
+  blobui:
+    src: /cdn/blobui.png
+    alt: BlobUI preferences with the Blob Pink accent color and custom theme controls
+  privat-projects:
+    src: /cdn/privat-projects.png
+    alt: A Windows status pill above a translucent command palette over Minecraft
+  vanilla-squared:
+    src: /cdn/vanilla-squared.png
+    alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
+  preview-elephant:
+    src: /cdn/elephant.jpg
+    alt: An elephant at sunset
+videos:
+  preview-flowers:
+    src: https://developer.mozilla.org/shared-assets/videos/flower.mp4
+    title: A bee on a flower

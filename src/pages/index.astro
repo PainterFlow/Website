@@ -1,18 +1,273 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro";
+import Arrow from "../components/Arrow.astro";
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { getProjects } from "../markdown/projects";
+
+const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
+const projects = await getProjects();
 ---
 
 <SiteLayout title="PainterFlow11">
-  <div slot="intro" class="intro">
+  <div slot="intro" id="top" class="intro">
     <div class="sky">
       <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
     </div>
+    <a class="skip" href="#work">Projects <Arrow direction="down" /></a>
+  </div>
+
+  <div slot="intro" id="work">
+    <nav aria-label="Main">
+      <a href="#top" aria-current="page">Home</a>
+      <a href="/projects/">Projects</a>
+      <a href="/posts/">Posts</a>
+      <a href="/socials/">Socials</a>
+    </nav>
+    <header>
+      <h1><span class="title-glitch">PainterFlow11</span></h1>
+      <p>I sometimes do cool things ;)</p>
+    </header>
+    <section>
+      <h2>Projects</h2>
+      {projects.map(({ id, title, description, preview }) => (
+        <article>
+          <div class="preview">
+            {preview?.type === "image" && (
+              <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
+                width={1280} height={720} loading="lazy" alt={preview.alt} />
+            )}
+            {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
+          </div>
+          <div>
+            <h3>{title}</h3>
+            <p>{description}</p>
+            {id !== "vanilla-squared" && (
+              <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+    <SiteFooter home />
   </div>
 </SiteLayout>
 
 <style>
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html) { scroll-behavior: smooth; }
+  }
+
   .intro {
+    position: relative;
     height: 200dvh;
+    margin-bottom: -100dvh;
+  }
+
+  .skip {
+    position: absolute;
+    top: 89dvh;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1rem;
+  }
+
+  #work {
+    position: relative;
+    width: min(90%, 72rem);
+    margin: auto;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem clamp(.8rem, 3vw, 2rem);
+    padding: 1.5rem 0;
+    font-size: .95rem;
+  }
+
+  nav { justify-content: center; border-bottom: 1px solid #333; }
+  a { color: #bcbcbc; text-decoration: none; }
+  a:hover, a[aria-current], article a { color: white; }
+  a[aria-current], article a:hover { text-decoration: underline; text-underline-offset: .5em; }
+  header { padding: clamp(4rem, 10vw, 9rem) 0; text-align: center; }
+  h1, h2, h3 { margin: 0; font-weight: 400; }
+  h1 { position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
+  h2 { font-size: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #333; }
+  h3 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
+  p { color: #bbb; font-size: 1.15rem; line-height: 1.55; }
+  article {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    align-items: center;
+    gap: 7%;
+    margin: clamp(2rem, 6vw, 5rem) 0;
+  }
+
+  .preview { min-width: 0; aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
+  img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  img { object-fit: cover; }
+
+  @media (min-width: 46rem) {
+    article:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
+    article:nth-of-type(even) .preview { order: 1; }
+  }
+  @media (width < 46rem) {
+    article { grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 4rem; }
+  }
+
+  /* Independent cycles let the glitch components drift into and out of overlap. */
+  .title-glitch {
+    display: inline-block;
+    position: relative;
+    left: 0;
+    top: 0;
+    opacity: 1;
+    --blobui-glitch-split-mask: linear-gradient(to bottom, #000 0 calc(50% - 1px), transparent calc(50% - 1px) calc(50% + 1px), #000 calc(50% + 1px) 100%);
+    animation:
+      blobui-glitch-jitter 6.7s steps(1, end) infinite,
+      blobui-glitch-flicker 4.9s steps(1, end) infinite,
+      blobui-glitch-chroma 9.2s steps(1, end) infinite,
+      blobui-glitch-seam 12.7s steps(1, end) infinite,
+      blobui-glitch-bold 15.1s steps(1, end) infinite;
+    text-shadow: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+    font-weight: inherit;
+    -webkit-text-stroke-color: currentColor;
+    -webkit-text-stroke-width: 0;
+  }
+
+  @keyframes blobui-glitch-jitter {
+    0%, 13%, 14.8%, 42.1%, 43.15%, 66.6%, 68.1%, 88%, 89.1%, 100% {
+      left: 0;
+      top: 0;
+    }
+
+    13.1% {
+      left: -2px;
+      top: 0;
+    }
+
+    13.65% {
+      left: 1px;
+      top: 0;
+    }
+
+    14.1% {
+      left: -1px;
+      top: -1px;
+    }
+
+    42.25% {
+      left: 1px;
+      top: 0;
+    }
+
+    42.75% {
+      left: -2px;
+      top: -1px;
+    }
+
+    66.75% {
+      left: -1px;
+      top: 0;
+    }
+
+    67.55% {
+      left: 2px;
+      top: 0;
+    }
+
+    88.2% {
+      left: 0;
+      top: 1px;
+    }
+
+    88.55% {
+      left: -1px;
+      top: 0;
+    }
+  }
+
+  @keyframes blobui-glitch-flicker {
+    0%, 21.4%, 24.8%, 51.1%, 52.9%, 79.65%, 81%, 100% {
+      opacity: 1;
+    }
+
+    21.55% {
+      opacity: 0.72;
+    }
+
+    22.8% {
+      opacity: 0.92;
+    }
+
+    23.2% {
+      opacity: 0.64;
+    }
+
+    51.2% {
+      opacity: 0.85;
+    }
+
+    51.45% {
+      opacity: 0.58;
+    }
+
+    79.9% {
+      opacity: 0.78;
+    }
+
+    80.7% {
+      opacity: 0.91;
+    }
+  }
+
+  @keyframes blobui-glitch-chroma {
+    0%, 19.4%, 23.3%, 37%, 40.1%, 71.5%, 75.6%, 100% {
+      text-shadow: none;
+    }
+
+    19.5%, 37.25%, 71.7% {
+      text-shadow: -4px 0 rgba(255, 35, 70, 0.55), 4px 0 rgba(0, 220, 255, 0.55), -2px 0 rgba(255, 35, 70, 0.98), 2px 0 rgba(0, 220, 255, 0.98), 0 0 7px rgba(0, 220, 255, 0.72);
+    }
+
+    20.1%, 38%, 72.35% {
+      text-shadow: 5px 0 rgba(255, 35, 70, 0.5), -5px 0 rgba(0, 220, 255, 0.5), 2px 0 rgba(255, 35, 70, 0.98), -2px 0 rgba(0, 220, 255, 0.98), 0 0 7px rgba(255, 35, 70, 0.62);
+    }
+
+    20.75%, 38.45%, 73.1% {
+      text-shadow: -6px 0 rgba(255, 35, 70, 0.52), 6px 0 rgba(0, 220, 255, 0.52), -3px 0 rgba(255, 35, 70, 1), 3px 0 rgba(0, 220, 255, 1), 0 0 9px rgba(0, 220, 255, 0.82);
+    }
+  }
+
+  @keyframes blobui-glitch-seam {
+    0%, 31%, 32.5%, 46.7%, 48.1%, 82.7%, 85%, 100% {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    31.1%, 46.8%, 82.8% {
+      -webkit-mask-image: var(--blobui-glitch-split-mask);
+      mask-image: var(--blobui-glitch-split-mask);
+    }
+  }
+
+  @keyframes blobui-glitch-bold {
+    0%, 25%, 28.5%, 64.6%, 66.8%, 90%, 92%, 100% {
+      font-weight: inherit;
+      -webkit-text-stroke-width: 0;
+    }
+
+    25.1%, 64.7%, 90.05% {
+      font-weight: 900;
+      -webkit-text-stroke-width: 0.3px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title-glitch { animation: none; }
   }
 
   .sky {

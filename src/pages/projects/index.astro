@@ -1,9 +1,9 @@
 ---
-import { getCollection } from "astro:content";
+import { getProjects } from "../../markdown/projects";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
-const projects = (await getCollection("projects")).sort((a, b) => a.id.localeCompare(b.id));
+const projects = await getProjects();
 ---
 
 <SiteLayout title="Projects">
@@ -12,13 +12,16 @@ const projects = (await getCollection("projects")).sort((a, b) => a.id.localeCom
     <h1>Projects</h1>
   </header>
   <ul>
-    {projects.map(({ id, data }) => (
+    {projects.map(({ id, title, description, preview }) => (
       <li>
         <a href={`/projects/${id}/`}>
-          <img src={data.image} alt="" width="320" height="200" />
           <div>
-            <h2>{data.title}</h2>
-            <p>{data.description}</p>
+            {preview?.type === "image" && <img src={preview.src} alt={preview.alt} width="320" height="180" />}
+            {preview?.type === "video" && <video src={preview.src} preload="metadata" muted playsinline aria-label={preview.alt} />}
+          </div>
+          <div>
+            <h2>{title}</h2>
+            <p>{description}</p>
           </div>
         </a>
       </li>
@@ -57,6 +60,7 @@ const projects = (await getCollection("projects")).sort((a, b) => a.id.localeCom
     gap: 1rem;
     list-style: none;
     padding: 0;
+    margin-bottom: 4rem;
   }
 
   a {
@@ -76,7 +80,8 @@ const projects = (await getCollection("projects")).sort((a, b) => a.id.localeCom
     background: #2b2b2b;
   }
 
-  img {
+  img, video {
+    display: block;
     width: 100%;
     height: auto;
     border-radius: 0.6rem;

@@ -78,10 +78,10 @@ The arrow samples are ->, --->, ——->, <->, and <=>. Three dots become ...
 
 ### Standard Markdown image
 
-![MDN logo](https://developer.mozilla.org/shared-assets/images/examples/favicon144.png)
+![MDN logo](/cdn/favicon144.png)
 
 ### Direct media mention
 
-@[Grapefruit slices](https://developer.mozilla.org/shared-assets/images/examples/grapefruit-slice.jpg)
+@[Grapefruit slices](/cdn/grapefruit-slice.jpg)
 
 [MDN image example](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/figure) and [MDN video example](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video).
