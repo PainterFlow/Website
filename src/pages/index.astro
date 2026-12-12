@@ -101,9 +101,6 @@ const projects = (await getCollection("projects")).sort((a, b) =>
   }
 
   nav { justify-content: center; border-bottom: 1px solid #333; }
-  a { color: #bcbcbc; text-decoration: none; }
-  a:hover, a[aria-current], article a { color: white; }
-  a[aria-current], article a:hover { text-decoration: underline; text-underline-offset: .5em; }
   header { padding: clamp(4rem, 10vw, 9rem) 0; text-align: center; }
   h1, h2, h3 { margin: 0; font-weight: 400; }
   h1 { position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
