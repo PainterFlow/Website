@@ -18,10 +18,12 @@ const { title } = Astro.props;
   </head>
   <body>
     <main>
-      <header class="page-heading">
-        <h1>{title}</h1>
-      </header>
-      <div class="page-content"><slot /></div>
+      <slot name="intro">
+        <header class="page-heading">
+          <h1>{title}</h1>
+        </header>
+      </slot>
+      {Astro.slots.has("default") && <div class="page-content"><slot /></div>}
     </main>
   </body>
 </html>

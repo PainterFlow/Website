@@ -2,4 +2,29 @@
 import SiteLayout from "../layouts/SiteLayout.astro";
 ---
 
-<SiteLayout title="PainterFlow11" />
+<SiteLayout title="PainterFlow11">
+  <div slot="intro" class="intro">
+    <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
+  </div>
+</SiteLayout>
+
+<style>
+  .intro {
+    height: 200dvh;
+  }
+
+  canvas {
+    position: sticky;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    background: black;
+  }
+</style>
+
+<script>
+  import { startStars } from "../stars";
+
+  startStars(document.querySelector("canvas")!);
+</script>
