@@ -171,6 +171,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const reach = 170;
   const cells = new Map<number, number[]>();
   let columns = 0;
+  let dragMultiplier = 1;
   let mouseX = Infinity, mouseY = Infinity, pushX = 0, pushY = 0;
   const skyLayer = canvas.parentElement!;
   const start = performance.now();
@@ -190,7 +191,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
 
   function updateMotion(dt: number) {
     const stroke = Math.hypot(pushX, pushY);
-    const strength = Math.min(1, 90 / (stroke || 1));
+    const strength = dragMultiplier * Math.min(1, 90 / (stroke || 1));
     const target = facePart(mouseX - width / 2, (mouseY - height / 2) * 2400 / size + 1720);
     if (stroke && Number.isFinite(mouseX)) {
       // Only resting stars in the pointer's cell and its neighbors can start moving.
@@ -302,6 +303,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
+    dragMultiplier = e.pointerType === "mouse" && (e.buttons & 1) ? 1.15 : 1;
     const y = e.clientY + (shape !== "face" ? scrollY : 0);
     if (Number.isFinite(mouseX)) {
       pushX += e.clientX - mouseX;
