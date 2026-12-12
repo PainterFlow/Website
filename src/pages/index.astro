@@ -39,9 +39,7 @@ const projects = await getProjects();
           <div>
             <h3>{title}</h3>
             <p>{description}</p>
-            {id !== "vanilla-squared" && (
-              <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
-            )}
+            <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
           </div>
         </article>
       ))}
