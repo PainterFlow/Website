@@ -2,5 +2,5 @@
 title: Vanilla Squared
 order: 3
 preview: vanilla-squared
-description: I work on the Java code and website for this Minecraft project.
+description: Vanilla Squared was my first ever actual project. It was a Minecraft Fabric mod + Website which I maintained for about 4-5 months. However I have now moved on to projects which have better development environments.
 ---

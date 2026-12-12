@@ -53,7 +53,9 @@ const projects = (await getCollection("projects")).sort((a, b) =>
           <div>
             <h3>{title}</h3>
             <p>{description}</p>
-            <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
+            {id !== "vanilla-squared" && (
+              <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
+            )}
           </div>
         </article>
       ))}

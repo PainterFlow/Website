@@ -1,5 +1,5 @@
 ---
-title: My Own Game
+title: Privat Projects
 order: 2
-description: I model assets in Blender and build the game in Unity.
+description: I have a variety of privat projects. Everything from a dynamic island on windows to my own game I am working on.
 ---
