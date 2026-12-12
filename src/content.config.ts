@@ -36,7 +36,7 @@ const projects = defineCollection({
       type: z.enum(["image", "video"]),
       src: z.string(),
       alt: z.string(),
-    }).optional(),
+    }).or(z.string()).optional(),
   }),
 });
 
