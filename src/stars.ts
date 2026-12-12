@@ -66,20 +66,41 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | "spiral";
+type Shape = "face" | [number, number][];
+
+export async function elevenPoints(): Promise<[number, number][]> {
+  const font = "italic 320px Libron";
+  await document.fonts.load(font, "11");
+  const mask = document.createElement("canvas");
+  const ctx = mask.getContext("2d")!;
+  ctx.font = font;
+  const metrics = ctx.measureText("11");
+  const width = mask.width = Math.ceil(metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight);
+  const height = mask.height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
+  ctx.font = font;
+  ctx.fillText("11", metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
+
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const scale = Math.max(width, height);
+  const points: [number, number][] = [];
+  for (let i = 0; i < width * height; i++) {
+    if (pixels[i * 4 + 3] > 127) {
+      points.push([(i % width - width / 2) / scale, (Math.floor(i / width) - height / 2) / scale]);
+    }
+  }
+  return points;
+}
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
   const highlight = shape === "face" ? highlights[index] : undefined;
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (shape === "spiral") {
-    const t = Math.random();
-    const angle = 4 * Math.PI * t - 0.6;
-    const distance = size * (0.035 + 0.45 * t);
-    const scatter = () => size * 0.047 * (Math.random() + Math.random() - 1);
-    x = width / 2 + distance * Math.cos(angle) + scatter();
-    y = height / 2 + distance * Math.sin(angle) + scatter();
+  if (Array.isArray(shape)) {
+    const [u, v] = shape[Math.floor(Math.random() * shape.length)];
+    const scatter = () => size * 0.018 * (Math.random() + Math.random() - 1);
+    x = width / 2 + size * u + scatter();
+    y = height / 2 + size * v + scatter();
   } else if (shape === "face") {
     if (highlight) {
       [x, y] = highlight;
@@ -227,7 +248,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
-    const progress = motion.matches || shape === "spiral" ? 0 : burst === null
+    const progress = motion.matches || shape !== "face" ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
     const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
@@ -281,7 +302,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
-    const y = e.clientY + (shape === "spiral" ? scrollY : 0);
+    const y = e.clientY + (shape !== "face" ? scrollY : 0);
     if (Number.isFinite(mouseX)) {
       pushX += e.clientX - mouseX;
       pushY += y - mouseY;
@@ -292,7 +313,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
 
   motion.addEventListener("change", refresh);
-  if (shape === "spiral") {
+  if (shape !== "face") {
     window.addEventListener("scroll", refresh);
     return;
   }

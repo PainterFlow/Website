@@ -29,8 +29,9 @@ const projects = await getProjects();
 </SiteLayout>
 
 <script>
-  import { startStars } from "../../stars";
-  startStars(document.querySelector(".sky canvas")!, "spiral");
+  import { elevenPoints, startStars } from "../../stars";
+  const canvas = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
+  elevenPoints().then(points => startStars(canvas, points));
 </script>
 
 <style>
