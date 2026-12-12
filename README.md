@@ -3,8 +3,8 @@ My Own Website
 
 ## Writing posts and projects
 
-Put each post in `md-files/posts/` and each project in `md-files/projects/`.
-Give each file a `title` in YAML frontmatter. For example, `md-files/posts/first-post.md` becomes `/posts/first-post/`.
+Put each post in `src/md-files/posts/` and each project in `src/md-files/projects/`.
+Give each file a `title` in YAML frontmatter. For example, `src/md-files/posts/first-post.md` becomes `/posts/first-post/`.
 
 ```markdown
 ---
@@ -25,19 +25,20 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 | `[glitchy text]{glitch}` | Glitch effect |
 | `->`, `--->`, `——->`, `<->`, `<=>`, `...` | →, ⟶, ⟶, ↔, ⇔, … |
 | `-# Smaller text` | Small gray paragraph |
-| `@[Image description](/images/example.webp)` | Image with alt text |
+| `@[Image description](/cdn/example.webp)` | Image with alt text |
 | `@[Video title](/videos/example.mp4)` | Video player |
 
 `glitch` is the available text effect. Use plain text inside the custom inline markers. Use inline code to show the markers literally.
 
 Media mentions accept root-relative paths and HTTP or HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 
-For reusable media, add entries to `md-files/md-media.yml`.
+Store images in `public/cdn/` and use `/cdn/` paths in `src/md-files/md-media.yml`.
+Set `preview: blobui-settings` in project front matter to reuse the image and alt text below on the homepage.
 
 ```yaml
 images:
   blobui-settings:
-    src: /images/blobui-settings.webp
+    src: /cdn/blobui-settings.webp
     alt: BlobUI settings panel
 videos:
   blobui-tour:

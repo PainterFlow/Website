@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 
-export const mediaFile = new URL("../../md-files/md-media.yml", import.meta.url);
+export const mediaFile = new URL("../md-files/md-media.yml", import.meta.url);
 
 function isMapping(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -14,8 +14,8 @@ export function mediaURL(src) {
     : undefined;
 }
 
-export function readMedia() {
-  const registry = parse(readFileSync(mediaFile, "utf8")) ?? {};
+export function readMedia(source = readFileSync(mediaFile, "utf8")) {
+  const registry = parse(source) ?? {};
   if (!isMapping(registry) || Object.keys(registry).some((key) => key !== "images" && key !== "videos")) {
     throw new Error("md-media.yml expects images and videos mappings.");
   }

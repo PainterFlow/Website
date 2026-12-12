@@ -2,10 +2,19 @@
 import SiteLayout from "../layouts/SiteLayout.astro";
 import Arrow from "../components/Arrow.astro";
 import { getCollection } from "astro:content";
+import { readMedia } from "../markdown/media-registry.mjs";
 
+import registry from "../md-files/md-media.yml?raw";
+
+const media = new Map(readMedia(registry));
 const projects = (await getCollection("projects")).sort((a, b) =>
   (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || a.id.localeCompare(b.id)
-);
+).map(({ id, data: { title, description, preview } }) => {
+  if (typeof preview !== "string") return { id, title, description, preview };
+  const entry = media.get(preview);
+  if (!entry) throw new Error(`Unknown preview for ${id}: ${preview}`);
+  return { id, title, description, preview: { ...entry, alt: entry.label } };
+});
 ---
 
 <SiteLayout title="PainterFlow11">
@@ -29,7 +38,7 @@ const projects = (await getCollection("projects")).sort((a, b) =>
     </header>
     <section>
       <h2>Projects</h2>
-      {projects.map(({ id, data: { title, description, preview } }) => (
+      {projects.map(({ id, title, description, preview }) => (
         <article>
           <div class="preview">
             {preview?.type === "image" && <img loading="lazy" src={preview.src} alt={preview.alt} />}
@@ -103,8 +112,9 @@ const projects = (await getCollection("projects")).sort((a, b) =>
     margin: clamp(2rem, 6vw, 5rem) 0;
   }
 
-  .preview { aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
+  .preview { min-width: 0; aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
   img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  img { object-fit: cover; }
   footer { border-top: 1px solid #333; }
   footer a:first-child { margin-right: auto; }
 
