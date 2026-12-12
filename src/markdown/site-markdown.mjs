@@ -1,9 +1,6 @@
 import { mediaURL } from "./media-registry.mjs";
 
 const symbols = new Map([
-  ["<->", "↔"],
-  ["<=>", "⇔"],
-  ["->", "→"],
   ["--", "—"],
   ["...", "…"],
 ]);
@@ -26,6 +23,22 @@ const element = (tagName, properties, children = []) => ({
   type: "element", tagName, properties, children,
 });
 
+const arrows = {
+  "->": ["Right arrow", "M4 12h16m-7-7 7 7-7 7"],
+  "<->": ["Bidirectional arrow", "M2 12h20M8 6l-6 6 6 6m8-12 6 6-6 6"],
+  "<=>": ["Double bidirectional arrow", "M1 12l7-7v4h8V5l7 7-7 7v-4H8v4Z"],
+};
+
+function arrowIcon(token) {
+  const [label, d] = arrows[token] ?? ["Long right arrow", "M3 12h30m-7-7 7 7-7 7"];
+  const width = arrows[token] ? 24 : 36;
+  return element("svg", {
+    role: "img", ariaLabel: label, viewBox: `0 0 ${width} 24`,
+    width: `${width / 20}em`, height: "1.2em", style: "vertical-align: -.22em",
+    fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round",
+  }, [element("path", { d })]);
+}
+
 function inlineNodes(value, registry) {
   if (!value) return [];
   const nodes = [];
@@ -47,7 +60,7 @@ function inlineNodes(value, registry) {
     } else if (media) {
       nodes.push(mediaElement(media) ?? text(token));
     } else {
-      nodes.push(text(symbols.get(token) ?? (token.endsWith(">") ? "⟶" : token)));
+      nodes.push(token.endsWith(">") ? arrowIcon(token) : text(symbols.get(token) ?? token));
     }
     end = match.index + token.length;
   }
@@ -148,6 +161,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
+    version: 2,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {
