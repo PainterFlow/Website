@@ -59,11 +59,20 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-function makeStar(face: boolean, width: number, height: number, size: number, index: number) {
-  const highlight = face ? highlights[index] : undefined;
+type Shape = "face" | "spiral";
+
+function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
+  const highlight = shape === "face" ? highlights[index] : undefined;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (face) {
+  if (shape === "spiral") {
+    const t = Math.random();
+    const angle = 4 * Math.PI * t - 0.6;
+    const distance = size * (0.035 + 0.45 * t);
+    const scatter = () => size * 0.047 * (Math.random() + Math.random() - 1);
+    x = width / 2 + distance * Math.cos(angle) + scatter();
+    y = height / 2 + distance * Math.sin(angle) + scatter();
+  } else if (shape === "face") {
     if (highlight) {
       [x, y] = highlight;
     } else {
@@ -91,33 +100,33 @@ function makeStar(face: boolean, width: number, height: number, size: number, in
   const speed = Math.hypot(width, height) * (0.65 + Math.random());
   const tint = Math.random();
   const scale = Math.min(1.25, Math.max(0.65, Math.sqrt(width * height / 1500000)));
-  const radius = highlight ? highlight[3] * size / 420 : scale * (face
+  const radius = highlight ? highlight[3] * size / 420 : scale * (shape
     ? 1.9 + 3.4 * Math.random() ** 2 + 7 * Math.random() ** 48
     : 1.45 + 2.4 * Math.random() ** 3);
   const mass = Math.min(1, Math.max(0, ((highlight ? radius / 5.25 : radius / 2) - 1) / 13));
   const depth = Math.random();
-  const returnRate = face && !highlight ? 1.53 - 0.15 * depth : 1.48;
+  const returnRate = shape && !highlight ? 1.53 - 0.15 * depth : 1.48;
   const decayRate = returnRate * 2.3 / Math.sqrt(0.65 + 1.75 * mass ** 2 * (3 - 2 * mass));
   return {
-    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (face ? 0.79 : 0.55) ? white : ice),
+    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? white : ice),
     radius,
     x, y, dx: 0, dy: 0,
     driftX: 0, driftY: 0,
     returnRate, decayRate, travelScale: 1 / (decayRate - returnRate),
     frequency: 0.22 + depth * 0.28, drift: 2 + depth * 5,
     delay: 0.48 * x / width + depth * 0.24,
-    sensitivity: (highlight ? 0.1 : face ? 0.3 : 0.025) * (1 + 0.2 * depth),
+    sensitivity: (highlight ? 0.1 : shape ? 0.3 : 0.025) * (1 + 0.2 * depth),
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     phase: Math.random() * Math.PI * 2,
     depth,
-    brightness: highlight ? 1 : face ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
+    brightness: highlight ? 1 : shape ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
   };
 }
 
 export type Star = ReturnType<typeof makeStar>;
 
-export function startStars(canvas: HTMLCanvasElement) {
+export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [ice, white, amber, beacon, pearl, gold];
   let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -203,7 +212,7 @@ export function startStars(canvas: HTMLCanvasElement) {
     if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
-    const progress = motion.matches ? 0 : burst === null
+    const progress = motion.matches || shape === "spiral" ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
     const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
@@ -238,7 +247,7 @@ export function startStars(canvas: HTMLCanvasElement) {
     const size = Math.min(width * 0.89, height * 0.70, 740);
     const count = Math.round(size ** 2 / 32);
     const sky = Math.min(12000, Math.round(width * height / 155));
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count, width, height, size, i));
+    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
     moving.clear();
     positions = new Float32Array(stars.length * 2);
     columns = Math.ceil(width / reach);
@@ -257,14 +266,21 @@ export function startStars(canvas: HTMLCanvasElement) {
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
+    const y = e.clientY + (shape === "spiral" ? scrollY : 0);
     if (Number.isFinite(mouseX)) {
       pushX += e.clientX - mouseX;
-      pushY += e.clientY - mouseY;
+      pushY += y - mouseY;
     }
     mouseX = e.clientX;
-    mouseY = e.clientY;
+    mouseY = y;
   });
   canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
+
+  motion.addEventListener("change", refresh);
+  if (shape === "spiral") {
+    window.addEventListener("scroll", refresh);
+    return;
+  }
 
   function disperse(event: Event) {
     if (released || scrollY > 0 || motion.matches || !event.cancelable) return;
@@ -296,5 +312,4 @@ export function startStars(canvas: HTMLCanvasElement) {
     previousY = scrollY;
     refresh();
   });
-  motion.addEventListener("change", refresh);
 }

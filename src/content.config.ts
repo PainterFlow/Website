@@ -30,6 +30,8 @@ const projects = defineCollection({
   loader: glob({ base: "./md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
+    description: z.string(),
+    image: z.string(),
   }),
 });
 
