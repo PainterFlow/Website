@@ -1,18 +1,131 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro";
+import { getCollection } from "astro:content";
+
+const projects = (await getCollection("projects")).sort((a, b) =>
+  (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || a.id.localeCompare(b.id)
+);
 ---
 
 <SiteLayout title="PainterFlow11">
-  <div slot="intro" class="intro">
+  <div slot="intro" id="top" class="intro">
     <div class="sky">
       <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
     </div>
+    <a class="skip" href="#work">Projects ↓</a>
+  </div>
+
+  <div slot="intro" id="work">
+    <nav aria-label="Main">
+      <a href="#top" aria-current="page">Home</a>
+      <a href="/projects/">Projects</a>
+      <a href="/posts/">Posts</a>
+      <a href="/socials/">Socials</a>
+    </nav>
+    <header>
+      <h1 data-name="PainterFlow11">PainterFlow11</h1>
+      <p>I build apps, games and Minecraft projects.</p>
+    </header>
+    <section>
+      <h2>Projects</h2>
+      {projects.map(({ id, data: { title, description, preview } }) => (
+        <article>
+          <div class="preview">
+            {preview?.type === "image" && <img loading="lazy" src={preview.src} alt={preview.alt} />}
+            {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
+          </div>
+          <div>
+            <h3>{title}</h3>
+            <p>{description}</p>
+            <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project ↗</a>
+          </div>
+        </article>
+      ))}
+    </section>
+    <footer>
+      <a href="#top">PainterFlow11 ↑</a>
+      <a href="https://github.com/PainterFlow">GitHub ↗</a>
+      <a href="/socials/">Socials</a>
+      <a href="/footer/">Impressum</a>
+    </footer>
   </div>
 </SiteLayout>
 
 <style>
   .intro {
+    position: relative;
     height: 200dvh;
+    margin-bottom: -100dvh;
+  }
+
+  .skip {
+    position: absolute;
+    top: 89dvh;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1rem;
+  }
+
+  #work {
+    position: relative;
+    width: min(90%, 72rem);
+    margin: auto;
+  }
+
+  nav, footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem clamp(.8rem, 3vw, 2rem);
+    padding: 1.5rem 0;
+    font-size: .95rem;
+  }
+
+  nav { justify-content: center; border-bottom: 1px solid #333; }
+  a { color: #bcbcbc; text-decoration: none; }
+  a:hover, a[aria-current], article a { color: white; }
+  a[aria-current], article a:hover { text-decoration: underline; text-underline-offset: .5em; }
+  header { padding: clamp(4rem, 10vw, 9rem) 0; text-align: center; }
+  h1, h2, h3 { margin: 0; font-weight: 400; }
+  h1 { position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
+  h2 { font-size: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #333; }
+  h3 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
+  p { color: #bbb; font-size: 1.15rem; line-height: 1.55; }
+  article {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    align-items: center;
+    gap: 7%;
+    margin: clamp(2rem, 6vw, 5rem) 0;
+  }
+
+  .preview { aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
+  img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  footer { border-top: 1px solid #333; }
+  footer a:first-child { margin-right: auto; }
+
+  @media (min-width: 46rem) {
+    article:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
+    article:nth-of-type(even) .preview { order: 1; }
+  }
+  @media (width < 46rem) {
+    article { grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 4rem; }
+    footer a:first-child { width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    h1.visible::after {
+      content: attr(data-name);
+      position: absolute;
+      inset: 0;
+      color: #acdfff;
+      animation: glitch .38s steps(1) forwards;
+    }
+    @keyframes glitch {
+      0% { clip-path: inset(25% 0 55%); transform: translateX(.06em); }
+      35% { clip-path: inset(60% 0 25%); transform: translateX(-.05em); }
+      70% { clip-path: inset(38% 0 55%); transform: translateX(.03em); }
+      100% { opacity: 0; }
+    }
   }
 
   .sky {
@@ -52,4 +165,11 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   import { startStars } from "../stars";
 
   startStars(document.querySelector("canvas")!);
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add("visible");
+      observer.disconnect();
+    }
+  }, { threshold: 0.8 });
+  observer.observe(document.querySelector("h1")!);
 </script>
