@@ -21,6 +21,16 @@
     overflow-wrap: anywhere;
   }
 
+  .markdown-article a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .markdown-article a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   .markdown-article :is(img, video, iframe) {
     max-width: 100%;
   }

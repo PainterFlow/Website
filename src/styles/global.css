@@ -91,12 +91,7 @@ body {
   background-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-a:is(:hover, :focus-visible, [aria-current="page"]) {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.entry-list a {
+  color: inherit;
+  text-underline-offset: 0.2em;
 }
