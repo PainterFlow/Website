@@ -1,5 +1,6 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
+import { mediaURL } from "./markdown/media-registry.mjs";
 
 const postFiles = glob({ base: "./md-files/posts", pattern: "**/*.md" });
 
@@ -34,7 +35,9 @@ const projects = defineCollection({
     order: z.number().optional(),
     preview: z.object({
       type: z.enum(["image", "video"]),
-      src: z.string(),
+      src: z.string().refine((src) => Boolean(mediaURL(src)), {
+        message: "Use a root-relative path or an HTTP or HTTPS URL for project previews.",
+      }),
       alt: z.string(),
     }).optional(),
   }),
