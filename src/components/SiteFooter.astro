@@ -1,0 +1,30 @@
+---
+import Arrow from "./Arrow.astro";
+const { home = false } = Astro.props;
+---
+
+<footer>
+  <a href={home ? "#top" : "/"}>PainterFlow11 {home && <Arrow direction="up" />}</a>
+  <a href="https://github.com/PainterFlow">GitHub <Arrow direction="up-right" /></a>
+  <a href="/socials/">Socials</a>
+  <a href="/footer/">Impressum</a>
+</footer>
+
+<style>
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem clamp(.8rem, 3vw, 2rem);
+    padding: 1.5rem 0;
+    font-size: .95rem;
+    border-top: 1px solid #333;
+  }
+
+  a { color: #bcbcbc; text-decoration: none; }
+  a:hover { color: white; }
+  a:first-child { margin-right: auto; }
+
+  @media (width < 46rem) {
+    a:first-child { width: 100%; }
+  }
+</style>

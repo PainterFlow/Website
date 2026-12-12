@@ -17,7 +17,7 @@ function insideFace(x: number, y: number) {
 }
 
 // Each light profile occupies one layer of the WebGL texture array.
-function sprite(edge: string, halo: string, rays = 0) {
+function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06) {
   const flare = rays > 0;
   const image = document.createElement("canvas");
   image.width = image.height = 256;
@@ -40,7 +40,7 @@ function sprite(edge: string, halo: string, rays = 0) {
     pen.fillRect(-1, -1, 2, 2);
     pen.restore();
   }
-  light(1, flare ? 0.06 : 0.24);
+  light(1, flare ? coreRadius : 0.24);
   if (flare) {
     for (let i = 0; i < rays / 2; i++) {
       light(0.018, 0.12);
@@ -55,6 +55,7 @@ const white = sprite("#d5edff", "#89c8ff");
 const amber = sprite("#ffe5d4", "#ffb18b");
 const beacon = sprite("#d5eeff", "#70b9ff", 6);
 const pearl = sprite("#f8f9ff", "#ccdfff", 4);
+const glint = sprite("#f8fcff", "#93caff", 4, 0.075);
 const gold = sprite("#fff1e7", "#ffb989", 8);
 
 // Keep the brightest stars spread across both eyes and the smile.
@@ -66,12 +67,56 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-function makeStar(face: boolean, width: number, height: number, size: number, index: number) {
-  const highlight = face ? highlights[index] : undefined;
+type Shape = "face" | Awaited<ReturnType<typeof elevenPoints>>;
+
+export async function elevenPoints() {
+  const font = "italic 320px Libron";
+  await document.fonts.load(font, "11");
+  const mask = document.createElement("canvas");
+  const ctx = mask.getContext("2d")!;
+  ctx.font = font;
+  const metrics = ctx.measureText("11");
+  const width = mask.width = Math.ceil(metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight);
+  const height = mask.height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
+  ctx.font = font;
+  const digitWidth = ctx.measureText("1").width;
+  const spacing = digitWidth * 0.8;
+  const left = metrics.actualBoundingBoxLeft + (metrics.width - spacing - digitWidth) / 2;
+  ctx.fillText("1", left, metrics.actualBoundingBoxAscent);
+  ctx.fillText("1", left + spacing, metrics.actualBoundingBoxAscent);
+
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const scale = Math.max(width, height);
+  const points: [number, number][] = [];
+  for (let i = 0; i < width * height; i++) {
+    if (pixels[i * 4 + 3] > 127) {
+      points.push([(i % width - width / 2) / scale, (Math.floor(i / width) - height / 2) / scale]);
+    }
+  }
+  // Pixels are in row order. Use the right edge of the top row of the second digit.
+  const y = points[0][1];
+  let x = points[0][0];
+  for (const [u, v] of points) {
+    if (v !== y) break;
+    x = u;
+  }
+  const tips = [[x - spacing / scale, y, glint, 36], [x, y, glint, 36]] as const;
+  const tipPoints = points.filter(([, v]) => v < y + 0.07);
+  return { points, tips, tipPoints };
+}
+
+function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
+  const highlight = shape === "face" ? highlights[index] : shape?.tips[index];
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (face) {
+  if (shape && shape !== "face") {
+    const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
+    const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
+    const scatter = () => highlight ? 0 : size * 0.018 * (Math.random() + Math.random() - 1);
+    x = width / 2 + size * u + scatter();
+    y = height / 2 + size * v + scatter();
+  } else if (shape === "face") {
     if (highlight) {
       [x, y] = highlight;
     } else {
@@ -102,45 +147,47 @@ function makeStar(face: boolean, width: number, height: number, size: number, in
   const speed = Math.hypot(width, height) * (0.65 + Math.random());
   const tint = Math.random();
   const scale = Math.min(1.25, Math.max(0.65, Math.sqrt(width * height / 1500000)));
-  const radius = highlight ? highlight[3] * size / 420 : scale * (face
+  const radius = highlight ? highlight[3] * size / 420 : scale * (shape
     ? 1.9 + 3.4 * Math.random() ** 2 + 7 * Math.random() ** 48
     : 1.45 + 2.4 * Math.random() ** 3);
   const mass = Math.min(1, Math.max(0, ((highlight ? radius / 5.25 : radius / 2) - 1) / 13));
   const depth = Math.random();
-  const returnRate = face && !highlight ? 1.53 - 0.15 * depth : 1.48;
+  const returnRate = shape && !highlight ? 1.53 - 0.15 * depth : 1.48;
   const decayRate = returnRate * 2.3 / Math.sqrt(0.65 + 1.75 * mass ** 2 * (3 - 2 * mass));
   return {
+    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? white : ice),
     part,
-    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (face ? 0.79 : 0.55) ? white : ice),
     radius,
     x, y, dx: 0, dy: 0,
     driftX: 0, driftY: 0,
     returnRate, decayRate, travelScale: 1 / (decayRate - returnRate),
     frequency: 0.22 + depth * 0.28, drift: 2 + depth * 5,
     delay: 0.48 * x / width + depth * 0.24,
-    sensitivity: (highlight ? 0.1 : face ? 0.3 : 0.025) * (1 + 0.2 * depth),
+    sensitivity: (highlight ? 0.1 : shape ? 0.3 : 0.025) * (1 + 0.2 * depth),
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     phase: Math.random() * Math.PI * 2,
     depth,
-    brightness: highlight ? 1 : face ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
+    brightness: highlight ? 1 : shape ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
   };
 }
 
 export type Star = ReturnType<typeof makeStar>;
 
-export function startStars(canvas: HTMLCanvasElement) {
-  const sprites = [ice, white, amber, beacon, pearl, gold];
+export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
+  const sprites = [ice, white, amber, beacon, pearl, gold, glint];
   let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
   let size = 0;
   let stars: Star[] = [];
+  const tipAnchors: Star[] = [];
   let positions = new Float32Array(0);
   const moving = new Set<number>();
   const reach = 170;
   const cells = new Map<number, number[]>();
   let columns = 0;
+  let dragMultiplier = 1;
   let mouseX = Infinity, mouseY = Infinity, pushX = 0, pushY = 0;
   const skyLayer = canvas.parentElement!;
   const start = performance.now();
@@ -160,7 +207,7 @@ export function startStars(canvas: HTMLCanvasElement) {
 
   function updateMotion(dt: number) {
     const stroke = Math.hypot(pushX, pushY);
-    const strength = Math.min(1, 90 / (stroke || 1));
+    const strength = dragMultiplier * Math.min(1, 90 / (stroke || 1));
     const target = facePart(mouseX - width / 2, (mouseY - height / 2) * 2400 / size + 1720);
     if (stroke && Number.isFinite(mouseX)) {
       // Only resting stars in the pointer's cell and its neighbors can start moving.
@@ -202,6 +249,11 @@ export function startStars(canvas: HTMLCanvasElement) {
       positions[i * 2] = s.dx;
       positions[i * 2 + 1] = s.dy;
     }
+    tipAnchors.forEach((anchor, i) => {
+      const flare = stars[i];
+      positions[i * 2] = flare.dx = anchor.dx;
+      positions[i * 2 + 1] = flare.dy = anchor.dy;
+    });
     pushX = pushY = 0;
     return changed;
   }
@@ -218,7 +270,7 @@ export function startStars(canvas: HTMLCanvasElement) {
     if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
-    const progress = motion.matches ? 0 : burst === null
+    const progress = motion.matches || shape !== "face" ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
     const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
@@ -251,14 +303,31 @@ export function startStars(canvas: HTMLCanvasElement) {
     canvas.width = width * scale;
     canvas.height = height * scale;
     size = Math.min(width * 0.89, height * 0.70, 740);
-    const count = Math.round(size ** 2 / 32);
+    const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count, width, height, size, i));
+    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
+    tipAnchors.length = 0;
+    if (shape !== "face" && count > shape.tips.length) {
+      // Follow the nearest star in the digit, excluding the background and both flares.
+      const digits = stars.slice(shape.tips.length, count);
+      shape.tips.forEach((_, i) => {
+        const flare = stars[i];
+        const distance = (s: Star) => (s.x - flare.x) ** 2 + (s.y - flare.y) ** 2;
+        const anchor = digits.reduce((a, b) => distance(a) < distance(b) ? a : b);
+        tipAnchors.push(anchor);
+        flare.depth = anchor.depth;
+        flare.frequency = anchor.frequency;
+        flare.drift = anchor.drift;
+        flare.phase = anchor.phase;
+        flare.delay = anchor.delay;
+      });
+    }
     moving.clear();
     positions = new Float32Array(stars.length * 2);
     columns = Math.ceil(width / reach);
     cells.clear();
     stars.forEach((star, i) => {
+      if (i < tipAnchors.length) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
@@ -272,14 +341,22 @@ export function startStars(canvas: HTMLCanvasElement) {
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
+    dragMultiplier = e.pointerType === "mouse" && (e.buttons & 1) ? 1.15 : 1;
+    const y = e.clientY + (shape !== "face" ? scrollY : 0);
     if (Number.isFinite(mouseX)) {
       pushX += e.clientX - mouseX;
-      pushY += e.clientY - mouseY;
+      pushY += y - mouseY;
     }
     mouseX = e.clientX;
-    mouseY = e.clientY;
+    mouseY = y;
   });
   canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
+
+  motion.addEventListener("change", refresh);
+  if (shape !== "face") {
+    window.addEventListener("scroll", refresh);
+    return;
+  }
 
   function disperse(event: Event, destination?: string) {
     if (released || scrollY > 0 || motion.matches || !event.cancelable) return;
@@ -320,5 +397,4 @@ export function startStars(canvas: HTMLCanvasElement) {
     previousY = scrollY;
     refresh();
   });
-  motion.addEventListener("change", refresh);
 }
