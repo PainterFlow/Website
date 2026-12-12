@@ -266,7 +266,7 @@ export function startStars(canvas: HTMLCanvasElement) {
   });
   canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
 
-  function disperse(event: Event) {
+  function disperse(event: Event, destination?: string) {
     if (released || scrollY > 0 || motion.matches || !event.cancelable) return;
     event.preventDefault();
     if (burst !== null) return;
@@ -274,9 +274,18 @@ export function startStars(canvas: HTMLCanvasElement) {
     refresh();
     setTimeout(() => {
       released = true;
+      if (destination && location.hash !== destination) {
+        location.hash = destination;
+        return;
+      }
       window.scrollTo({ top: height, behavior: motion.matches ? "instant" : "smooth" });
     }, 1000);
   }
+
+  document.querySelector<HTMLAnchorElement>('.skip[href="#work"]')?.addEventListener("click", e => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    disperse(e, "#work");
+  });
 
   window.addEventListener("wheel", e => {
     if (e.deltaY > 0 && !e.ctrlKey) disperse(e);
