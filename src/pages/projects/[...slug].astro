@@ -18,6 +18,12 @@ const { Content } = await render(project);
 
 <SiteLayout title={project.data.title}>
   <MarkdownArticle>
-    <Content />
+    {project.body?.trim() ? <Content /> : (
+      <>
+        <h1>{project.data.title}</h1>
+        <p>{project.data.description}</p>
+        <a href="/#work">Back to projects</a>
+      </>
+    )}
   </MarkdownArticle>
 </SiteLayout>
