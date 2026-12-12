@@ -31,6 +31,8 @@
 }
 
 :root {
+  --accent: #de50de;
+  accent-color: var(--accent);
   color-scheme: dark;
   color: #f5f5f5;
   background: #171717;
@@ -85,7 +87,16 @@ body {
   list-style: none;
 }
 
-.entry-list a {
-  color: inherit;
-  text-underline-offset: 0.2em;
+::selection {
+  background-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:is(:hover, :focus-visible, [aria-current="page"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
