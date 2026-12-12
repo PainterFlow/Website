@@ -1,4 +1,10 @@
 images:
+  blobui:
+    src: /cdn/blobui.png
+    alt: BlobUI preferences with the Blob Pink accent color and custom theme controls
+  privat-projects:
+    src: /cdn/privat-projects.png
+    alt: A Windows status pill above a translucent command palette over Minecraft
   vanilla-squared:
     src: /cdn/vanilla-squared.png
     alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
