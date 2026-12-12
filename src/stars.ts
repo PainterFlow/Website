@@ -1,3 +1,5 @@
+import { createRenderer } from "./star-renderer";
+
 // Coordinates in the supplied logo, normalized to a 3200px square.
 function insideFace(x: number, y: number) {
   const side = Math.abs(x);
@@ -7,81 +9,225 @@ function insideFace(x: number, y: number) {
   return Math.hypot(radius - 770, Math.min(0, y - 1800)) < 324;
 }
 
-function makeStar(face: boolean, width: number, height: number, size: number) {
+// Each light profile occupies one layer of the WebGL texture array.
+function sprite(edge: string, halo: string, rays = 0) {
+  const flare = rays > 0;
+  const image = document.createElement("canvas");
+  image.width = image.height = 256;
+  const pen = image.getContext("2d")!;
+  const r = image.width / 2;
+  pen.translate(r, r);
+  pen.scale(r, r);
+  function light(stretch: number, core: number) {
+    pen.save();
+    pen.scale(1, stretch);
+    const gradient = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(core * 0.6, "#fff");
+    gradient.addColorStop(core, edge + "da");
+    gradient.addColorStop(core * 1.5, halo + "73");
+    gradient.addColorStop(core * 2.5, halo + "23");
+    if (flare) gradient.addColorStop(0.5, halo + "06");
+    gradient.addColorStop(1, halo + "00");
+    pen.fillStyle = gradient;
+    pen.fillRect(-1, -1, 2, 2);
+    pen.restore();
+  }
+  light(1, flare ? 0.06 : 0.24);
+  if (flare) {
+    for (let i = 0; i < rays / 2; i++) {
+      light(0.018, 0.12);
+      pen.rotate(2 * Math.PI / rays);
+    }
+  }
+  return image;
+}
+
+const ice = sprite("#4fbaff", "#007bff");
+const white = sprite("#d5edff", "#89c8ff");
+const amber = sprite("#ffe5d4", "#ffb18b");
+const beacon = sprite("#d5eeff", "#70b9ff", 6);
+const pearl = sprite("#f8f9ff", "#ccdfff", 4);
+const gold = sprite("#fff1e7", "#ffb989", 8);
+
+// Keep the brightest stars spread across both eyes and the smile.
+const highlights = [
+  [-875, 820, beacon, 64], [-650, 1040, pearl, 38],
+  [690, 990, pearl, 54], [920, 790, gold, 42],
+  [-780, 1730, pearl, 46], [-700, 2180, gold, 38],
+  [-370, 2510, beacon, 58], [95, 2630, pearl, 36],
+  [560, 2330, pearl, 48], [830, 1850, beacon, 60],
+] as const;
+
+function makeStar(face: boolean, width: number, height: number, size: number, index: number) {
+  const highlight = face ? highlights[index] : undefined;
   let x = Math.random() * width;
   let y = Math.random() * height;
   if (face) {
-    do {
-      x = Math.random() * 2320 - 1160;
-      y = Math.random() * 2400 + 530;
-    } while (!insideFace(x, y));
+    if (highlight) {
+      [x, y] = highlight;
+    } else {
+      do {
+        x = Math.random() * 2320 - 1160;
+        y = Math.random() * 2400 + 530;
+      } while (!insideFace(x, y));
+      // Scatter around the sampled point so the density fades across the outline.
+      const spread = 58 * Math.sqrt(-2 * Math.log(1 - Math.random()));
+      const direction = Math.random() * Math.PI * 2;
+      x += spread * Math.cos(direction);
+      y += spread * Math.sin(direction);
+    }
     x = width / 2 + x * size / 2400;
     y = height / 2 + (y - 1720) * size / 2400;
+  } else if (Math.random() < 0.78) {
+    // A broad arc of dust with a narrow, denser ridge.
+    const offset = x / width - 0.5;
+    const spread = Math.random() < 0.22 ? 0.045 : 0.29;
+    const noise = Math.random() + Math.random() + Math.random() - 1.5;
+    y = height * (0.32 + 1.35 * offset ** 2 + spread * noise);
   }
 
   const angle = Math.atan2(y - height / 2, x - width / 2) + Math.random() - 0.5;
   const speed = Math.hypot(width, height) * (0.65 + Math.random());
+  const tint = Math.random();
+  const scale = Math.min(1.25, Math.max(0.65, Math.sqrt(width * height / 1500000)));
+  const radius = highlight ? highlight[3] * size / 420 : scale * (face
+    ? 1.9 + 3.4 * Math.random() ** 2 + 7 * Math.random() ** 48
+    : 1.45 + 2.4 * Math.random() ** 3);
+  const mass = Math.min(1, Math.max(0, ((highlight ? radius / 5.25 : radius / 2) - 1) / 13));
+  const depth = Math.random();
+  const returnRate = face && !highlight ? 1.53 - 0.15 * depth : 1.48;
+  const decayRate = returnRate * 2.3 / Math.sqrt(0.65 + 1.75 * mass ** 2 * (3 - 2 * mass));
   return {
+    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (face ? 0.79 : 0.55) ? white : ice),
+    radius,
     x, y, dx: 0, dy: 0,
+    driftX: 0, driftY: 0,
+    returnRate, decayRate, travelScale: 1 / (decayRate - returnRate),
+    frequency: 0.22 + depth * 0.28, drift: 2 + depth * 5,
+    delay: 0.48 * x / width + depth * 0.24,
+    sensitivity: (highlight ? 0.1 : face ? 0.3 : 0.025) * (1 + 0.2 * depth),
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     phase: Math.random() * Math.PI * 2,
-    depth: Math.random(),
-    brightness: face ? 1 : 0.48,
+    depth,
+    brightness: highlight ? 1 : face ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
   };
 }
 
+export type Star = ReturnType<typeof makeStar>;
+
 export function startStars(canvas: HTMLCanvasElement) {
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  const ctx = context;
+  const sprites = [ice, white, amber, beacon, pearl, gold];
+  let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
-  let stars: ReturnType<typeof makeStar>[] = [];
-  let mouseX = Infinity, mouseY = Infinity;
-  let frame = 0, last = 0;
+  let stars: Star[] = [];
+  let positions = new Float32Array(0);
+  const moving = new Set<number>();
+  const reach = 170;
+  const cells = new Map<number, number[]>();
+  let columns = 0;
+  let mouseX = Infinity, mouseY = Infinity, pushX = 0, pushY = 0;
+  const skyLayer = canvas.parentElement!;
+  const start = performance.now();
+  let frame = 0, last = 0, next = 0, activeUntil = 0;
   let burst: number | null = null;
   let released = scrollY > 0;
   let previousY = scrollY;
+  let lost = false;
 
   function refresh() {
-    canvas.style.opacity = String(Math.max(0, 1 - scrollY / height));
-    if (!frame && scrollY < height) frame = requestAnimationFrame(draw);
+    skyLayer.style.opacity = String(Math.max(0, 1 - scrollY / height));
+    if (!frame && !lost && scrollY < height) {
+      next = 0;
+      frame = requestAnimationFrame(draw);
+    }
+  }
+
+  function updateMotion(dt: number) {
+    const stroke = Math.hypot(pushX, pushY);
+    const strength = Math.min(1, 90 / (stroke || 1));
+    if (stroke && Number.isFinite(mouseX)) {
+      // Only resting stars in the pointer's cell and its neighbors can start moving.
+      const col = Math.floor(mouseX / reach), row = Math.floor(mouseY / reach);
+      for (let y = row - 1; y <= row + 1; y++) {
+        for (let x = Math.max(0, col - 1); x <= Math.min(columns - 1, col + 1); x++) {
+          const cell = cells.get(y * columns + x);
+          if (!cell) continue;
+          for (const i of cell) {
+            const s = stars[i];
+            if ((mouseX - s.x) ** 2 + (mouseY - s.y) ** 2 < reach ** 2) moving.add(i);
+          }
+        }
+      }
+    }
+
+    const changed = moving.size > 0;
+    for (const i of moving) {
+      const s = stars[i];
+      const recovery = Math.exp(-s.returnRate * dt);
+      const decay = Math.exp(-s.decayRate * dt);
+      const travel = (recovery - decay) * s.travelScale;
+      s.dx = s.dx * recovery + s.driftX * travel;
+      s.dy = s.dy * recovery + s.driftY * travel;
+      s.driftX *= decay;
+      s.driftY *= decay;
+      if (stroke) {
+        const dx = mouseX - s.x - s.dx, dy = mouseY - s.y - s.dy;
+        const grip = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / reach) ** 2;
+        const impulse = 8.8 * strength * grip * s.sensitivity;
+        s.driftX += pushX * impulse;
+        s.driftY += pushY * impulse;
+      }
+      if (Math.max(Math.abs(s.dx), Math.abs(s.dy), Math.abs(s.driftX), Math.abs(s.driftY)) < 0.08) {
+        s.dx = s.dy = s.driftX = s.driftY = 0;
+        moving.delete(i);
+      }
+      positions[i * 2] = s.dx;
+      positions[i * 2 + 1] = s.dy;
+    }
+    pushX = pushY = 0;
+    return changed;
   }
 
   function draw(now: number) {
     frame = 0;
-    const time = motion.matches ? 0 : now / 1000;
+    if (lost || scrollY >= height) return;
+    if (!motion.matches && now < next - 0.5) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
+    const time = motion.matches ? 0 : (now - start) / 1000;
+    const reveal = motion.matches ? 1 : Math.min(1, time / 3.5);
+    if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
+      skyLayer.style.setProperty("--light", reveal * 200 + "%");
+    }
     const progress = motion.matches ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
-    const blend = 1 - Math.exp(-Math.min(now - last, 50) / 75);
+    const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
+      && updateMotion(Math.min(now - last, 100) / 1000);
+    renderer.draw(time, reveal, progress, positions, changed);
     last = now;
-    ctx.clearRect(0, 0, width, height);
-    if (progress >= 1 || scrollY >= height) return;
-
-    const radius = Math.min(110, width * 0.17);
-    for (const star of stars) {
-      const { phase, depth } = star;
-      const wave = time * (0.6 + depth) + phase;
-      const dx = star.x - mouseX, dy = star.y - mouseY;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      const force = distance < radius && !motion.matches
-        ? (1 - distance / radius) ** 2 * radius * (0.4 + depth) / Math.max(distance, 1)
-        : 0;
-      star.dx += ((force ? dx * force : 0) - star.dx) * blend;
-      star.dy += ((force ? dy * force : 0) - star.dy) * blend;
-
-      const travel = Math.max(0, progress - depth * 0.13) ** 2 * 1.7;
-      const x = star.x + star.dx + 1.8 * Math.cos(wave) + travel * star.vx;
-      const y = star.y + star.dy + 1.8 * Math.sin(wave) + travel * star.vy;
-      const size = 0.7 + 1.65 * depth ** 4;
-      ctx.globalAlpha = star.brightness * (0.7 + 0.3 * Math.sin(wave * 2))
-        * Math.min(1, (1 - progress) * 4);
-      ctx.fillRect(x, y, size, size);
+    if (!motion.matches && progress < 1) {
+      const fps = reveal < 1 || burst !== null || now < activeUntil ? 60 : 30;
+      const interval = 1000 / fps;
+      next = next && now - next < interval ? next + interval : now + interval;
+      frame = requestAnimationFrame(draw);
     }
-    if (!motion.matches) frame = requestAnimationFrame(draw);
   }
+
+  canvas.addEventListener("webglcontextlost", event => {
+    event.preventDefault();
+    lost = true;
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    renderer = createRenderer(canvas, sprites);
+    renderer.resize(stars, width, height);
+    lost = false;
+    refresh();
+  });
 
   new ResizeObserver(() => {
     width = canvas.clientWidth;
@@ -89,16 +235,32 @@ export function startStars(canvas: HTMLCanvasElement) {
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    ctx.scale(scale, scale);
-    ctx.fillStyle = "white";
-    const size = Math.min(width * 0.62, height * 0.46, 490);
-    const count = Math.round(size ** 2 / 25);
-    const sky = Math.min(2200, Math.round(width * height / 850));
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count, width, height, size));
+    const size = Math.min(width * 0.89, height * 0.70, 740);
+    const count = Math.round(size ** 2 / 32);
+    const sky = Math.min(12000, Math.round(width * height / 155));
+    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count, width, height, size, i));
+    moving.clear();
+    positions = new Float32Array(stars.length * 2);
+    columns = Math.ceil(width / reach);
+    cells.clear();
+    stars.forEach((star, i) => {
+      const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key)!.push(i);
+    });
+    renderer.resize(stars, width, height);
     refresh();
   }).observe(canvas);
 
   canvas.addEventListener("pointermove", e => {
+    if (motion.matches || burst !== null) return;
+    const now = performance.now();
+    if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
+    activeUntil = now + 750;
+    if (Number.isFinite(mouseX)) {
+      pushX += e.clientX - mouseX;
+      pushY += e.clientY - mouseY;
+    }
     mouseX = e.clientX;
     mouseY = e.clientY;
   });
@@ -128,6 +290,7 @@ export function startStars(canvas: HTMLCanvasElement) {
     if (!e.shiftKey && ["ArrowDown", "PageDown", " "].includes(e.key)) disperse(e);
   });
   window.addEventListener("scroll", () => {
+    activeUntil = performance.now() + 200;
     if (released && scrollY < previousY) burst = null;
     if (scrollY <= 0) released = false;
     previousY = scrollY;

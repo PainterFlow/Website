@@ -4,7 +4,9 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 
 <SiteLayout title="PainterFlow11">
   <div slot="intro" class="intro">
-    <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
+    <div class="sky">
+      <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
+    </div>
   </div>
 </SiteLayout>
 
@@ -13,13 +15,36 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     height: 200dvh;
   }
 
-  canvas {
+  .sky {
     position: sticky;
     top: 0;
     display: block;
     width: 100%;
     height: 100dvh;
     background: black;
+  }
+
+  canvas, .sky::before {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(#000 67%, #000000e0 78%, transparent);
+  }
+
+  .sky::before {
+    content: "";
+    mask-image:
+      linear-gradient(#000 67%, #000000e0 78%, transparent),
+      linear-gradient(to right, #000 calc(var(--light, 0%) - 100%), transparent var(--light, 0%));
+    mask-composite: intersect;
+    background:
+      radial-gradient(68% 100% at 43% 33%, #000308b8, transparent 88%),
+      linear-gradient(#020910, #020e19 45%, #031729 72%, #03243d);
+  }
+
+  canvas {
+    mix-blend-mode: screen;
   }
 </style>
 
