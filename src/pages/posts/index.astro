@@ -1,16 +1,18 @@
 ---
+import Post from "../../components/Post.astro";
+import StarHeader from "../../components/StarHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { getPosts } from "../../markdown/posts";
 
-const posts = (await getPosts()).sort((a, b) => a.id.localeCompare(b.id));
+const posts = (await getPosts()).sort((a, b) =>
+  (b.data.date?.getTime() ?? -Infinity) - (a.data.date?.getTime() ?? -Infinity)
+  || a.id.localeCompare(b.id)
+);
 ---
 
 <SiteLayout title="Posts">
-  {posts.length > 0 && (
-    <ul class="entry-list">
-      {posts.map((post) => (
-        <li><a href={`/posts/${post.id}/`}>{post.data.title}</a></li>
-      ))}
-    </ul>
-  )}
+  <StarHeader slot="intro" title="Posts" shape="bird" />
+  {posts.map(post => <Post post={post} />)}
+  <SiteFooter />
 </SiteLayout>

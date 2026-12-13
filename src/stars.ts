@@ -67,7 +67,28 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | Awaited<ReturnType<typeof elevenPoints>>;
+type Shape = "face" | {
+  points: [number, number][];
+  tips: readonly (readonly [number, number, HTMLCanvasElement, number])[];
+  tipPoints: [number, number][];
+};
+
+export function birdPoints() {
+  const mask = document.createElement("canvas");
+  mask.width = 480;
+  mask.height = 400;
+  const ctx = mask.getContext("2d")!;
+  ctx.scale(20, 20);
+  ctx.fill(new Path2D(
+    "M24 2.4 Q22.65 3 21.17 3.18 Q22.8 2.2 23.34 .46 Q21.9 1.31 20.21 1.65 " +
+    "A4.93 4.93 0 0 0 11.82 6.14 Q5.6 5.85 1.67 1 " +
+    "Q-.44 5 3.19 7.57 Q2 7.53 .96 6.96 Q1 11 4.91 11.85 " +
+    "Q3.8 12.16 2.69 11.94 Q3.86 15.36 7.29 15.36 Q4 17.96 0 17.4 " +
+    "C9.7 23.5 21.54 16.65 21.54 5.58 L21.53 4.94 Q23 3.89 24 2.4Z"
+  ));
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
 
 export async function elevenPoints() {
   const font = "italic 320px Libron";
@@ -85,14 +106,7 @@ export async function elevenPoints() {
   ctx.fillText("1", left, metrics.actualBoundingBoxAscent);
   ctx.fillText("1", left + spacing, metrics.actualBoundingBoxAscent);
 
-  const pixels = ctx.getImageData(0, 0, width, height).data;
-  const scale = Math.max(width, height);
-  const points: [number, number][] = [];
-  for (let i = 0; i < width * height; i++) {
-    if (pixels[i * 4 + 3] > 127) {
-      points.push([(i % width - width / 2) / scale, (Math.floor(i / width) - height / 2) / scale]);
-    }
-  }
+  const { points, scale } = maskPoints(ctx);
   // Pixels are in row order. Use the right edge of the top row of the second digit.
   const y = points[0][1];
   let x = points[0][0];
@@ -103,6 +117,19 @@ export async function elevenPoints() {
   const tips = [[x - spacing / scale, y, glint, 36], [x, y, glint, 36]] as const;
   const tipPoints = points.filter(([, v]) => v < y + 0.07);
   return { points, tips, tipPoints };
+}
+
+function maskPoints(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const scale = Math.max(width, height);
+  const points: [number, number][] = [];
+  for (let i = 0; i < width * height; i++) {
+    if (pixels[i * 4 + 3] > 127) {
+      points.push([(i % width - width / 2) / scale, (Math.floor(i / width) - height / 2) / scale]);
+    }
+  }
+  return { points, scale };
 }
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
@@ -307,7 +334,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const sky = Math.min(12000, Math.round(width * height / 155));
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
     tipAnchors.length = 0;
-    if (shape !== "face" && count > shape.tips.length) {
+    if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
       // Follow the nearest star in the digit, excluding the background and both flares.
       const digits = stars.slice(shape.tips.length, count);
       shape.tips.forEach((_, i) => {
