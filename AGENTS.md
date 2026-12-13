@@ -12,7 +12,7 @@ This folder is the intended workspace for the personal website.
 
 ## Website goals
 
-Build a personal site for PainterFlow11. The current plan calls for a home page, posts, project pages, social links, an optional portfolio, and an Impressum page.
+Build a personal site for PainterFlow11. The current plan calls for a home page, posts, project pages, social links, an optional portfolio, and a Contact page.
 
 - Use a tab-like header inspired by BlobUI's settings redesign.
 - Take visual cues from the Anytype interface, BlobUI, and the site called mizius in the project notes.
@@ -21,7 +21,7 @@ Build a personal site for PainterFlow11. The current plan calls for a home page,
 - The project list currently names My Own Game, BlobUI, and Vanilla Squared. Describe the game with its Unity and Blender work, BlobUI with its app design and implementation, and Vanilla Squared with its Java and web work.
 - The portfolio may stay hidden at first. Do not publish personal details there. The notes mention Oraxen Staff as an experience to include.
 - The social page should collect social links, a bio, and embeds. It may show the Minecraft account and capes. Explore skin downloads if they can work without a server. If they cannot, leave the download option out.
-- The Impressum page should avoid personal details and provide two ways to contact the owner about business inquiries.
+- The Contact page lists the owner's name, online name, country, and Discord profile.
 
 Treat these as the current product notes, not as finished requirements. Ask the user when a behavior or content decision is unclear.
 
