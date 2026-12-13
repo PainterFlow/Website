@@ -18,16 +18,17 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
 ---
 
 <SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
-  <StarHeader slot="intro" title="Posts" shape="bird" />
-  {canEdit && (
-    <div class="actions">
-      <Button href="/admin/posts/" iconOnly aria-label="New post" title="New post">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </Button>
-    </div>
-  )}
+  <StarHeader slot="intro" title="Posts" shape="bird">
+    {canEdit && (
+      <div class="actions">
+        <Button href="/admin/posts/" iconOnly aria-label="New post" title="New post">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </Button>
+      </div>
+    )}
+  </StarHeader>
   {!posts.length && <p>{process.env.DATABASE_URL ? "No posts yet." : "Posts are temporarily unavailable."}</p>}
   {posts.map(post => <Post {post} {canEdit} />)}
   <nav aria-label="Post pages">
@@ -37,6 +38,13 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
   <SiteFooter />
 </SiteLayout>
 <style>
-  .actions { display: flex; justify-content: flex-end; max-width: 39rem; margin: auto; }
+  .actions {
+    position: absolute;
+    right: max(0px, 50% - 19.5rem);
+    bottom: .875rem;
+  }
+  @media (max-width: 32rem) {
+    .actions { top: 0; bottom: auto; }
+  }
   nav { display: flex; justify-content: center; gap: 2rem; }
 </style>
