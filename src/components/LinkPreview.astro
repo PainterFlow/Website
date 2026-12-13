@@ -12,20 +12,9 @@ const imageAlt = "A smiling face made of blue and white stars against a dark sky
 const discordPreview = {
   component: {
     type: 17,
-    accent_color: 0x80b5ff,
     components: [
-      {
-        type: 9,
-        components: [
-          { type: 10, content: `## [${title}](${url})` },
-          { type: 10, content: description },
-        ],
-        accessory: {
-          type: 11,
-          media: { url: new URL("/favicon.png", Astro.site) },
-          description: "PainterFlow11",
-        },
-      },
+      { type: 10, content: `## [${title}](${url})` },
+      { type: 10, content: description },
       {
         type: 1,
         components: ["Projects", "Socials"].map(label => ({
