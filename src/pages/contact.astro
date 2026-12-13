@@ -1,0 +1,73 @@
+---
+import StarHeader from "../components/StarHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteLayout from "../layouts/SiteLayout.astro";
+
+const discord = "https://discord.com/users/1225789622487879692";
+---
+
+<SiteLayout title="Contact">
+  <StarHeader slot="intro" title="Contact" shape="horizon" />
+  <article>
+    <p>Contact and legal information.</p>
+    <dl>
+      <dt>Real name</dt><dd>Adrian Orlik</dd>
+      <dt>Online name</dt><dd>PainterFlow11</dd>
+      <dt>Location</dt><dd>Germany</dd>
+      <dt>Discord</dt><dd><a href={discord}>@PainterFlow11</a></dd>
+    </dl>
+
+    <h2>Legal information</h2>
+    <h3>Responsibility for content</h3>
+    <p>Adrian Orlik is responsible for the content of this website. The contact details are listed above.</p>
+
+    <h3>Liability for content</h3>
+    <p>We create the content of this website with care, but cannot guarantee its accuracy, completeness, or timeliness. We remain responsible for our own content under applicable law. Obligations to remove or block unlawful information remain unaffected.</p>
+    <p>If you become aware of unlawful content, please contact <a href={discord}>@PainterFlow11</a> on Discord. We will review the report and remove unlawful content when necessary. Any limitation of liability applies only to the extent permitted by law.</p>
+
+    <h3>External links</h3>
+    <p>This website contains links to websites operated by third parties. We have no control over their content. The respective provider or operator is responsible for the content of each linked website. If we become aware of a legal violation, we will remove the relevant link.</p>
+
+    <h3>Copyright</h3>
+    <p>Content and works created by the site operators are subject to German copyright law. Reproduction, modification, distribution, or other use beyond what copyright law permits requires the written consent of the respective author or creator. Downloads and copies of this website are permitted for private, non-commercial use.</p>
+    <p>The rights of third-party authors and creators remain with their respective owners. If you become aware of a copyright infringement, please contact <a href={discord}>@PainterFlow11</a> on Discord. We will review the report and remove infringing content when necessary.</p>
+  </article>
+  <SiteFooter />
+</SiteLayout>
+
+<style>
+  article {
+    position: relative;
+    margin: 3rem auto 5rem;
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .5rem clamp(1rem, 6vw, 4rem);
+    margin: 1.5rem 0 3rem;
+  }
+
+  dt { color: #aaa; }
+  dd { margin: 0; }
+  a {
+    padding: .08em .125em;
+    border-radius: .2em;
+    background: #1e1d2c;
+    color: #bccbff;
+    font-family: "gg sans", "Segoe UI", system-ui, sans-serif;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a:hover { background: #5865f2; color: white; }
+  @media (width < 24rem) {
+    dl { grid-template-columns: 1fr; gap: 0; }
+    dd { margin-bottom: .75rem; }
+  }
+  h2 { font-size: 2rem; font-weight: 400; }
+  h3 { margin: 2rem 0 .5rem; }
+  p { color: #ccc; margin: 0 0 1rem; }
+</style>

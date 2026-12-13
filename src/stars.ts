@@ -67,7 +67,7 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | "circle" | {
+type Shape = "face" | "circle" | "horizon" | {
   points: [number, number][];
   tips: readonly (readonly [number, number, HTMLCanvasElement, number])[];
   tipPoints: [number, number][];
@@ -133,13 +133,13 @@ function maskPoints(ctx: CanvasRenderingContext2D) {
 }
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number, galaxy: HTMLCanvasElement | null) {
-  const highlight = shape === "face" ? highlights[index] : shape === "circle"
+  const highlight = shape === "face" ? highlights[index] : (shape === "circle" || shape === "horizon")
     ? (index === 0 ? [0, -0.5, glint, 162] as const : undefined)
     : shape?.tips[index];
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (shape === "circle") {
+  if (shape === "circle" || shape === "horizon") {
     x = width / 2;
     y = height / 3 - size / 2;
   } else if (shape && shape !== "face") {
@@ -247,6 +247,20 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       next = 0;
       frame = requestAnimationFrame(draw);
     }
+  }
+
+  function horizonStream() {
+    const u = Math.random() * 2 - 1;
+    const crest = 0.58 - 0.47 * Math.sqrt(1 - (u / 1.14) ** 2);
+    const offset = (Math.random() - Math.random()) * 0.045;
+    const phase = Math.random();
+    const rate = 0.028 + Math.random() * 0.04;
+    const depth = Math.random() < 0.7 ? 0.32 : 0.9;
+    return (time: number, star: Star) => {
+      const t = (phase + time * rate) % 1;
+      star.x = width * (1 + u) / 2;
+      star.y = height * (crest + offset + depth * t * t);
+    };
   }
 
   // Most stars follow one semicircle. The rest fall straight through the disk.
@@ -379,13 +393,13 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    size = Math.min(width * 0.89, height * (shape === "circle" ? 0.50 : 0.70), 740);
-    const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
+    size = Math.min(width * 0.89, height * ((shape === "circle" || shape === "horizon") ? 0.50 : 0.70), 740);
+    const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy));
     tipAnchors.length = 0;
-    if (shape === "circle") {
-      streams = Array.from({ length: count - 1 }, circleStream);
+    if (shape === "circle" || shape === "horizon") {
+      streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
     } else if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
       // Follow the nearest star in the digit, excluding the background and both flares.
       const digits = stars.slice(shape.tips.length, count);
@@ -407,7 +421,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     cells.clear();
     stars.forEach((star, i) => {
       if (i < tipAnchors.length) return;
-      if (shape === "circle" && i > 0 && i < count) return;
+      if ((shape === "circle" || shape === "horizon") && i > 0 && i < count) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
