@@ -83,7 +83,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         </dialog>
         <dialog id="drafts-dialog" aria-labelledby="drafts-title">
           <h2 id="drafts-title">Drafts</h2>
-          <nav class="draft-list" aria-label="Your drafts and posts" tabindex="0">
+          <nav class="draft-list" aria-label="Your drafts and posts">
             {!posts.some(row => row.privat) && <p class="muted">No drafts yet.</p>}
             {posts.filter(row => row.privat).map(row =>
               <a href={`/admin/posts/?edit=${encodeURIComponent(row.slug)}`} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
@@ -133,13 +133,20 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   .post-manager { margin-bottom: .5rem; overflow-wrap: anywhere; }
   .post-manager form { margin-left: auto; }
   .draft-list { max-height: min(50dvh, 23rem); overflow: auto; overscroll-behavior: contain; }
-  .draft-list:focus { outline: none; }
-  .draft-list:focus-visible { background: #262626; }
-  .draft-list a { display: block; color: inherit; padding: .6rem .45rem; overflow-wrap: anywhere; text-decoration: none; }
-  .draft-list a:hover, .draft-list a:focus-visible, .draft-list a[aria-current] {
-    outline: none; background: #323232; text-decoration: underline; text-underline-offset: .18em;
+  .draft-list a {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .7rem .85rem; border-radius: .65rem;
+    color: inherit; line-height: 1.4; overflow-wrap: anywhere; text-decoration: none;
   }
-  .draft-list h3 { margin: 1rem .45rem .35rem; font-size: .95rem; color: #bcbcbc; }
+  .draft-list a + a { margin-top: .25rem; }
+  .draft-list a[aria-current] { background: #303030; }
+  .draft-list a[aria-current]::after {
+    content: ""; margin-left: auto; flex: none; width: .4rem; height: .75rem;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .draft-list a:is(:hover, :focus-visible) { background: #383838; }
+  .draft-list a:focus-visible { outline: 2px solid #bcbcbc; outline-offset: -2px; }
+  .draft-list h3 { margin: 1rem .85rem .35rem; font-size: .95rem; color: #bcbcbc; }
   dialog {
     width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
     padding: clamp(1rem, 5vw, 1.6rem);

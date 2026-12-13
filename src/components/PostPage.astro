@@ -1,7 +1,6 @@
 ---
 import { excerpt } from "../markdown/excerpt";
 import Post from "./Post.astro";
-import Button from "./Button.astro";
 import StarHeader from "./StarHeader.astro";
 import SiteFooter from "./SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -11,13 +10,6 @@ const description = post.body.trim().length <= 500 && post.summary.trim()
 ---
 <SiteLayout title={post.title} description={post.privat ? undefined : description} article>
   <StarHeader slot="intro" title={post.privat ? "Draft" : "Posts"} shape={post.privat ? "red blobface" : "bird"} />
-  {post.privat && (
-    <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} iconOnly aria-label="Edit draft" title="Edit draft">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-        <path d="m3 21 1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L8 20zM14 6l4 4" />
-      </svg>
-    </Button>
-  )}
   <Post {post} detail />
   <SiteFooter post />
 </SiteLayout>
