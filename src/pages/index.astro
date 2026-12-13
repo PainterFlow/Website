@@ -9,9 +9,28 @@ import { getProjects } from "../markdown/projects";
 
 const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
 const projects = await getProjects();
+const description = "I build BlobUI for Anytype, work on my own game, and write about what I learn along the way.";
+const image = new URL("/blob-face.jpg", Astro.site);
+const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
 ---
 
 <SiteLayout title="PainterFlow11">
+  <Fragment slot="head">
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={Astro.site} />
+    <meta property="og:title" content="PainterFlow11" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PainterFlow11" />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+  </Fragment>
   <div slot="intro" id="top" class="intro">
     <div class="sky">
       <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
