@@ -6,9 +6,11 @@ import MarkdownArticle from "./MarkdownArticle.astro";
 interface Props {
   post: Pick<Post, "title" | "date" | "slug" | "privat" | "summary"> & { html: string | null };
   detail?: boolean;
+  canEdit?: boolean;
 }
 
-const { post, detail } = Astro.props;
+const { post, detail, canEdit } = Astro.props;
+const editLabel = post.privat ? "Edit draft" : "Edit post";
 const { title, date, summary } = post;
 const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 
@@ -25,8 +27,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
           {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
         </time></a>}
       </header>
-      {detail && post.privat && (
-        <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} iconOnly aria-label="Edit draft" title="Edit draft">
+      {canEdit && (
+        <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} iconOnly aria-label={editLabel} title={editLabel}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
             <path d="m3 21 1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L8 20zM14 6l4 4" />
           </svg>

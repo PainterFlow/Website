@@ -1,5 +1,7 @@
 ---
 import { limited } from "../../server/limit";
+import { editor } from "../../server/auth";
+import Button from "../../components/Button.astro";
 import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -11,17 +13,30 @@ if (blocked) return blocked;
 Astro.response.headers.set("Cache-Control", "no-store");
 const before = Astro.url.searchParams.get("before");
 const { posts, next } = await listPosts(before);
+const canEdit = Boolean(process.env.DATABASE_URL && await editor(Astro.cookies));
 if (!process.env.DATABASE_URL) Astro.response.status = 503;
 ---
 
 <SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
   <StarHeader slot="intro" title="Posts" shape="bird" />
+  {canEdit && (
+    <div class="actions">
+      <Button href="/admin/posts/" iconOnly aria-label="New post" title="New post">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </Button>
+    </div>
+  )}
   {!posts.length && <p>{process.env.DATABASE_URL ? "No posts yet." : "Posts are temporarily unavailable."}</p>}
-  {posts.map(post => <Post post={post} />)}
+  {posts.map(post => <Post {post} {canEdit} />)}
   <nav aria-label="Post pages">
     {before && <a href="/posts/">Latest posts</a>}
     {next && <a href={`/posts/?before=${next}`}>Older posts</a>}
   </nav>
   <SiteFooter />
 </SiteLayout>
-<style>nav { display: flex; justify-content: center; gap: 2rem; }</style>
+<style>
+  .actions { display: flex; justify-content: flex-end; max-width: 39rem; margin: auto; }
+  nav { display: flex; justify-content: center; gap: 2rem; }
+</style>

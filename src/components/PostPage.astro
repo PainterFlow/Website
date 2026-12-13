@@ -1,15 +1,17 @@
 ---
 import { excerpt } from "../markdown/excerpt";
+import { editor } from "../server/auth";
 import Post from "./Post.astro";
 import StarHeader from "./StarHeader.astro";
 import SiteFooter from "./SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 const { post } = Astro.props;
+const canEdit = post.privat || Boolean(await editor(Astro.cookies));
 const description = post.body.trim().length <= 500 && post.summary.trim()
   ? post.summary : excerpt(post.html, post.summary);
 ---
 <SiteLayout title={post.title} description={post.privat ? undefined : description} article>
   <StarHeader slot="intro" title={post.privat ? "Draft" : "Posts"} shape={post.privat ? "red blobface" : "bird"} />
-  <Post {post} detail />
+  <Post {post} detail {canEdit} />
   <SiteFooter post />
 </SiteLayout>

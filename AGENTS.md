@@ -17,7 +17,7 @@ Build a personal site for PainterFlow11. The current plan calls for a home page,
 - Use a tab-like header inspired by BlobUI's settings redesign.
 - Take visual cues from the Anytype interface, BlobUI, and the site called mizius in the project notes.
 - The home page should show `PainterFlow11` with a glitch text effect.
-- Posts and projects should have index pages with thumbnails. Store their source content as Markdown files.
+- Posts and projects should have index pages with thumbnails. Store project Markdown in files and post Markdown in PostgreSQL.
 - The project list currently names My Own Game, BlobUI, and Vanilla Squared. Describe the game with its Unity and Blender work, BlobUI with its app design and implementation, and Vanilla Squared with its Java and web work.
 - The portfolio may stay hidden at first. Do not publish personal details there. The notes mention Oraxen Staff as an experience to include.
 - The social page should collect social links, a bio, and embeds. It may show the Minecraft account and capes. Explore skin downloads if they can work without a server. If they cannot, leave the download option out.
@@ -27,15 +27,14 @@ Treat these as the current product notes, not as finished requirements. Ask the 
 
 ## Content and build plan
 
-- Astro with Markdown is the current framework candidate. Do not treat it as a final choice until the hosting investigation is complete.
-- The current deployment idea is GitHub Pages with a static build published by GitHub Actions. If selected, the deployed files must be static. Browser-side JavaScript and interactive components are allowed, but GitHub Pages will not run Astro server routes or other server code. Check current hosting requirements and limits before relying on this plan.
-- The intended generated output folder is `dist/` if it fits the selected build setup.
+- The site uses Astro with the Vercel adapter. Prerender pages by default. Use `export const prerender = false` for pages and API routes that need server code at request time.
+- Posts, drafts, and the admin editor use server routes. Check editor sessions on the server before granting access to drafts or allowing writes.
 - A backlog idea proposes keeping each project's website content in a `blob/` folder in that project's own GitHub repository. Do not build around this idea until the user chooses it.
 - The Markdown renderer should support lists, italic, bold, underline, strikethrough, headings through level four, inline HTML, code blocks, inline code, tables, hyperlinks, images, and video embeds. The notes also request dividers, em dashes, spoilers, named text effects, arrows, small gray text, and GitHub-style notes or warnings. Confirm syntax and scope before implementing custom Markdown extensions.
 
-## Current Anytype task list
+## Original Anytype task list
 
-These are the five tasks in the `Own Website` project query at the time this file was written.
+These historical notes do not constrain deployment. They list the five tasks in the `Own Website` project query at the time this file was written.
 
 | Task | Status | Notes |
 | --- | --- | --- |
