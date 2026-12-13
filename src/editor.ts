@@ -30,6 +30,27 @@ function autoGrow(field: HTMLTextAreaElement) {
   return resize;
 }
 
+function animatedClose(dialog: HTMLDialogElement) {
+  async function close() {
+    if (!dialog.open || dialog.classList.contains("is-closing")) return;
+    dialog.classList.add("is-closing");
+    await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+    dialog.close();
+    dialog.classList.remove("is-closing");
+  }
+
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    void close();
+  });
+  dialog.addEventListener("submit", event => {
+    if (!(event.target instanceof HTMLFormElement) || event.target.method !== "dialog") return;
+    event.preventDefault();
+    void close();
+  });
+  return close;
+}
+
 export function initEditor(root: HTMLElement) {
   const field = (id: string) => root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("#" + id)!;
   const picker = root.querySelector<HTMLInputElement>("#file")!;
@@ -39,6 +60,7 @@ export function initEditor(root: HTMLElement) {
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
   const dialog = root.querySelector<HTMLDialogElement>("#attachment-dialog")!;
+  const closeAttachment = animatedClose(dialog);
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
   const fileName = root.querySelector<HTMLElement>("#file-name")!;
@@ -106,7 +128,7 @@ export function initEditor(root: HTMLElement) {
   media.forEach(mention);
   field("attach").onclick = () => dialog.showModal();
   field("choose-file").onclick = () => picker.click();
-  field("cancel-upload").onclick = () => dialog.close();
+  field("cancel-upload").onclick = closeAttachment;
   dialog.addEventListener("close", () => {
     upload.reset();
     fileName.textContent = "No file selected";
@@ -131,7 +153,7 @@ export function initEditor(root: HTMLElement) {
   upload.onsubmit = event => {
     event.preventDefault();
     const file = picker.files?.[0];
-    if (!file) return;
+    if (!file || dialog.classList.contains("is-closing")) return;
     const name = field("name").value;
     const alt = field("alt").value.trim();
     if (!alt) { uploadStatus.textContent = "Enter alt text."; return; }
@@ -145,12 +167,13 @@ export function initEditor(root: HTMLElement) {
     const attachment = { id: crypto.randomUUID(), name, alt, mime: file.type };
     queued.push({ attachment, file, url: URL.createObjectURL(file) });
     mention(attachment);
-    dialog.close();
+    void closeAttachment();
     showEditor();
     editorStatus.textContent = "Attachment added. Select @" + name + " to insert it.";
   };
 
   const draftsDialog = root.querySelector<HTMLDialogElement>("#drafts-dialog")!;
+  animatedClose(draftsDialog);
   field("open-drafts").onclick = () => draftsDialog.showModal();
   const original = [field("title").value, field("summary").value, body.value];
   for (const link of root.querySelectorAll<HTMLAnchorElement>("#new-post, #drafts-dialog a")) {

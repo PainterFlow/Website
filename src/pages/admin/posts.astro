@@ -1,6 +1,7 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import Button from "../../components/Button.astro";
 import IconButton from "../../components/IconButton.astro";
@@ -91,6 +92,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
       </div>
     </>}
   </section>
+  <div class="editor-footer"><SiteFooter /></div>
 </SiteLayout>
 <script>
   import { initEditor } from "../../editor";
@@ -100,6 +102,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
 <style>
   .post-editor { width: min(100%, 42rem); margin: clamp(1.75rem, 5vw, 3rem) auto 0; line-height: 1.5; }
   .sign-in { text-align: center; }
+  .editor-footer { margin-top: clamp(2rem, 6vw, 4rem); }
   .muted, #summary { color: #bcbcbc; }
   p.muted { font-size: .9rem; }
   input, textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
@@ -108,7 +111,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   input::placeholder, textarea::placeholder { color: #999; opacity: 1; }
   #title, #summary { padding: .35rem 0; }
   #title { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
-  #summary, #body { display: block; field-sizing: content; overflow: hidden; resize: none; }
+  #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
   #summary { min-height: 3.7rem; }
   .writing-area { margin-top: .75rem; }
   #body, #preview { min-height: 15rem; padding: .4rem 0; overflow-wrap: anywhere; }
@@ -137,6 +140,15 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
     background: #202020; color: inherit; border: 0; border-radius: .85rem;
   }
   dialog::backdrop { background: #000a; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open], dialog[open]::backdrop { animation: editor-fade-in 150ms ease-out both; }
+    dialog[open].is-closing, dialog[open].is-closing::backdrop {
+      animation: editor-fade-out 150ms ease-in both;
+      pointer-events: none;
+    }
+  }
+  @keyframes editor-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes editor-fade-out { from { opacity: 1; } to { opacity: 0; } }
   dialog h2 { margin: 0 0 1rem; font-size: 1.5rem; }
   dialog label { display: block; margin-top: .85rem; font-size: .9rem; color: #d3d3d3; }
   dialog input:not([type="file"]) { margin-top: .25rem; padding: .4rem 0; }
