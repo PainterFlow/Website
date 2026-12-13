@@ -1,0 +1,58 @@
+import type { APIRoute } from "astro";
+import { allowed, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
+import { db } from "../../server/db";
+
+export const prerender = false;
+const redirect = (location: string) => new Response(null, { status: 303, headers: { ...privateHeaders, location } });
+
+export const GET: APIRoute = async ({ cookies, url }) => {
+  const client_id = process.env.GITHUB_CLIENT_ID;
+  const client_secret = process.env.GITHUB_CLIENT_SECRET;
+  if (!client_id || !client_secret || url.origin !== origin)
+    return new Response("Check GitHub credentials and SITE_URL.", { status: 503 });
+
+  const redirect_uri = origin + "/api/github";
+  if (!url.search) {
+    const state = nonce();
+    const verifier = nonce();
+    cookies.set("oauth", state + "." + verifier, { ...cookie, maxAge: 600 });
+    const params = new URLSearchParams({
+      client_id, redirect_uri, state, code_challenge: hash(verifier), code_challenge_method: "S256",
+    });
+    return redirect("https://github.com/login/oauth/authorize?" + params);
+  }
+
+  const [state, code_verifier] = cookies.get("oauth")?.value.split(".") ?? [];
+  cookies.delete("oauth", { path: "/" });
+  const code = url.searchParams.get("code");
+  const denied = () => new Response("Access denied", { status: 403, headers: privateHeaders });
+  if (!code || !code_verifier || !state || state !== url.searchParams.get("state")) return denied();
+
+  const exchange = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST", headers: { Accept: "application/json" },
+    body: new URLSearchParams({ client_id, client_secret, code, redirect_uri, code_verifier }),
+  });
+  if (!exchange.ok) return denied();
+  const { access_token } = await exchange.json();
+  if (!access_token) return denied();
+  const response = await fetch("https://api.github.com/user", {
+    headers: { Authorization: "Bearer " + access_token, "User-Agent": "website-editor" },
+  });
+  if (!response.ok) return denied();
+  const id = String((await response.json()).id);
+  if (!allowed(id)) return denied();
+
+  const token = nonce();
+  await db()`DELETE FROM editor_sessions WHERE expires_at <= now()`;
+  await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;
+  cookies.set("editor", token, { ...cookie, maxAge: 43200 });
+  return redirect("/admin/posts/");
+};
+
+export const POST: APIRoute = async ({ cookies, request }) => {
+  if (request.headers.get("origin") !== origin) return new Response(null, { status: 403 });
+  const token = cookies.get("editor")?.value;
+  if (token) await db()`DELETE FROM editor_sessions WHERE token_hash = ${hash(token)}`;
+  cookies.delete("editor", { path: "/" });
+  return redirect("/admin/posts/");
+};

@@ -1,18 +1,17 @@
 ---
-import { render, type CollectionEntry } from "astro:content";
+import type { Post } from "../server/posts";
 import MarkdownArticle from "./MarkdownArticle.astro";
-import { isShortPost } from "../markdown/posts";
 
 interface Props {
-  post: CollectionEntry<"posts">;
+  post: Post;
   detail?: boolean;
 }
 
 const { post, detail } = Astro.props;
-const preview = !detail && !isShortPost(post);
-const { title, date, summary } = post.data;
-const href = `/posts/${post.id}/`;
-const { Content } = await render(post);
+const preview = !detail && post.body.trim().length > 500;
+const { title, date, summary } = post;
+const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
+
 ---
 
 <article>
@@ -27,7 +26,7 @@ const { Content } = await render(post);
     </header>
     <h2 class:list={{ detail }}><a href={href}>{title}</a></h2>
     <div class:list={{ preview }}>
-      <MarkdownArticle><Content /></MarkdownArticle>
+      <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
     </div>
     {preview && (
       <div class="continuation" hidden>

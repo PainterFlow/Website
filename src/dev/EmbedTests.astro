@@ -1,10 +1,10 @@
 ---
-import { getPosts } from "../markdown/posts";
+import { listPosts } from "../server/posts";
 import { getProjects } from "../markdown/projects";
 
 const paths = [
   "/", "/socials/", "/posts/", "/projects/",
-  ...(await getPosts()).map(post => `/posts/${post.id}/`),
+  ...(await listPosts()).map(post => `/posts/${post.slug}/`),
   ...(await getProjects()).map(project => `/projects/${project.id}/`),
 ];
 ---

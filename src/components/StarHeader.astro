@@ -3,7 +3,7 @@ import MainNav from "./MainNav.astro";
 
 interface Props {
   title: string;
-  shape: "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq";
+  shape: "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
 }
 
 const { title, shape: name } = Astro.props;
@@ -22,7 +22,7 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
   import { anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   const canvas = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
-  if (canvas.dataset.shape === "blob face") {
+  if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
     startStars(canvas, "face");
   } else if (canvas.dataset.shape === "vsq") {
     vsqPoints().then(points => startStars(canvas, points));
@@ -91,6 +91,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 
   .circle + .heading { pointer-events: none; }
   .circle + .heading :global(a) { pointer-events: auto; }
+
+  canvas[data-shape="red blobface"] { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(308deg) brightness(.84); }
 
   canvas {
     width: 100%;

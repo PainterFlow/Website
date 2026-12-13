@@ -1,0 +1,9 @@
+---
+import { findPost } from "../../server/posts";
+import PostPage from "../../components/PostPage.astro";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const post = await findPost(Astro.params.slug!, false);
+if (!post) return new Response("Not found", { status: 404 });
+---
+<PostPage {post} />

@@ -16,23 +16,26 @@ Posts and projects use the first 180 characters of paragraph text, or the
 summary or description if the page has no paragraphs.
 If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
+## Setting up publishing
+
+Vercel runs the Astro server routes. GitHub Pages can only host static files.
+Use a separate database and private Blob store for development. Keep production credentials out of untrusted previews.
+
+1. Connect PostgreSQL to Vercel. Run [the initial migration](db/001-posts.sql) once in the database SQL console. Set DATABASE_URL to the pooled connection string with TLS enabled.
+2. Connect a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Use a dedicated store for this site.
+3. Set SITE_URL to the exact site origin, without a path. Create a GitHub OAuth app with that origin followed by /api/github as its callback URL. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
+4. Set EDITOR_GITHUB_IDS to your numeric GitHub user ID. Find the id field at https://api.github.com/users/YOUR_USERNAME. A comma-separated list gives every listed account full access to all posts and drafts. An empty list denies access.
+5. Redeploy after changing variables. Locally, copy .env.example to .env and use a separate OAuth app with http://localhost:3000/api/github as its callback.
+
 ## Writing posts and projects
 
-Put each post in `src/md-files/posts/` and each project in `src/md-files/projects/`.
-Give each file a `title` in YAML frontmatter. For example, `src/md-files/posts/first-post.md` becomes `/posts/first-post/`.
+Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publish to /posts/SLUG/. The first save sets the URL using the title. Choose a post below the editor to edit it. Moving a public post to drafts removes public access. It cannot revoke copies or old deployments.
 
-Set `privat: true` to hide a post or project from site listings and project preview buttons. It defaults to `false`. Anyone with the direct link can still read the page.
+Upload an image or video, enter its name and alt text, then click its @name to insert it. Uploads are limited to 100 MiB each. Save the post to link the files to it. Abandoned uploads remain in private storage. Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
 
-```markdown
----
-title: First post
-date: 2026-12-12
----
+Projects still use Markdown files with a title in YAML frontmatter under src/md-files/projects/. Setting privat to true hides a project from listings but anyone with its link can read it.
 
-This is the body of the post.
-```
-
-Posts appear newest first. Undated posts come last. The feed shows the full post when the Markdown body has 500 characters or fewer, excluding front matter. For these posts, only link embeds use the optional `summary`. Longer posts appear in full if they fit within eight lines. Otherwise, the feed shows the `summary` or the first eight lines, followed by a "Read more" link. Replace `public/avatar.png` to change the avatar on every post.
+Posts appear newest first. The feed shows the full post when the Markdown body has 500 characters or fewer, excluding surrounding whitespace. For these posts, only link embeds use the optional `summary`. Longer posts appear in full if they fit within eight lines. Otherwise, the feed shows the `summary` or the first eight lines, followed by a "Read more" link. Replace `public/avatar.png` to change the avatar on every post.
 
 Use standard Markdown for bullets, emphasis, headings, links, images and code. Astro also supports GitHub-flavored Markdown tables and strikethrough. Inline HTML works in repository-authored content. [Astro Markdown guide](https://docs.astro.build/en/guides/markdown-content/)
 

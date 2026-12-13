@@ -1,0 +1,83 @@
+---
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import StarHeader from "../../components/StarHeader.astro";
+import MarkdownArticle from "../../components/MarkdownArticle.astro";
+import { editor, privateHeaders } from "../../server/auth";
+import { db } from "../../server/db";
+import { findPost } from "../../server/posts";
+
+export const prerender = false;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+const user = await editor(Astro.cookies);
+const posts = user ? await db()`SELECT slug, title, privat FROM posts ORDER BY updated_at DESC` : [];
+const slug = Astro.url.searchParams.get("edit");
+const selected = posts.find(row => row.slug === slug);
+const post = selected && await findPost(selected.slug, selected.privat);
+if (user && slug && !post) return new Response("Post not found", { status: 404, headers: privateHeaders });
+---
+<SiteLayout title="Write a post">
+  <StarHeader slot="intro" title={post ? "Edit post" : "Write a post"} shape="red blobface" />
+  <section>
+    {!user ? <a class="login" href="/api/github">Sign in with GitHub</a> : <>
+      <div id="editor" data-slug={post?.slug} data-revision={post?.revision} data-media={JSON.stringify(post?.media ?? [])}>
+        <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
+        <textarea id="summary" rows="2" placeholder="Summary" aria-label="Summary" maxlength="2000">{post?.summary}</textarea>
+        <div class="toolbar">
+          <span>Markdown</span>
+          <button id="toggle" aria-pressed="false">Preview</button>
+        </div>
+        <textarea id="body" placeholder="Write your post…" aria-label="Markdown" maxlength="250000">{post?.body}</textarea>
+        <div id="preview" hidden><MarkdownArticle /></div>
+        <div class="actions">
+          <button id="attach">Attach image or video</button>
+          <button id="draft">{post && !post.privat ? "Move to drafts" : "Save draft"}</button>
+          <button id="publish">{post && !post.privat ? "Update post" : "Publish"}</button>
+        </div>
+        <form id="upload" hidden>
+          <input type="file" id="file" required accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm" />
+          <input id="name" required placeholder="Name, e.g. demo" aria-label="Attachment name" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" />
+          <input id="alt" required placeholder="Alt text" aria-label="Alt text" maxlength="500" />
+          <button>Upload</button>
+        </form>
+        <div id="mentions"></div>
+        <output aria-live="polite"></output>
+      </div>
+      <nav aria-label="Manage posts">
+        <div><a href="/admin/posts/">New post</a><form method="post" action="/api/github"><button>Sign out</button></form></div>
+        {posts.map(row => <div>
+          <a href={"?edit=" + row.slug}>{row.title}</a>
+          <a href={`/posts/${row.privat ? "drafts/" : ""}${row.slug}/`}>{row.privat ? "View draft" : "View post"}</a>
+        </div>)}
+      </nav>
+    </>}
+  </section>
+</SiteLayout>
+<script>
+  import { initEditor } from "../../editor";
+  const editor = document.querySelector<HTMLElement>("#editor");
+  if (editor) initEditor(editor);
+</script>
+<style>
+  section { max-width: 39rem; margin: 2rem auto; font: 1rem/1.5 system-ui, sans-serif; --accent: #ff9090; }
+  input, textarea, button { font: inherit; color: inherit; background: transparent; border: 0; }
+  textarea, input { width: 100%; padding: .6rem 0; display: block; }
+  textarea { resize: vertical; }
+  #title { font-size: 1.65rem; font-weight: 650; }
+  #summary, .toolbar, nav a:last-child { color: #b7bbc1; }
+  #body, #preview { min-height: 20rem; padding: 1rem; border: 1px solid #444; border-radius: .7rem; overflow-wrap: anywhere; }
+  #body { font: .95rem/1.6 monospace; }
+  .toolbar, nav div, .actions, #mentions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem 0; }
+  .toolbar, nav div { justify-content: space-between; }
+  nav { margin-top: 2rem; }
+  nav div { border-top: 1px solid #393939; overflow-wrap: anywhere; }
+  button, .login { cursor: pointer; background: #303030; padding: .45rem .8rem; border-radius: .65rem; }
+  button:hover, .login:hover { background: #404040; }
+  #attach { margin-right: auto; }
+  #publish, .login { color: #171717; background: #fafafa; font-weight: 600; }
+  #upload { padding-bottom: .7rem; }
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .login { display: block; width: fit-content; margin: auto; }
+  output { color: var(--accent); }
+  [hidden] { display: none; }
+</style>

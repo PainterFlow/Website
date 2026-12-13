@@ -172,3 +172,7 @@ export function siteMarkdown(media) {
     },
   };
 }
+
+export function transformPost(root, registry) {
+  root.children = root.children.map(node => transform(node, registry));
+}

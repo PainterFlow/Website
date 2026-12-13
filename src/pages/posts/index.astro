@@ -3,16 +3,16 @@ import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { getPosts } from "../../markdown/posts";
-
-const posts = (await getPosts()).sort((a, b) =>
-  (b.data.date?.getTime() ?? -Infinity) - (a.data.date?.getTime() ?? -Infinity)
-  || a.id.localeCompare(b.id)
-);
+import { listPosts } from "../../server/posts";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const posts = await listPosts();
+if (!process.env.DATABASE_URL) Astro.response.status = 503;
 ---
 
 <SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
   <StarHeader slot="intro" title="Posts" shape="bird" />
+  {!posts.length && <p>{process.env.DATABASE_URL ? "No posts yet." : "Posts are temporarily unavailable."}</p>}
   {posts.map(post => <Post post={post} />)}
   <SiteFooter />
 </SiteLayout>

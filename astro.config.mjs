@@ -1,10 +1,12 @@
+import vercel from "@astrojs/vercel";
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
 import { mediaFile, readMedia } from "./src/markdown/media-registry.mjs";
 import { siteMarkdown } from "./src/markdown/site-markdown.mjs";
 
 export default defineConfig({
-  site: "https://painterflow.github.io",
+  adapter: vercel(),
+  site: process.env.SITE_URL || "https://painterflow.github.io",
   output: "static",
   vite: {
     plugins: [{

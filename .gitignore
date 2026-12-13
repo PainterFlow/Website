@@ -2,3 +2,7 @@ node_modules/
 .astro/
 /dist/
 /test-run/
+
+.env*
+!.env.example
+.vercel/
