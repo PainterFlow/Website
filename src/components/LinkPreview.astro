@@ -1,5 +1,6 @@
 ---
 interface Props {
+  path?: string;
   title: string;
   description: string;
   article: boolean;
@@ -7,7 +8,7 @@ interface Props {
 }
 
 const { title, description, article, buttons = [] } = Astro.props;
-const url = new URL(Astro.url.pathname, Astro.site);
+const url = new URL(Astro.props.path ?? Astro.url.pathname, Astro.site);
 const image = new URL("/blob-face.jpg", Astro.site);
 const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
 const discordPreview = {

@@ -1,0 +1,20 @@
+---
+import LinkPreview from "../components/LinkPreview.astro";
+import { socialsPreview } from "../socials";
+
+const path = "/socials/";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{socialsPreview.title}</title>
+    <LinkPreview {...socialsPreview} article={false} {path} />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <meta http-equiv="refresh" content={`0;url=${path}`} />
+  </head>
+  <body>
+    <a href={path}>{socialsPreview.title}</a>
+  </body>
+</html>

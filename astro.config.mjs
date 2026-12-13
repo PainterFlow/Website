@@ -6,9 +6,6 @@ import { siteMarkdown } from "./src/markdown/site-markdown.mjs";
 export default defineConfig({
   site: "https://painterflow.github.io",
   output: "static",
-  redirects: {
-    "/s": "/socials/",
-  },
   vite: {
     plugins: [{
       name: "normalize-vite-watcher-errors",
