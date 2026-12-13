@@ -19,22 +19,22 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 <article>
   <img src="/avatar.png" width="48" height="48" alt="" />
   <div>
-    <div class="byline">
-      <header>
-        <strong>PainterFlow11</strong>
-        <span>@painterflow11</span>
-        {date && <a href={href}><time datetime={date.toISOString()}>
-          {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
-        </time></a>}
-      </header>
-      {canEdit && (
-        <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} iconOnly aria-label={editLabel} title={editLabel}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-            <path d="m3 21 1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L8 20zM14 6l4 4" />
-          </svg>
-        </Button>
-      )}
-    </div>
+    <header>
+      <strong>PainterFlow11</strong>
+      <span class="username">
+        @painterflow11
+        {canEdit && (
+          <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} variant="quiet" iconOnly aria-label={editLabel} title={editLabel}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 21 1-5L16.5 3.5a2.83 2.83 0 0 1 4 4L8 20zM14 6l4 4" />
+            </svg>
+          </Button>
+        )}
+      </span>
+      {date && <a href={href}><time datetime={date.toISOString()}>
+        {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
+      </time></a>}
+    </header>
     <h2 class:list={{ detail }}><a href={href}>{title}</a></h2>
     {post.html !== null ? (
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
@@ -60,7 +60,13 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   }
 
   img { width: 100%; height: auto; border-radius: 50%; }
-  .byline { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .username { display: inline-flex; align-items: center; gap: .25rem; }
+  .username :global(.site-button) {
+    flex-basis: 1.5rem;
+    width: 1.5rem;
+    min-height: 1.5rem;
+    border-radius: .375rem;
+  }
   header {
     display: flex;
     flex-wrap: wrap;

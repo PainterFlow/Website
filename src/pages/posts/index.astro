@@ -21,8 +21,8 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
   <StarHeader slot="intro" title="Posts" shape="bird">
     {canEdit && (
       <div class="actions">
-        <Button href="/admin/posts/" iconOnly aria-label="New post" title="New post">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <Button href="/admin/posts/" variant="quiet" iconOnly aria-label="New post" title="New post">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
         </Button>
