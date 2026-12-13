@@ -17,7 +17,7 @@ function insideFace(x: number, y: number) {
 }
 
 // Each light profile occupies one layer of the WebGL texture array.
-function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06) {
+function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06, center = "#fff") {
   const flare = rays > 0;
   const image = document.createElement("canvas");
   image.width = image.height = 256;
@@ -29,8 +29,8 @@ function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06) {
     pen.save();
     pen.scale(1, stretch);
     const gradient = pen.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gradient.addColorStop(0, "#fff");
-    gradient.addColorStop(core * 0.6, "#fff");
+    gradient.addColorStop(0, center);
+    gradient.addColorStop(core * 0.6, center);
     gradient.addColorStop(core, edge + "da");
     gradient.addColorStop(core * 1.5, halo + "73");
     gradient.addColorStop(core * 2.5, halo + "23");
@@ -259,7 +259,13 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
   if (galaxy) sprites.push(galaxy);
-  let renderer = createRenderer(canvas, sprites);
+  // Give both renderers the same red textures without filtering the composited canvas.
+  const red = canvas.dataset.shape === "red blobface";
+  const palette = red ? sprites.map(image => {
+    const rays = image === gold ? 8 : image === beacon ? 6 : image === pearl || image === glint ? 4 : 0;
+    return sprite("#ff3030", "#ef1010", rays, image === glint ? 0.075 : 0.06, "#ff4848");
+  }) : sprites;
+  let renderer = createRenderer(canvas, palette);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
   let size = 0;
@@ -421,7 +427,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     lost = true;
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    renderer = createRenderer(canvas, sprites);
+    renderer = createRenderer(canvas, palette);
     lost = false;
     resize();
     refresh();
@@ -464,6 +470,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     columns = Math.ceil(width / reach);
     cells.clear();
     stars.forEach((star, i) => {
+      if (red) star.image = palette[sprites.indexOf(star.image)];
       if (i < tipAnchors.length) return;
       if ((shape === "circle" || shape === "horizon") && i > 0 && i < count) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
