@@ -16,3 +16,4 @@ To give you a bit of insight, I made a small roadmap:
 - Implement the other project pages.
 - Improve embeds.
 - Add this page to the built in BlobUI embed providers.
+- Switch to vercel.
