@@ -3,6 +3,12 @@ My Own Website
 
 ## Sharing links
 
+Run `npm run dev` and open [Embed tests](http://localhost:3000/embed-tests/).
+The browser fetches each local page and checks the preview data and images.
+Refresh after edits. The cards approximate each platform's layout. They cannot
+test crawler access, cached previews or the platform's own rendering.
+The production build excludes this route.
+
 Bluesky and X use the page metadata and `public/blob-face.jpg`.
 Discord reads the Components V2 preview in `src/components/LinkPreview.astro`.
 Posts and projects use the first 180 characters of paragraph text, or the

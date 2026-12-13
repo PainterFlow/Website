@@ -23,6 +23,15 @@ export default defineConfig({
     }],
   },
   integrations: [{
+    name: "embed-preview",
+    hooks: {
+      "astro:config:setup": ({ command, injectRoute }) => {
+        if (command === "dev") {
+          injectRoute({ pattern: "/embed-tests", entrypoint: "./src/dev/EmbedTests.astro" });
+        }
+      },
+    },
+  }, {
     name: "markdown-media",
     hooks: {
       "astro:config:setup": ({ addWatchFile }) => addWatchFile(mediaFile),

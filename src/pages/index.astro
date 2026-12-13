@@ -11,7 +11,10 @@ const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,
 const projects = await getProjects();
 ---
 
-<SiteLayout title="PainterFlow11" description="I sometimes do cool things ;)">
+<SiteLayout title="PainterFlow11" description="I sometimes do cool things ;)" buttons={[
+  { label: "Projects", href: "/projects/" },
+  { label: "Socials", href: "/socials/" },
+]}>
   <div slot="intro" id="top" class="intro">
     <div class="sky">
       <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
