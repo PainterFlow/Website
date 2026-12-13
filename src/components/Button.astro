@@ -1,0 +1,37 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+type Style = { variant?: "quiet" | "soft" | "primary"; iconOnly?: boolean };
+type Props = Style & (HTMLAttributes<"button"> | (HTMLAttributes<"a"> & { href: string }));
+const { variant = "soft", iconOnly, type, class: className, ...attrs } = Astro.props;
+const classes = ["site-button", "site-button--" + variant, { "site-button--icon": iconOnly }, className];
+---
+{"href" in attrs
+  ? <a {...attrs} type={type} class:list={classes}><slot /></a>
+  : <button {...attrs} type={type ?? "button"} class:list={classes}><slot /></button>}
+
+<style>
+  .site-button {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    padding: .45rem .85rem;
+    color: #f5f5f5;
+    background: #262626;
+    border: 0;
+    border-radius: .65rem;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .site-button:hover { background: #333; }
+  .site-button--quiet { color: #bcbcbc; background: transparent; }
+  .site-button--quiet:hover, .site-button--quiet[aria-pressed="true"] { color: #fff; background: #262626; }
+  .site-button--primary { color: #171717; background: #f5f5f5; font-weight: 700; }
+  .site-button--primary:hover { background: #fff; }
+  .site-button--icon { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; }
+  .site-button:focus-visible { outline: 2px solid #ccc; outline-offset: 3px; }
+  .site-button:disabled { opacity: .5; cursor: default; }
+</style>

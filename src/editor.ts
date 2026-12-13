@@ -16,44 +16,51 @@ export function initEditor(root: HTMLElement) {
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
-  const output = root.querySelector("output")!;
+  const dialog = root.querySelector<HTMLDialogElement>("#attachment-dialog")!;
+  const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
+  const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
+  const fileName = root.querySelector<HTMLElement>("#file-name")!;
+  const uploadButton = root.querySelector<HTMLButtonElement>("#submit-upload")!;
+  const mentions = root.querySelector<HTMLElement>("#mentions")!;
+  const mentionTemplate = root.querySelector<HTMLTemplateElement>("#mention-template")!;
+  let uploading = false;
   const media: Attachment[] = JSON.parse(root.dataset.media!);
   const { slug, revision } = root.dataset;
 
   async function run(status: string, task: () => Promise<void>) {
+    const focused = document.activeElement;
     root.inert = true;
-    output.textContent = status;
+    editorStatus.textContent = status;
     try {
       await task();
-      output.textContent = "";
+      editorStatus.textContent = "";
     } catch (error) {
-      output.textContent = error instanceof Error ? error.message : "Request failed.";
+      editorStatus.textContent = error instanceof Error ? error.message : "Request failed.";
     } finally {
       root.inert = false;
+      if (focused instanceof HTMLElement) focused.focus();
     }
   }
 
   function showEditor() {
     body.hidden = false;
     preview.hidden = true;
-    field("toggle").textContent = "Preview";
     field("toggle").setAttribute("aria-pressed", "false");
   }
 
   field("toggle").onclick = () => {
     if (!preview.hidden) return showEditor();
-    run("Rendering…", async () => {
+    run("Rendering.", async () => {
       const result = await api({ action: "preview", body: body.value, media });
       preview.querySelector(".markdown-article")!.innerHTML = result.html;
       body.hidden = true;
       preview.hidden = false;
-      field("toggle").textContent = "Edit";
       field("toggle").setAttribute("aria-pressed", "true");
     });
   };
 
   function mention(file: Attachment) {
-    const button = document.createElement("button");
+    const button = mentionTemplate.content.querySelector("button")!.cloneNode(true) as HTMLButtonElement;
     button.textContent = "@" + file.name;
     button.title = file.alt;
     button.onclick = () => {
@@ -63,16 +70,48 @@ export function initEditor(root: HTMLElement) {
       body.setRangeText(space + button.textContent + " ", start, body.selectionEnd, "end");
       body.focus();
     };
-    root.querySelector("#mentions")!.append(button);
+    mentions.append(button);
+    mentions.hidden = false;
   }
   media.forEach(mention);
-  field("attach").onclick = () => { upload.hidden = !upload.hidden; };
-  upload.onsubmit = event => {
+  field("attach").onclick = () => dialog.showModal();
+  field("choose-file").onclick = () => picker.click();
+  field("cancel-upload").onclick = () => dialog.close();
+  dialog.addEventListener("cancel", event => {
+    if (uploading) event.preventDefault();
+  });
+  dialog.addEventListener("close", () => {
+    upload.reset();
+    fileName.textContent = "No file selected";
+    uploadStatus.textContent = "";
+    uploadButton.disabled = true;
+  });
+  picker.onchange = () => {
+    const file = picker.files?.[0];
+    fileName.textContent = file?.name || "No file selected";
+    uploadButton.disabled = !file;
+    uploadStatus.textContent = "";
+    if (!file || field("name").value) return;
+    const base = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^[^a-zA-Z0-9]+/, "").slice(0, 60) || "media";
+    let name = base;
+    for (let suffix = 2; media.some(item => item.name === name); suffix++) {
+      name = base.slice(0, 63 - String(suffix).length) + "-" + suffix;
+    }
+    field("name").value = name;
+  };
+
+  upload.onsubmit = async event => {
     event.preventDefault();
-    run("Uploading…", async () => {
-      const file = picker.files![0];
-      const name = field("name").value;
-      const alt = field("alt").value.trim();
+    const file = picker.files?.[0];
+    if (!file || uploading) return;
+    const name = field("name").value;
+    const alt = field("alt").value.trim();
+    const controls = [...upload.querySelectorAll<HTMLInputElement | HTMLButtonElement>("button, input")];
+    uploading = true;
+    controls.forEach(control => { control.disabled = true; });
+    uploadStatus.textContent = "Uploading...";
+    try {
       if (!alt) throw new Error("Enter alt text.");
       if (media.some(item => item.name === name)) throw new Error("Choose a unique name.");
       if (file.size > 100 * 1024 ** 2) throw new Error("Choose a file under 100 MiB.");
@@ -86,24 +125,27 @@ export function initEditor(root: HTMLElement) {
       const attachment = { id, name, alt, mime: file.type };
       media.push(attachment);
       mention(attachment);
-      upload.reset();
-      upload.hidden = true;
+      dialog.close();
       showEditor();
-    });
+      editorStatus.textContent = "Attachment added. Select @" + name + " to insert it.";
+    } catch (error) {
+      uploadStatus.textContent = error instanceof Error ? error.message : "Upload failed.";
+    } finally {
+      uploading = false;
+      controls.forEach(control => { control.disabled = false; });
+      uploadButton.disabled = !dialog.open || !picker.files?.length;
+      if (dialog.open) uploadButton.focus();
+    }
   };
 
   function save(privat: boolean) {
     const title = field("title").value.trim();
     if (!title) {
       field("title").focus();
-      output.textContent = "Enter a title.";
+      editorStatus.textContent = "Enter a title.";
       return;
     }
-    if (!upload.hidden && picker.files?.length) {
-      output.textContent = "Upload your selected file first.";
-      return;
-    }
-    run("Saving…", async () => {
+    run("Saving.", async () => {
       const result = await api({
         action: "save", slug, revision: revision ? Number(revision) : undefined,
         title, summary: field("summary").value, body: body.value, media, privat,

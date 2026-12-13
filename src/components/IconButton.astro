@@ -1,0 +1,12 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import Button from "./Button.astro";
+
+interface Props extends HTMLAttributes<"button"> {
+  label: string;
+}
+const { label, ...attrs } = Astro.props;
+---
+<Button variant="quiet" iconOnly aria-label={label} title={label} {...attrs}>
+  <slot />
+</Button>
