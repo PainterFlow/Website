@@ -31,6 +31,10 @@
 }
 
 :root {
+  --sky-fades:
+    radial-gradient(ellipse 52% 34% at 50% 10%, #0879db60, transparent),
+    radial-gradient(ellipse 85% 50% at 50% 40%, #032646, transparent),
+    linear-gradient(#00050c, #031729 44%, #171717 85%);
   --accent: #de50de;
   accent-color: var(--accent);
   color-scheme: dark;
@@ -54,7 +58,10 @@ body {
 
 body {
   min-height: 100vh;
-  background: #171717;
+  background-color: #171717;
+  background-image: var(--sky-fades);
+  background-size: 100% clamp(27rem, 70.5svh, 49.5rem);
+  background-repeat: no-repeat;
 }
 
 .page-heading {

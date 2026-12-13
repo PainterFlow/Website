@@ -33,7 +33,6 @@ const { title, shape } = Astro.props;
 <style>
   .sky {
     height: clamp(18rem, 47svh, 33rem);
-    background: linear-gradient(#000, #031729);
     mask-image: linear-gradient(black 74%, transparent);
   }
 
@@ -42,9 +41,10 @@ const { title, shape } = Astro.props;
     height: calc(var(--extent) * 1.5);
     margin-bottom: calc(var(--extent) * -0.5);
     background:
-      radial-gradient(ellipse 42% 24% at 50% 10%, #0879db70, transparent),
-      radial-gradient(circle closest-side at 50% 33%, #021021 65%, #075ba455 94%, transparent),
-      linear-gradient(#00050c, #032646 51%, #171717 81%);
+      radial-gradient(ellipse 26% 18% at 50% 8%, #269afe42, transparent),
+      radial-gradient(circle at 50% 33.33%, #000916bf, #01122588 calc(var(--extent) * .23),
+        #147fd431 calc(var(--extent) * .39), #097cc113 calc(var(--extent) * .51),
+        transparent calc(var(--extent) * .74));
     mask-image: linear-gradient(black 50%, #0005 68%, transparent);
   }
 

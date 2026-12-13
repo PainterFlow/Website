@@ -241,7 +241,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   // Most stars follow one semicircle. The rest fall straight through the disk.
   function circleStream() {
     const side = Math.random() < 0.5 ? -1 : 1;
-    const radius = size * (0.5 + (Math.random() - Math.random()) * 0.045);
+    const radius = size * (0.5 + (Math.random() - Math.random()) * 0.095);
     const angle = Math.random() * Math.PI;
     const top = radius * Math.sin(angle);
     const tail = Math.random() < 0.25 ? height * 0.46 : 0;
@@ -368,7 +368,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    size = Math.min(width * 0.89, height * (shape === "circle" ? 0.46 : 0.70), 740);
+    size = Math.min(width * 0.89, height * (shape === "circle" ? 0.50 : 0.70), 740);
     const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
