@@ -1,0 +1,153 @@
+<section aria-label="Minecraft character" id="character">
+  <div class="stage">
+    <canvas tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
+  </div>
+  <p role="status">Drag or use arrow keys to rotate</p>
+  <fieldset disabled>
+    <button data-file="skin">Change skin</button>
+    <button data-file="cape">Change cape</button>
+    <button id="toggle">Hide cape</button>
+    <button id="reset">Reset</button>
+  </fieldset>
+  <input type="file" accept="image/png" hidden />
+  <small>Preview PNGs here. Files stay on your device.</small>
+</section>
+
+<script>
+  import { SkinViewer } from "skinview3d";
+
+  const root = document.querySelector<HTMLElement>("#character")!;
+  const stage = root.querySelector(".stage")!;
+  const status = root.querySelector("p")!;
+  const hint = status.textContent;
+  const controls = root.querySelector("fieldset")!;
+  const toggle = root.querySelector<HTMLButtonElement>("#toggle")!;
+  const input = root.querySelector("input")!;
+  const canvas = root.querySelector("canvas")!;
+
+  async function setup() {
+    const viewer = new SkinViewer({ canvas, renderPaused: true });
+    viewer.controls.enableZoom = false;
+    viewer.controls.addEventListener("change", () => viewer.render());
+    const player = viewer.playerObject;
+    player.rotation.y = -.45;
+    player.rotation.x = .1;
+    viewer.controls.saveState();
+
+    new ResizeObserver(() => {
+      viewer.setSize(stage.clientWidth, stage.clientHeight);
+      viewer.render();
+    }).observe(stage);
+
+    const skin = new Image();
+    const cape = new Image();
+    skin.src = "/cdn/painterflow-skin.png";
+    cape.src = "/cdn/painterflow-cape.png";
+    await Promise.all([skin.decode(), cape.decode()]);
+
+    function showCape(visible: boolean) {
+      player.cape.visible = visible;
+      toggle.textContent = visible ? "Hide cape" : "Show cape";
+      viewer.render();
+    }
+
+    function reset() {
+      viewer.loadSkin(skin, { model: "slim" });
+      viewer.loadCape(cape);
+      viewer.controls.reset();
+      showCape(true);
+      status.textContent = hint;
+    }
+
+    reset();
+    controls.disabled = false;
+    toggle.onclick = () => showCape(!player.cape.visible);
+    root.querySelector<HTMLButtonElement>("#reset")!.onclick = reset;
+
+    canvas.onkeydown = event => {
+      const step = Math.PI / 12;
+      switch (event.key) {
+        case "ArrowLeft": viewer.camera.position.applyAxisAngle(viewer.camera.up, step); break;
+        case "ArrowRight": viewer.camera.position.applyAxisAngle(viewer.camera.up, -step); break;
+        case "ArrowUp": viewer.camera.position.y += 5; break;
+        case "ArrowDown": viewer.camera.position.y -= 5; break;
+        default: return;
+      }
+      event.preventDefault();
+      viewer.camera.position.setLength(viewer.controls.position0.length());
+      viewer.controls.update();
+    };
+
+    for (const button of root.querySelectorAll<HTMLButtonElement>("[data-file]")) {
+      button.onclick = () => {
+        input.dataset.kind = button.dataset.file;
+        input.value = "";
+        input.click();
+      };
+    }
+
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const kind = input.dataset.kind;
+      const url = URL.createObjectURL(file);
+      controls.disabled = true;
+      try {
+        if (file.type !== "image/png") throw new Error();
+        if (kind === "skin") await viewer.loadSkin(url);
+        else {
+          await viewer.loadCape(url);
+          showCape(true);
+        }
+        viewer.render();
+        status.textContent = hint;
+      } catch {
+        status.textContent = `Choose a valid Minecraft ${kind} PNG.`;
+      } finally {
+        URL.revokeObjectURL(url);
+        controls.disabled = false;
+      }
+    };
+  }
+
+  setup().catch(() => {
+    stage.remove();
+    controls.remove();
+    root.querySelector("small")!.remove();
+    status.textContent = "The 3D preview couldn't load. Check that WebGL is enabled.";
+  });
+</script>
+
+<style>
+  section {
+    min-width: 0;
+    text-align: center;
+    background: linear-gradient(160deg, #163650, #101b26 75%);
+    border: 1px solid #ffffff24;
+    border-radius: 1rem;
+    padding: 1rem;
+  }
+  .stage { height: clamp(17rem, 38svh, 23rem); overflow: hidden; }
+  canvas { display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  p, small { color: #b7c8d8; font-size: .88rem; }
+  p { margin: .25rem 0 1rem; }
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .5rem;
+    padding: 0;
+    border: none;
+    margin: 0 0 .8rem;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid #ffffff24;
+    border-radius: .45rem;
+    background: #ffffff0d;
+    padding: .65rem .25rem;
+    cursor: pointer;
+  }
+  button:hover { background: #ffffff18; }
+</style>
