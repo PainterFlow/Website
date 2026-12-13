@@ -5,7 +5,6 @@ import { head } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { editor, origin, privateHeaders } from "../../server/auth";
 import { db } from "../../server/db";
-import { renderBody } from "../../server/posts";
 
 export const prerender = false;
 
@@ -16,7 +15,6 @@ const attachment = z.object({
 const content = z.object({ body: z.string().max(250000), media: z.array(attachment).max(50) });
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("upload"), mime }),
-  content.extend({ action: z.literal("preview") }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
     summary: z.string().max(2000), privat: z.boolean(),
@@ -42,7 +40,6 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     });
     return reply({ id, token });
   }
-  if (data.action === "preview") return reply({ html: renderBody(data.body, data.media) });
 
   const base = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
   const slug = data.slug ?? (base && base !== "drafts" ? base : "post");

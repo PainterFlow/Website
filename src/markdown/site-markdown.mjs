@@ -1,8 +1,8 @@
-import { mediaURL } from "./media-registry.mjs";
+import { mediaURL } from "./media-url.mjs";
 
 const symbols = new Map([
-  ["--", "—"],
-  ["...", "…"],
+  ["--", "-"],
+  ["...", "."],
 ]);
 
 const alertLabels = new Map([
@@ -16,7 +16,7 @@ const alertLabels = new Map([
 const literalElements = new Set([
   "a", "button", "code", "kbd", "pre", "samp", "script", "style", "textarea",
 ]);
-const inlineSyntax = /\|\|([^|\n]+)\|\||\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|--|\.\.\./gu;
+const inlineSyntax = /\|\|([^|\n]+)\|\||\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[--]{2,}>|->|--|\.\.\./gu;
 
 const text = (value) => ({ type: "text", value });
 const element = (tagName, properties, children = []) => ({

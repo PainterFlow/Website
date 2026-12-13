@@ -32,6 +32,8 @@ const classes = ["site-button", "site-button--" + variant, { "site-button--icon"
   .site-button--primary { color: #171717; background: #f5f5f5; font-weight: 700; }
   .site-button--primary:hover { background: #fff; }
   .site-button--icon { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; }
-  .site-button:focus-visible { outline: 2px solid #ccc; outline-offset: 3px; }
+  .site-button:focus { outline: none; }
+  .site-button:focus-visible { color: #fff; background: #444; }
+  .site-button--primary:focus-visible { color: #171717; background: #ccc; }
   .site-button:disabled { opacity: .5; cursor: default; }
 </style>

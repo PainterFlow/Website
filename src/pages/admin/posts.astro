@@ -6,7 +6,7 @@ import Button from "../../components/Button.astro";
 import IconButton from "../../components/IconButton.astro";
 import { editor, privateHeaders } from "../../server/auth";
 import { db, localEditor } from "../../server/db";
-import { findPost } from "../../server/posts";
+import { findPost, postMedia } from "../../server/posts";
 
 export const prerender = false;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
@@ -22,7 +22,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
     {!user ? <div class="sign-in"><Button href="/api/github" variant="primary">Sign in with GitHub</Button></div> : <>
-      <div id="editor" data-slug={post?.slug} data-revision={post?.revision} data-media={JSON.stringify(post?.media ?? [])}>
+      <div id="editor" data-slug={post?.slug} data-revision={post?.revision} data-media={JSON.stringify(post?.media ?? [])} data-registry={JSON.stringify(postMedia)}>
         <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
         <textarea id="summary" rows="2" placeholder="Summary (optional)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea>
         <div class="writing-area">
@@ -37,8 +37,8 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
               </svg>
             </IconButton>
             <IconButton id="toggle" label="Toggle Markdown preview" aria-pressed="false" aria-controls="body preview">
-              <svg width="22" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 16V8l4 4 4-4v8m7-8v8m-3-3 3 3 3-3" />
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 17V7l5 5 5-5v10m6-10v10m-3.5-3.5L18 17l3.5-3.5" />
               </svg>
             </IconButton>
           </div>
@@ -65,21 +65,30 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
             <output id="upload-status" aria-live="polite"></output>
             <div class="save-actions">
               <Button id="cancel-upload" variant="quiet">Cancel</Button>
-              <Button id="submit-upload" type="submit" variant="primary" disabled>Upload</Button>
+              <Button id="submit-upload" type="submit" variant="primary" disabled>Add attachment</Button>
             </div>
           </form>
         </dialog>
-      </div>
-      <nav class="post-manager" aria-label="Manage posts">
-        <div>
-          <Button href="/admin/posts/" variant="quiet">New post</Button>
+        <nav class="post-manager" aria-label="Manage posts">
+          <Button href="/admin/posts/" id="new-post" variant="quiet">New post</Button>
+          <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
           {localEditor ? <span class="muted">Local editor</span> : <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>}
-        </div>
-        {posts.map(row => <div>
-          <a href={"?edit=" + row.slug} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
-          <Button href={`/posts/${row.privat ? "drafts/" : ""}${row.slug}/`} variant="quiet">{row.privat ? "View draft" : "View post"}</Button>
-        </div>)}
-      </nav>
+        </nav>
+        <dialog id="drafts-dialog" aria-labelledby="drafts-title">
+          <h2 id="drafts-title">Drafts</h2>
+          <nav class="draft-list" aria-label="Your drafts and posts" tabindex="0">
+            {!posts.some(row => row.privat) && <p class="muted">No drafts yet.</p>}
+            {posts.filter(row => row.privat).map(row =>
+              <a href={`/admin/posts/?edit=${encodeURIComponent(row.slug)}`} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
+            )}
+            {posts.some(row => !row.privat) && <h3>Published posts</h3>}
+            {posts.filter(row => !row.privat).map(row =>
+              <a href={`/admin/posts/?edit=${encodeURIComponent(row.slug)}`} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
+            )}
+          </nav>
+          <form method="dialog" class="save-actions"><Button type="submit" variant="quiet">Close</Button></form>
+        </dialog>
+      </div>
     </>}
   </section>
 </SiteLayout>
@@ -94,26 +103,33 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   .muted, #summary { color: #bcbcbc; }
   p.muted { font-size: .9rem; }
   input, textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
-  input:focus-visible, textarea:focus-visible, #preview:focus-visible {
-    outline: 2px solid #999; outline-offset: 3px;
-  }
+  input:focus, textarea:focus, #preview:focus { outline: none; }
+  input:focus-visible, textarea:focus-visible, #preview:focus-visible { background: #1d1d1d; }
   input::placeholder, textarea::placeholder { color: #999; opacity: 1; }
   #title, #summary { padding: .35rem 0; }
   #title { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
   #summary, #body { resize: none; }
   .writing-area { block-size: clamp(15rem, 45svh, 25rem); margin-top: .75rem; }
   #body, #preview { height: 100%; padding: .4rem 0; overflow: auto; overflow-wrap: anywhere; }
-  .actions, .tools, .save-actions, #mentions, .post-manager div, .file-row {
+  .actions, .tools, .save-actions, #mentions, .post-manager, .file-row {
     display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
   }
-  .actions, .post-manager div { justify-content: space-between; }
+  .actions { justify-content: space-between; }
   .actions { margin-top: .75rem; }
   .save-actions { justify-content: flex-end; }
   #mentions { margin-top: .8rem; }
   output { display: block; color: #ffb1a9; overflow-wrap: anywhere; }
   output:not(:empty) { padding-top: .65rem; }
   .post-manager { margin-top: clamp(2rem, 6vw, 3rem); overflow-wrap: anywhere; }
-  .post-manager > div > a:not(:global(.site-button)) { color: inherit; text-decoration-color: #777; text-underline-offset: .22em; }
+  .post-manager form { margin-left: auto; }
+  .draft-list { max-height: min(50dvh, 23rem); overflow: auto; overscroll-behavior: contain; }
+  .draft-list:focus { outline: none; }
+  .draft-list:focus-visible { background: #262626; }
+  .draft-list a { display: block; color: inherit; padding: .6rem .45rem; overflow-wrap: anywhere; text-decoration: none; }
+  .draft-list a:hover, .draft-list a:focus-visible, .draft-list a[aria-current] {
+    outline: none; background: #323232; text-decoration: underline; text-underline-offset: .18em;
+  }
+  .draft-list h3 { margin: 1rem .45rem .35rem; font-size: .95rem; color: #bcbcbc; }
   dialog {
     width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
     padding: clamp(1rem, 5vw, 1.6rem);
@@ -123,6 +139,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   dialog h2 { margin: 0 0 1rem; font-size: 1.5rem; }
   dialog label { display: block; margin-top: .85rem; font-size: .9rem; color: #d3d3d3; }
   dialog input:not([type="file"]) { margin-top: .25rem; padding: .5rem .65rem; background: #2a2a2a; border-radius: .45rem; }
+  dialog input:not([type="file"]):focus-visible { background: #363636; }
   dialog .save-actions { margin-top: 1.1rem; }
   #file-name { flex: 1; min-width: 8ch; overflow-wrap: anywhere; font-size: .9rem; }
   [hidden] { display: none; }

@@ -1,17 +1,11 @@
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import { mediaURL } from "./media-url.mjs";
 
 export const mediaFile = new URL("../md-files/md-media.yml", import.meta.url);
 
 function isMapping(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-export function mediaURL(src) {
-  if (typeof src !== "string" || !/^(?:https?:\/\/|\/(?![/\\]))/i.test(src)) return;
-  return URL.canParse(src, "https://example.invalid")
-    ? new URL(src, "https://example.invalid")
-    : undefined;
 }
 
 export function readMedia(source = readFileSync(mediaFile, "utf8")) {

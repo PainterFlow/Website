@@ -1,5 +1,5 @@
 import { put } from "@vercel/blob/client";
-import type { Attachment } from "./server/posts";
+import { renderBody, type Attachment, type MediaRegistry } from "./markdown/post-body";
 
 async function api(data: object) {
   const response = await fetch("/api/posts", {
@@ -23,8 +23,9 @@ export function initEditor(root: HTMLElement) {
   const uploadButton = root.querySelector<HTMLButtonElement>("#submit-upload")!;
   const mentions = root.querySelector<HTMLElement>("#mentions")!;
   const mentionTemplate = root.querySelector<HTMLTemplateElement>("#mention-template")!;
-  let uploading = false;
   const media: Attachment[] = JSON.parse(root.dataset.media!);
+  const registry: MediaRegistry = JSON.parse(root.dataset.registry!);
+  const queued: { attachment: Attachment; file: File; url: string; uploaded?: Attachment }[] = [];
   const { slug, revision } = root.dataset;
 
   async function run(status: string, task: () => Promise<void>) {
@@ -50,13 +51,18 @@ export function initEditor(root: HTMLElement) {
 
   field("toggle").onclick = () => {
     if (!preview.hidden) return showEditor();
-    run("Rendering.", async () => {
-      const result = await api({ action: "preview", body: body.value, media });
-      preview.querySelector(".markdown-article")!.innerHTML = result.html;
-      body.hidden = true;
-      preview.hidden = false;
-      field("toggle").setAttribute("aria-pressed", "true");
-    });
+    const article = preview.querySelector(".markdown-article")!;
+    const contents = document.createElement("template");
+    contents.innerHTML = renderBody(body.value, [...media, ...queued.map(item => item.attachment)], registry);
+    const localURLs = new Map(queued.map(item => ["/api/media/" + item.attachment.id, item.url]));
+    for (const element of contents.content.querySelectorAll<HTMLImageElement | HTMLVideoElement>("img[src], video[src]")) {
+      const url = localURLs.get(element.getAttribute("src")!);
+      if (url) element.src = url;
+    }
+    article.replaceChildren(contents.content);
+    body.hidden = true;
+    preview.hidden = false;
+    field("toggle").setAttribute("aria-pressed", "true");
   };
 
   function mention(file: Attachment) {
@@ -77,9 +83,6 @@ export function initEditor(root: HTMLElement) {
   field("attach").onclick = () => dialog.showModal();
   field("choose-file").onclick = () => picker.click();
   field("cancel-upload").onclick = () => dialog.close();
-  dialog.addEventListener("cancel", event => {
-    if (uploading) event.preventDefault();
-  });
   dialog.addEventListener("close", () => {
     upload.reset();
     fileName.textContent = "No file selected";
@@ -95,48 +98,60 @@ export function initEditor(root: HTMLElement) {
     const base = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-")
       .replace(/^[^a-zA-Z0-9]+/, "").slice(0, 60) || "media";
     let name = base;
-    for (let suffix = 2; media.some(item => item.name === name); suffix++) {
+    for (let suffix = 2; (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)); suffix++) {
       name = base.slice(0, 63 - String(suffix).length) + "-" + suffix;
     }
     field("name").value = name;
   };
 
-  upload.onsubmit = async event => {
+  upload.onsubmit = event => {
     event.preventDefault();
     const file = picker.files?.[0];
-    if (!file || uploading) return;
+    if (!file) return;
     const name = field("name").value;
     const alt = field("alt").value.trim();
-    const controls = [...upload.querySelectorAll<HTMLInputElement | HTMLButtonElement>("button, input")];
-    uploading = true;
-    controls.forEach(control => { control.disabled = true; });
-    uploadStatus.textContent = "Uploading...";
-    try {
-      if (!alt) throw new Error("Enter alt text.");
-      if (media.some(item => item.name === name)) throw new Error("Choose a unique name.");
-      if (file.size > 100 * 1024 ** 2) throw new Error("Choose a file under 100 MiB.");
-      const { id, token, local } = await api({ action: "upload", mime: file.type });
+    if (!alt) { uploadStatus.textContent = "Enter alt text."; return; }
+    if (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)) {
+      uploadStatus.textContent = "Choose a unique name."; return;
+    }
+    if (media.length + queued.length >= 50) { uploadStatus.textContent = "A post can have up to 50 attachments."; return; }
+    if (!picker.accept.split(",").includes(file.type)) { uploadStatus.textContent = "Choose a supported image or video."; return; }
+    if (file.size > 100 * 1024 ** 2) { uploadStatus.textContent = "Choose a file under 100 MiB."; return; }
+
+    const attachment = { id: crypto.randomUUID(), name, alt, mime: file.type };
+    queued.push({ attachment, file, url: URL.createObjectURL(file) });
+    mention(attachment);
+    dialog.close();
+    showEditor();
+    editorStatus.textContent = "Attachment added. Select @" + name + " to insert it.";
+  };
+
+  const draftsDialog = root.querySelector<HTMLDialogElement>("#drafts-dialog")!;
+  field("open-drafts").onclick = () => draftsDialog.showModal();
+  const original = [field("title").value, field("summary").value, body.value];
+  for (const link of root.querySelectorAll<HTMLAnchorElement>("#new-post, #drafts-dialog a")) {
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const changed = queued.length || [field("title").value, field("summary").value, body.value]
+        .some((value, index) => value !== original[index]);
+      if (changed && !confirm("Leave this post without saving your changes?")) event.preventDefault();
+    });
+  }
+
+  async function uploadQueued() {
+    for (const item of queued) {
+      if (item.uploaded) continue;
+      const { id, token, local } = await api({ action: "upload", mime: item.file.type });
       if (import.meta.env.DEV && local) {
-        const response = await fetch("/api/media/" + id, { method: "PUT", body: file });
+        const response = await fetch("/api/media/" + id, { method: "PUT", body: item.file });
         if (!response.ok) throw new Error("Local upload failed.");
       } else {
-        await put("posts/" + id, file, { access: "private", token, contentType: file.type });
+        await put("posts/" + id, item.file, { access: "private", token, contentType: item.file.type });
       }
-      const attachment = { id, name, alt, mime: file.type };
-      media.push(attachment);
-      mention(attachment);
-      dialog.close();
-      showEditor();
-      editorStatus.textContent = "Attachment added. Select @" + name + " to insert it.";
-    } catch (error) {
-      uploadStatus.textContent = error instanceof Error ? error.message : "Upload failed.";
-    } finally {
-      uploading = false;
-      controls.forEach(control => { control.disabled = false; });
-      uploadButton.disabled = !dialog.open || !picker.files?.length;
-      if (dialog.open) uploadButton.focus();
+      item.uploaded = { ...item.attachment, id };
     }
-  };
+    return [...media, ...queued.map(item => item.uploaded!)];
+  }
 
   function save(privat: boolean) {
     const title = field("title").value.trim();
@@ -145,10 +160,12 @@ export function initEditor(root: HTMLElement) {
       editorStatus.textContent = "Enter a title.";
       return;
     }
-    run("Saving.", async () => {
+    run(queued.length ? "Uploading attachments..." : "Saving...", async () => {
+      const attachments = await uploadQueued();
+      editorStatus.textContent = "Saving...";
       const result = await api({
         action: "save", slug, revision: revision ? Number(revision) : undefined,
-        title, summary: field("summary").value, body: body.value, media, privat,
+        title, summary: field("summary").value, body: body.value, media: attachments, privat,
       });
       location.assign("/posts/" + (privat ? "drafts/" : "") + result.slug + "/");
     });
