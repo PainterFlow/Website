@@ -2,17 +2,16 @@
 import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
-import Arrow from "../components/Arrow.astro";
 import CharacterViewer from "../components/CharacterViewer.astro";
 
 import { siGithub, siBluesky, siDiscord } from "simple-icons";
 import { Content, frontmatter } from "../md-files/description.md";
 
 const profiles = [
-  ["GitHub", "PainterFlow", "https://github.com/PainterFlow", siGithub.path],
-  ["Bluesky", "painterflow11.bsky.social", "https://bsky.app/profile/painterflow11.bsky.social", siBluesky.path],
-  ["Discord", "PainterFlow11", "https://discord.com/users/1225789622487879692", siDiscord.path],
-  ["Minecraft", "PainterFlow11", "https://namemc.com/profile/PainterFlow11.1", "M1 1h22v22H1z M5 5v5h5V5z M14 5v5h5V5z M10 10v3H7v6h3v-2h4v2h3v-6h-3v-3z"],
+  ["GitHub", "PainterFlow", "https://github.com/PainterFlow", siGithub.path, "#f0f6fc"],
+  ["Bluesky", "painterflow11.bsky.social", "https://bsky.app/profile/painterflow11.bsky.social", siBluesky.path, "#249aff"],
+  ["Discord", "PainterFlow11", "https://discord.com/users/1225789622487879692", siDiscord.path, "#587cff"],
+  ["Minecraft", "PainterFlow11", "https://namemc.com/profile/PainterFlow11.1", "M1 1h22v22H1z M5 5v5h5V5z M14 5v5h5V5z M10 10v3H7v6h3v-2h4v2h3v-6h-3v-3z", "#76c650"],
 ];
 ---
 
@@ -23,11 +22,10 @@ const profiles = [
       <h2>{frontmatter.title}</h2>
       <Content />
       <ul>
-        {profiles.map(([name, handle, url, path]) => (
-          <li><a href={url}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d={path} fill-rule="evenodd" /></svg>
-            <span>{name}{handle && <small>@{handle}</small>}</span>
-            <Arrow direction="up-right" />
+        {profiles.map(([name, handle, url, path, color], index) => (
+          <li style={{ "--center": (24 + index * 56) + "px" }}><a href={url} aria-label={name} aria-describedby={name}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>
+            <span role="tooltip" id={name}>@{handle}</span>
           </a></li>
         ))}
       </ul>
@@ -62,21 +60,49 @@ const profiles = [
   }
   h2 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 400; }
   section :global(p) { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
-  ul { list-style: none; margin: 2rem 0 0; padding: 0; }
-  li { border-top: 1px solid #ffffff24; }
-  a {
+  ul {
     display: flex;
-    gap: 1rem;
-    align-items: center;
-    padding: .9rem 0;
-    text-decoration: none;
-    color: inherit;
-    font-size: 1.2rem;
+    gap: 8px;
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
   }
-  a > svg { color: #aaa; }
-  span { flex: 1; overflow-wrap: anywhere; }
-  small { display: block; margin-top: .25rem; color: #abb9c5; font-size: .9rem; }
-  a:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > svg { color: var(--accent); }
+  a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    corner-shape: squircle;
+    text-decoration: none;
+  }
+  a:is(:hover, :focus-visible) { background: #303030; }
+  [role="tooltip"] {
+    position: absolute;
+    z-index: 120;
+    top: calc(100% + 8px);
+    left: 50%;
+    /* Keep the pill inside the page's 5vw gutter on narrow screens. */
+    translate: max(-50%, calc(8px - 5vw - var(--center))) 0;
+    width: max-content;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border: 2px solid #494949;
+    border-radius: 999px;
+    background: #171717;
+    color: #e1e1e1;
+    font: 12px/17px Inter, "Segoe UI", sans-serif;
+    letter-spacing: -.12px;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .14s ease, visibility .14s ease;
+  }
+  a:is(:hover, :focus-visible) [role="tooltip"] { visibility: visible; opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    [role="tooltip"] { transition: none; }
+  }
   @media (width < 46rem) {
     .profile { grid-template-columns: 1fr; }
   }
