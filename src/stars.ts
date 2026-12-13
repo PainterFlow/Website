@@ -132,7 +132,7 @@ function maskPoints(ctx: CanvasRenderingContext2D) {
   return { points, scale };
 }
 
-function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
+function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number, galaxy: HTMLCanvasElement | null) {
   const highlight = shape === "face" ? highlights[index] : shape === "circle"
     ? (index === 0 ? [0, -0.5, glint, 162] as const : undefined)
     : shape?.tips[index];
@@ -167,6 +167,12 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
     }
     x = width / 2 + x * size / 2400;
     y = height / 2 + (y - 1720) * size / 2400;
+  } else if (galaxy) {
+    if (Math.random() < 0.72) {
+      const offset = x / width - 0.5;
+      const spread = Math.random() < 0.35 ? 0.035 : 0.09 + 0.13 * (1 - 2 * Math.abs(offset));
+      y = height * (0.53 - 0.34 * offset + spread * (Math.random() + Math.random() + Math.random() - 1.5));
+    }
   } else if (Math.random() < 0.78) {
     // A broad arc of dust with a narrow, denser ridge.
     const offset = x / width - 0.5;
@@ -186,8 +192,11 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
   const depth = Math.random();
   const returnRate = shape && !highlight ? 1.53 - 0.15 * depth : 1.48;
   const decayRate = returnRate * 2.3 / Math.sqrt(0.65 + 1.75 * mass ** 2 * (3 - 2 * mass));
+  const backgroundFade = galaxy && !shape
+    ? Math.min(1, 0.18 + Math.hypot(x - width / 2, y - height / 2) / size)
+    : 1;
   return {
-    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? white : ice),
+    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? galaxy ?? white : galaxy ? white : ice),
     part,
     radius,
     x, y, dx: 0, dy: 0,
@@ -200,7 +209,7 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
     vy: Math.sin(angle) * speed,
     phase: Math.random() * Math.PI * 2,
     depth,
-    brightness: highlight ? 1 : shape ? 0.65 + Math.random() * 0.35 : 0.15 + Math.random() * 0.53,
+    brightness: highlight ? 1 : shape ? 0.65 + Math.random() * 0.35 : backgroundFade * (0.15 + Math.random() * 0.53),
   };
 }
 
@@ -208,6 +217,8 @@ export type Star = ReturnType<typeof makeStar>;
 
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [ice, white, amber, beacon, pearl, gold, glint];
+  const galaxy = canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
+  if (galaxy) sprites.push(galaxy);
   let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
@@ -371,7 +382,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     size = Math.min(width * 0.89, height * (shape === "circle" ? 0.50 : 0.70), 740);
     const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
+    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy));
     tipAnchors.length = 0;
     if (shape === "circle") {
       streams = Array.from({ length: count - 1 }, circleStream);

@@ -9,7 +9,7 @@ interface Props {
 const { title, shape } = Astro.props;
 ---
 
-<header>
+<header class:list={{ posts: shape === "bird" }}>
   <div class="sky" class:list={{ circle: shape === "circle" }}><canvas data-shape={shape} aria-hidden="true"></canvas></div>
   <div class="heading">
     <h1>{title}</h1>
@@ -35,6 +35,30 @@ const { title, shape } = Astro.props;
     height: clamp(18rem, 47svh, 33rem);
     background: linear-gradient(#000, #031729);
     mask-image: linear-gradient(black 74%, transparent);
+  }
+
+  .posts {
+    background: linear-gradient(#110611 55%, #260b1c 78%, transparent);
+  }
+
+  .posts .sky {
+    container-type: size;
+    background: linear-gradient(#010206, #090715 48%, #27091c);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .posts .sky::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* Match the slope of the star band at any header aspect ratio. */
+    transform: translateY(3%) skewY(atan2(-34cqh, 100cqw));
+    background:
+      radial-gradient(ellipse 58% 4%, #ffb6db14, transparent),
+      radial-gradient(ellipse 60% 17%, #ee559f1c, transparent);
+    mask-image: radial-gradient(ellipse 32% 40%, #0003, black);
+    pointer-events: none;
   }
 
   .circle {
