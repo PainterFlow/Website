@@ -1,71 +1,127 @@
+---
+import { readdirSync } from "node:fs";
+
+// Number PNGs in display order. The first file in each folder is the default.
+const groups = ["Skins", "Capes"].map(label => {
+  const folder = `/cdn/${label.toLowerCase()}`;
+  const items = readdirSync(`public${folder}`)
+    .filter(file => /\.png$/i.test(file))
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+    .map(file => ({
+      url: `${folder}/${encodeURIComponent(file)}`,
+      name: file.slice(0, -4).replace(/^\d+-/, "").replaceAll("-", " "),
+    }));
+  return { label, items };
+});
+---
+
 <section aria-label="Minecraft character" id="character">
   <div class="stage">
-    <canvas tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
+    <canvas class="player" tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
+    <div class="toggles">
+      <button disabled data-item="cape" aria-label="Cape" title="Toggle cape" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 3h10l3 18H4z M7 7h10" />
+          <path class="slash" d="M2 22 22 2" />
+        </svg>
+      </button>
+      <button disabled data-item="elytra" aria-label="Elytra" title="Toggle elytra" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5 7 3 2 20l6-2 4-9 4 9 6 2L17 3z" />
+          <path class="slash" d="M2 22 22 2" />
+        </svg>
+      </button>
+    </div>
   </div>
-  <p role="status">Drag or use arrow keys to rotate</p>
-  <fieldset disabled>
-    <button data-file="skin">Change skin</button>
-    <button data-file="cape">Change cape</button>
-    <button id="toggle">Hide cape</button>
-    <button id="reset">Reset</button>
-  </fieldset>
-  <input type="file" accept="image/png" hidden />
-  <small>Preview PNGs here. Files stay on your device.</small>
+  <p role="status"></p>
+  {groups.map(({ label, items }) => (
+    <div class="picker" role="group" aria-label={label}>
+      <h3>{label} <span>({items.length})</span></h3>
+      <div class="choices">
+        {items.map(({ name, url }, index) => (
+          <button disabled data-src={url} title={name} aria-label={name} aria-pressed={index === 0}>
+            {label === "Skins" ? <canvas width="8" height="8" /> : <canvas width="10" height="16" />}
+          </button>
+        ))}
+      </div>
+    </div>
+  ))}
 </section>
 
 <script>
   import { SkinViewer } from "skinview3d";
 
   const root = document.querySelector<HTMLElement>("#character")!;
-  const stage = root.querySelector(".stage")!;
+  const stage = root.querySelector<HTMLElement>(".stage")!;
   const status = root.querySelector("p")!;
-  const hint = status.textContent;
-  const controls = root.querySelector("fieldset")!;
-  const toggle = root.querySelector<HTMLButtonElement>("#toggle")!;
-  const input = root.querySelector("input")!;
-  const canvas = root.querySelector("canvas")!;
+  const canvas = stage.querySelector("canvas")!;
+  const toggles = root.querySelectorAll<HTMLButtonElement>("[data-item]");
 
   async function setup() {
-    const viewer = new SkinViewer({ canvas, renderPaused: true });
+    const viewer = new SkinViewer({ canvas, renderPaused: true, zoom: .84, fov: 32 });
     viewer.controls.enableZoom = false;
     viewer.controls.addEventListener("change", () => viewer.render());
     const player = viewer.playerObject;
     player.rotation.y = -.45;
-    player.rotation.x = .1;
-    viewer.controls.saveState();
 
     new ResizeObserver(() => {
       viewer.setSize(stage.clientWidth, stage.clientHeight);
       viewer.render();
     }).observe(stage);
 
-    const skin = new Image();
-    const cape = new Image();
-    skin.src = "/cdn/painterflow-skin.png";
-    cape.src = "/cdn/painterflow-cape.png";
-    await Promise.all([skin.decode(), cape.decode()]);
-
-    function showCape(visible: boolean) {
-      player.cape.visible = visible;
-      toggle.textContent = visible ? "Hide cape" : "Show cape";
+    function equip(item: "cape" | "elytra" | null) {
+      player.backEquipment = item;
+      for (const button of toggles) {
+        button.setAttribute("aria-pressed", String(button.dataset.item === item));
+      }
       viewer.render();
     }
 
-    function reset() {
-      viewer.loadSkin(skin, { model: "slim" });
-      viewer.loadCape(cape);
-      viewer.controls.reset();
-      showCape(true);
-      status.textContent = hint;
+    for (const button of toggles) {
+      const item = button.dataset.item === "cape" ? "cape" : "elytra";
+      button.onclick = () => equip(player.backEquipment === item ? null : item);
     }
 
-    reset();
-    controls.disabled = false;
-    toggle.onclick = () => showCape(!player.cape.visible);
-    root.querySelector<HTMLButtonElement>("#reset")!.onclick = reset;
+    for (const group of root.querySelectorAll(".choices")) {
+      const buttons = group.querySelectorAll<HTMLButtonElement>("button");
+      await Promise.all(Array.from(buttons, async (button, index) => {
+        const image = new Image();
+        image.src = button.dataset.src!;
+        const thumb = button.querySelector("canvas")!;
+        const skin = thumb.width === 8;
+        try {
+          await image.decode();
+          const ctx = thumb.getContext("2d")!;
+          const scale = image.width / 64;
+          // Composite the face and hat layers, or crop the back of the cape.
+          for (const x of skin ? [8, 40] : [1]) {
+            ctx.drawImage(image, x * scale, (skin ? 8 : 1) * scale,
+              thumb.width * scale, thumb.height * scale, 0, 0, thumb.width, thumb.height);
+          }
+          function select() {
+            if (skin) viewer.loadSkin(image);
+            else {
+              viewer.loadCape(image);
+              equip("cape");
+            }
+            for (const choice of buttons) {
+              choice.setAttribute("aria-pressed", String(choice === button));
+            }
+            viewer.render();
+          }
+          if (index === 0) select();
+          button.onclick = select;
+          button.disabled = false;
+        } catch {
+          status.textContent = `Could not load ${button.title}.`;
+        }
+      }));
+    }
+    for (const button of toggles) button.disabled = false;
 
     canvas.onkeydown = event => {
       const step = Math.PI / 12;
+      const distance = viewer.camera.position.length();
       switch (event.key) {
         case "ArrowLeft": viewer.camera.position.applyAxisAngle(viewer.camera.up, step); break;
         case "ArrowRight": viewer.camera.position.applyAxisAngle(viewer.camera.up, -step); break;
@@ -74,80 +130,46 @@
         default: return;
       }
       event.preventDefault();
-      viewer.camera.position.setLength(viewer.controls.position0.length());
+      viewer.camera.position.setLength(distance);
       viewer.controls.update();
-    };
-
-    for (const button of root.querySelectorAll<HTMLButtonElement>("[data-file]")) {
-      button.onclick = () => {
-        input.dataset.kind = button.dataset.file;
-        input.value = "";
-        input.click();
-      };
-    }
-
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const kind = input.dataset.kind;
-      const url = URL.createObjectURL(file);
-      controls.disabled = true;
-      try {
-        if (file.type !== "image/png") throw new Error();
-        if (kind === "skin") await viewer.loadSkin(url);
-        else {
-          await viewer.loadCape(url);
-          showCape(true);
-        }
-        viewer.render();
-        status.textContent = hint;
-      } catch {
-        status.textContent = `Choose a valid Minecraft ${kind} PNG.`;
-      } finally {
-        URL.revokeObjectURL(url);
-        controls.disabled = false;
-      }
     };
   }
 
   setup().catch(() => {
     stage.remove();
-    controls.remove();
-    root.querySelector("small")!.remove();
+    root.querySelectorAll(".picker").forEach(group => group.remove());
     status.textContent = "The 3D preview couldn't load. Check that WebGL is enabled.";
   });
 </script>
 
 <style>
-  section {
-    min-width: 0;
-    text-align: center;
-    background: linear-gradient(160deg, #163650, #101b26 75%);
-    border: 1px solid #ffffff24;
-    border-radius: 1rem;
-    padding: 1rem;
-  }
-  .stage { height: clamp(17rem, 38svh, 23rem); overflow: hidden; }
-  canvas { display: block; cursor: grab; }
-  canvas:active { cursor: grabbing; }
-  p, small { color: #b7c8d8; font-size: .88rem; }
-  p { margin: .25rem 0 1rem; }
-  fieldset {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: .5rem;
-    padding: 0;
-    border: none;
-    margin: 0 0 .8rem;
-  }
+  section { min-width: 0; }
+  .stage { position: relative; height: clamp(17rem, 38svh, 23rem); }
+  .player { position: absolute; inset: 0; display: block; cursor: grab; }
+  .player:active { cursor: grabbing; }
+  p:empty { display: none; }
   button {
-    font: inherit;
-    color: inherit;
-    border: 1px solid #ffffff24;
-    border-radius: .45rem;
-    background: #ffffff0d;
-    padding: .65rem .25rem;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: .35rem;
+    color: #ccd1d6;
+    padding: 0;
+    background: transparent;
     cursor: pointer;
   }
-  button:hover { background: #ffffff18; }
+  .toggles { position: absolute; top: .5rem; right: 0; display: grid; gap: .25rem; }
+  .toggles button { width: 2.5rem; height: 2.5rem; }
+  .toggles button:hover { background: #ffffff12; }
+  svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  [aria-pressed="true"] .slash { display: none; }
+  .picker { margin-top: 1rem; border-top: 1px solid #ffffff24; }
+  h3 { margin: .7rem 0; font-size: 1.1rem; font-weight: 400; }
+  span { color: #abb9c5; }
+  .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .choices canvas { width: 2.5rem; height: auto; image-rendering: pixelated; border-radius: inherit; }
+  .choices button { outline-offset: 2px; }
+  .choices button:hover { outline: 1px solid #aaa; }
+  .choices button[aria-pressed="true"] { outline: 2px solid #88ccff; }
+  .choices button:focus-visible { outline: 2px solid white; }
 </style>
