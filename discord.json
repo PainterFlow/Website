@@ -1,0 +1,20 @@
+{
+  "flags": 32768,
+  "components": [
+    {
+      "type": 17,
+      "accent_color": 8435199,
+      "components": [
+        {
+          "type": 10,
+          "content": "## [PainterFlow11](https://painterflow.github.io/)\nI build BlobUI for Anytype, work on my own game, and write about what I learn along the way."
+        },
+        { "type": 14 },
+        {
+          "type": 10,
+          "content": "[Projects](https://painterflow.github.io/projects/) · [Posts](https://painterflow.github.io/posts/) · [Socials](https://painterflow.github.io/socials/)"
+        }
+      ]
+    }
+  ]
+}

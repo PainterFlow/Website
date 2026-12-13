@@ -1,6 +1,15 @@
 # painterflow.github.io
 My Own Website
 
+## Sharing the homepage
+
+Bluesky and X use the homepage metadata and `public/blob-face.jpg`.
+Discord may also show that image when someone pastes the URL.
+
+To post the image-free Discord Components V2 message, send `discord.json` as the JSON
+body of a bot message or POST it to a Discord webhook with `?with_components=true`.
+Keep the webhook URL private.
+
 ## Writing posts and projects
 
 Put each post in `src/md-files/posts/` and each project in `src/md-files/projects/`.
