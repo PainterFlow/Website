@@ -98,4 +98,13 @@ const { Content } = await render(post);
   .continuation .more:is(:hover, :focus-visible) { color: #929aa4; }
   article :global(.markdown-article > :first-child) { margin-top: 0; }
   article :global(.markdown-article) { overflow-x: auto; }
+
+  @media (width < 32rem) {
+    article { row-gap: 0; align-items: center; }
+    article > div { display: contents; }
+    article > div > :not(header) { grid-column: 1 / -1; }
+    header { line-height: 1.35; }
+    header a { flex-basis: 100%; }
+    article :global(.markdown-article :is(ul, ol)) { padding-inline-start: 1.5rem; }
+  }
 </style>
