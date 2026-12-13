@@ -1,5 +1,6 @@
 ---
 import { limited } from "../../server/limit";
+import { siMarkdown } from "simple-icons";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -42,8 +43,8 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
               </svg>
             </IconButton>
             <IconButton id="toggle" label="Toggle Markdown preview" aria-pressed="false" aria-controls="body preview">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M2 17V7l5 5 5-5v10m6-10v10m-3.5-3.5L18 17l3.5-3.5" />
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d={siMarkdown.path} />
               </svg>
             </IconButton>
           </div>
@@ -55,7 +56,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         <div id="mentions" aria-label="Insert an attachment" hidden></div>
         <template id="mention-template"><Button variant="soft" /></template>
         <output id="editor-status" aria-live="polite"></output>
-        <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
+        <textarea id="title" rows="1" placeholder="Title" aria-label="Title" maxlength="200">{post?.title}</textarea>
         <textarea id="summary" rows="2" placeholder="Summary (optional)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea>
         <div class="writing-area">
           <textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea>
@@ -114,9 +115,9 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   input:focus, textarea:focus, #preview:focus { outline: none; }
   input:focus::placeholder, textarea:focus::placeholder { color: #bcbcbc; }
   input::placeholder, textarea::placeholder { color: #999; opacity: 1; }
-  #title, #summary { padding: .35rem 0; }
+  #title, #summary { padding: .35rem 0; min-width: 0; overflow-wrap: anywhere; }
   #title { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
-  #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
+  #title, #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
   #summary { min-height: 3.7rem; }
   .writing-area { margin-top: .75rem; }
   #body, #preview { min-height: 15rem; padding: .4rem 0; overflow-wrap: anywhere; }

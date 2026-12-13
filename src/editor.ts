@@ -57,6 +57,7 @@ export function initEditor(root: HTMLElement) {
   const picker = root.querySelector<HTMLInputElement>("#file")!;
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
   const resizeBody = autoGrow(body);
+  autoGrow(root.querySelector<HTMLTextAreaElement>("#title")!);
   autoGrow(root.querySelector<HTMLTextAreaElement>("#summary")!);
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
@@ -226,7 +227,7 @@ export function initEditor(root: HTMLElement) {
   }
 
   function save(privat: boolean) {
-    const title = field("title").value.trim();
+    const title = field("title").value.replace(/\r?\n/g, " ").trim();
     if (!title) {
       field("title").focus();
       editorStatus.textContent = "Enter a title.";
