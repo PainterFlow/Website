@@ -1,6 +1,8 @@
 ---
 import { readdirSync } from "node:fs";
 
+const customCapes = new Set(["Frozen Blob", "Blob", "Rainbow Blob", "Globe"]);
+
 const groups = [
   { label: "Skins", width: 8, height: 8 },
   { label: "Capes", width: 10, height: 16 },
@@ -15,7 +17,12 @@ const groups = [
       file,
     }));
   const normalize = (value: string) => value.replace(/\.png$/i, "").replace(/^\d+-/, "").replace(/[-_]/g, " ");
-  return { label, width, height, items, normalize };
+  const owned = label === "Capes"
+    ? `${items.filter(item => !customCapes.has(normalize(item.file))).length} capes`
+    : "no ears";
+  const info = label === "Skins" ? null :
+    `Some ${label.toLowerCase()} are custom made. You can only see them using the BetterCapes mod. My real Minecraft account has ${owned}.`;
+  return { label, width, height, items, normalize, info };
 });
 ---
 
@@ -26,7 +33,7 @@ const groups = [
       {[
         ["cape", "Cape", "M8 3h8l2 3 2 14c-5 2-11-2-16 0L6 6z M6 6q6 3 12 0"],
         ["elytra", "Elytra", "M12 5 7 3Q3 8 3 20l5-2 4-9 4 9 5 2Q21 8 17 3z M12 5v4"],
-        ["ears", "Ears", "M6 12a5 5 0 1 1 6-6 5 5 0 1 1 6 6 M6 14a6 6 0 0 1 12 0v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"],
+        ["ears", "Ears", "M4 10H2V3H9V7 M15 7V3H22V10H20 M5 8H19V21H5Z M9 13V15 M15 13V15"],
       ].map(([item, label, path]) => (
         <button disabled data-item={item} aria-label={label} title={`Toggle ${item}`} aria-pressed={item !== "elytra"}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
@@ -35,9 +42,20 @@ const groups = [
     </div>
   </div>
   <p role="status"></p>
-  {groups.map(({ label, items, width, height, normalize }) => (
+  {groups.map(({ label, items, width, height, normalize, info }) => (
     <div class="picker" role="group" aria-label={label}>
-      <h3>{label} <span>({items.length})</span></h3>
+      <div class="heading">
+        <h3>{label} <span>({items.length})</span></h3>
+        {info && (
+          <button class="info" aria-label={`About ${label.toLowerCase()}`} aria-describedby={`info-${label}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5 M12 8v.1" />
+            </svg>
+            <span role="tooltip" id={`info-${label}`}>{info}</span>
+          </button>
+        )}
+      </div>
       <div class="choices" data-kind={label}>
         {items.map(item => (
           <button disabled data-src={item.url} title={normalize(item.file)} aria-label={normalize(item.file)} aria-pressed="false">
@@ -162,7 +180,7 @@ const groups = [
     }
     const skin = seasonalSkins[new Date().getMonth()];
     choices.get(`Skins/${skin}`)?.();
-    for (const button of root.querySelectorAll<HTMLButtonElement>("button")) {
+    for (const button of root.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
       button.disabled = !button.onclick;
     }
 
@@ -212,10 +230,29 @@ const groups = [
   .toggles [aria-pressed="true"] { color: var(--accent); background: #ff9bdd1c; }
   [data-kind="Ears"] button { padding: .4rem .25rem; }
   [data-kind="Ears"] canvas { width: 2.8rem; }
-  .picker { margin-top: 1rem; border-top: 1px solid #ffffff24; }
-  h3 { margin: .7rem 0; font-size: 1.1rem; font-weight: 400; }
+  .picker { margin-top: .75rem; border-top: 1px solid #ffffff24; }
+  .heading { position: relative; display: flex; align-items: center; gap: .25rem; margin: .5rem 0; }
+  h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
+  .info { width: 1.4rem; height: 1.4rem; color: #abb9c5; }
+  .info svg { width: 1rem; }
+  .info:is(:hover, :focus) { color: white; background: #ffffff12; }
+  [role="tooltip"] {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    bottom: 100%;
+    left: 0;
+    width: min(18rem, 100%);
+    padding: .6rem .8rem;
+    border-radius: .65rem;
+    background: #303034;
+    color: white;
+    font: .9rem/1.4 Libron, sans-serif;
+    text-align: left;
+  }
+  .info:is(:hover, :focus) [role="tooltip"] { display: block; }
   span { color: #abb9c5; }
-  .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
   .choices canvas { width: 2rem; height: auto; image-rendering: pixelated; border-radius: .25rem; }
   .choices button { padding: 3px; background: #ffffff0a; border-radius: .45rem; }
   .choices button:hover { background: #ff9bdd26; }
