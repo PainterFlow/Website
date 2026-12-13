@@ -23,8 +23,8 @@ const profiles = [
       <Content />
       <ul>
         {profiles.map(([name, handle, url, path, color], index) => (
-          <li style={{ "--center": (24 + index * 56) + "px" }}><a href={url} aria-label={name} aria-describedby={name}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>
+          <li style={{ "--center": `${(index + .5) * 100 / profiles.length}cqi` }}><a href={url} aria-label={name} aria-describedby={name}>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>
             <span role="tooltip" id={name}>@{handle}</span>
           </a></li>
         ))}
@@ -61,18 +61,22 @@ const profiles = [
   h2 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 400; }
   section :global(p) { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
   ul {
-    display: flex;
-    gap: 8px;
+    container-type: inline-size;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    justify-items: center;
     list-style: none;
     margin: 1rem 0 0;
-    padding: 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid #ffffff18;
   }
   a {
     position: relative;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 54px;
+    height: 54px;
     border-radius: 15px;
     corner-shape: squircle;
     text-decoration: none;
@@ -83,12 +87,12 @@ const profiles = [
     z-index: 120;
     top: calc(100% + 8px);
     left: 50%;
-    /* Keep the pill inside the page's 5vw gutter on narrow screens. */
-    translate: max(-50%, calc(8px - 5vw - var(--center))) 0;
+    /* Keep both ends of the pill inside the icon row. */
+    translate: clamp(calc(0px - var(--center)), -50%, calc(100cqi - var(--center) - 100%)) 0;
     width: max-content;
     white-space: nowrap;
     padding: 6px 12px;
-    border: 2px solid #494949;
+    border: 2px solid #303030;
     border-radius: 999px;
     background: #171717;
     color: #e1e1e1;
