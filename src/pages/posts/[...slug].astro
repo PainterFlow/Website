@@ -20,5 +20,5 @@ const { post } = Astro.props;
 <SiteLayout title={post.data.title}>
   <StarHeader slot="intro" title="Posts" shape="bird" />
   <Post post={post} detail />
-  <SiteFooter />
+  <SiteFooter post />
 </SiteLayout>
