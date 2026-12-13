@@ -3,14 +3,14 @@ import MainNav from "./MainNav.astro";
 
 interface Props {
   title: string;
-  shape: "bird" | "eleven";
+  shape: "bird" | "eleven" | "circle";
 }
 
 const { title, shape } = Astro.props;
 ---
 
 <header>
-  <div class="sky"><canvas data-shape={shape} aria-hidden="true"></canvas></div>
+  <div class="sky" class:list={{ circle: shape === "circle" }}><canvas data-shape={shape} aria-hidden="true"></canvas></div>
   <div class="heading">
     <h1>{title}</h1>
     <MainNav />
@@ -21,7 +21,9 @@ const { title, shape } = Astro.props;
   import { birdPoints, elevenPoints, startStars } from "../stars";
 
   const canvas = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
-  if (canvas.dataset.shape === "bird") {
+  if (canvas.dataset.shape === "circle") {
+    startStars(canvas, "circle");
+  } else if (canvas.dataset.shape === "bird") {
     startStars(canvas, birdPoints());
   } else {
     elevenPoints().then(points => startStars(canvas, points));
@@ -34,6 +36,20 @@ const { title, shape } = Astro.props;
     background: linear-gradient(#000, #031729);
     mask-image: linear-gradient(black 74%, transparent);
   }
+
+  .circle {
+    --extent: clamp(18rem, 47svh, 33rem);
+    height: calc(var(--extent) * 1.5);
+    margin-bottom: calc(var(--extent) * -0.5);
+    background:
+      radial-gradient(ellipse 42% 24% at 50% 10%, #0879db70, transparent),
+      radial-gradient(circle closest-side at 50% 33%, #021021 65%, #075ba455 94%, transparent),
+      linear-gradient(#00050c, #032646 51%, #171717 81%);
+    mask-image: linear-gradient(black 50%, #0005 68%, transparent);
+  }
+
+  .circle + .heading { pointer-events: none; }
+  .circle + .heading :global(a) { pointer-events: auto; }
 
   canvas {
     width: 100%;

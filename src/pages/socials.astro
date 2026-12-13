@@ -1,5 +1,20 @@
 ---
+import StarHeader from "../components/StarHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 ---
 
-<SiteLayout title="Socials" />
+<SiteLayout title="Socials">
+  <StarHeader slot="intro" title="Socials" shape="circle" />
+  <SiteFooter />
+</SiteLayout>
+
+<style>
+  :global(.page-content) {
+    position: relative;
+    padding-top: max(8rem, 45svh);
+    pointer-events: none;
+  }
+
+  :global(footer) { pointer-events: auto; }
+</style>
