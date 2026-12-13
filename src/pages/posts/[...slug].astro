@@ -1,4 +1,5 @@
 ---
+import { excerpt } from "../../markdown/excerpt";
 import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -17,7 +18,7 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 ---
 
-<SiteLayout title={post.data.title}>
+<SiteLayout title={post.data.title} description={excerpt(post.rendered?.html, post.data.summary)} article>
   <StarHeader slot="intro" title="Posts" shape="bird" />
   <Post post={post} detail />
   <SiteFooter post />
