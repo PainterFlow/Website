@@ -91,6 +91,7 @@ export function initEditor(root: HTMLElement) {
   function showEditor() {
     body.hidden = false;
     preview.hidden = true;
+    preview.querySelector(".markdown-article")!.replaceChildren();
     resizeBody();
     field("toggle").setAttribute("aria-pressed", "false");
   }
@@ -196,12 +197,16 @@ export function initEditor(root: HTMLElement) {
   animatedClose(draftsDialog);
   field("open-drafts").onclick = () => draftsDialog.showModal();
   const original = [field("title").value, field("summary").value, body.value];
+  function confirmLeave(event: Event) {
+    const changed = media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
+      .some((value, index) => value !== original[index]);
+    if (changed && !confirm("Leave this post without saving your changes?")) event.preventDefault();
+  }
+  root.querySelector(".post-manager form")?.addEventListener("submit", confirmLeave);
   for (const link of root.querySelectorAll<HTMLAnchorElement>("#new-post, #drafts-dialog a")) {
     link.addEventListener("click", event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const changed = media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
-        .some((value, index) => value !== original[index]);
-      if (changed && !confirm("Leave this post without saving your changes?")) event.preventDefault();
+      confirmLeave(event);
     });
   }
 

@@ -56,5 +56,5 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const token = cookies.get("editor")?.value;
   if (token) await db()`DELETE FROM editor_sessions WHERE token_hash = ${hash(token)}`;
   cookies.delete("editor", { path: "/" });
-  return redirect("/admin/posts/");
+  return redirect("/");
 };

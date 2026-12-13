@@ -73,7 +73,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   }
   const html = renderBody(data.body, data.media, postMedia);
   const preview = data.body.length > 500 ? excerpt(html) : "";
-  const embedded = embeddedMedia(html);
+  const embedded = data.media.length ? embeddedMedia(html) : [];
   const expired = new Error("Upload expired");
 
   try {
