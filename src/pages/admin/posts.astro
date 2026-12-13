@@ -3,7 +3,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import { editor, privateHeaders } from "../../server/auth";
-import { db } from "../../server/db";
+import { db, localEditor } from "../../server/db";
 import { findPost } from "../../server/posts";
 
 export const prerender = false;
@@ -18,6 +18,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
 <SiteLayout title="Write a post">
   <StarHeader slot="intro" title={post ? "Edit post" : "Write a post"} shape="red blobface" />
   <section>
+    {localEditor && <p>Local preview. Posts and uploads disappear when you stop the server.</p>}
     {!user ? <a class="login" href="/api/github">Sign in with GitHub</a> : <>
       <div id="editor" data-slug={post?.slug} data-revision={post?.revision} data-media={JSON.stringify(post?.media ?? [])}>
         <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
@@ -43,7 +44,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         <output aria-live="polite"></output>
       </div>
       <nav aria-label="Manage posts">
-        <div><a href="/admin/posts/">New post</a><form method="post" action="/api/github"><button>Sign out</button></form></div>
+        <div><a href="/admin/posts/">New post</a>{localEditor ? <span>Local editor</span> : <form method="post" action="/api/github"><button>Sign out</button></form>}</div>
         {posts.map(row => <div>
           <a href={"?edit=" + row.slug}>{row.title}</a>
           <a href={`/posts/${row.privat ? "drafts/" : ""}${row.slug}/`}>{row.privat ? "View draft" : "View post"}</a>

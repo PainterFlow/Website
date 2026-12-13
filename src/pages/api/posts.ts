@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
+import { localUploads, mime } from "../../server/media";
 import { head } from "@vercel/blob";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { editor, origin, privateHeaders } from "../../server/auth";
@@ -7,7 +8,7 @@ import { db } from "../../server/db";
 import { renderBody } from "../../server/posts";
 
 export const prerender = false;
-const mime = z.enum(["image/jpeg","image/png","image/webp","image/gif","image/avif","video/mp4","video/webm"]);
+
 const attachment = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   id: z.string().uuid(), alt: z.string().trim().min(1).max(500), mime,
@@ -34,6 +35,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const data = parsed.data;
   if (data.action === "upload") {
     const id = crypto.randomUUID();
+    if (localUploads) return reply({ id, local: true });
     const token = await generateClientTokenFromReadWriteToken({
       pathname: "posts/" + id, allowedContentTypes: [data.mime], maximumSizeInBytes: 100 * 1024 ** 2,
       validUntil: Date.now() + 900000, addRandomSuffix: false, allowOverwrite: false,
@@ -48,8 +50,8 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const existing = data.slug ? await sql`SELECT id FROM attachments WHERE post_slug = ${slug}` : [];
   const added = data.media.filter(file => !existing.some(row => row.id === file.id));
   for (const file of added) {
-    const blob = await head("posts/" + file.id);
-    if (blob.contentType !== file.mime) return reply({ error: "Invalid file type." }, 400);
+    const type = localUploads ? localUploads.get(file.id)?.type : (await head("posts/" + file.id)).contentType;
+    if (type !== file.mime) return reply({ error: "Invalid file type." }, 400);
   }
 
   try {

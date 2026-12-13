@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:editor": "node scripts/editor.mjs",
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev --host localhost --port 3000 --strictPort",
     "build": "astro build",
     "preview": "astro preview"
@@ -23,5 +24,9 @@
     "skinview3d": "^3.4.2",
     "unified": "^11.0.5",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.3"
   }
 }

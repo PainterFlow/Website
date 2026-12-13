@@ -76,8 +76,13 @@ export function initEditor(root: HTMLElement) {
       if (!alt) throw new Error("Enter alt text.");
       if (media.some(item => item.name === name)) throw new Error("Choose a unique name.");
       if (file.size > 100 * 1024 ** 2) throw new Error("Choose a file under 100 MiB.");
-      const { id, token } = await api({ action: "upload", mime: file.type });
-      await put("posts/" + id, file, { access: "private", token, contentType: file.type });
+      const { id, token, local } = await api({ action: "upload", mime: file.type });
+      if (import.meta.env.DEV && local) {
+        const response = await fetch("/api/media/" + id, { method: "PUT", body: file });
+        if (!response.ok) throw new Error("Local upload failed.");
+      } else {
+        await put("posts/" + id, file, { access: "private", token, contentType: file.type });
+      }
       const attachment = { id, name, alt, mime: file.type };
       media.push(attachment);
       mention(attachment);

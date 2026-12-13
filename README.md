@@ -16,6 +16,10 @@ Posts and projects use the first 180 characters of paragraph text, or the
 summary or description if the page has no paragraphs.
 If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
+## Testing the editor locally
+
+Run `npm run dev:editor` and open [the local editor](http://localhost:3001/admin/posts/). This command starts an empty, temporary PostgreSQL database and signs you in as a test editor. Posts and uploads stay in memory until the process exits. Use `npm run dev` for the regular GitHub login flow.
+
 ## Setting up publishing
 
 Vercel runs the Astro server routes. GitHub Pages can only host static files.
