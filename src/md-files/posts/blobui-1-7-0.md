@@ -2,7 +2,7 @@
 title: BlobUI v1.7.0 - What's new?
 date: 2026-12-13
 summary: We're nearing the end of BlobUI, v1.7.0 adds a browser extension for bookmark syncing and fixes some bugs.
-privat: false
+privat: true
 ---
 
 

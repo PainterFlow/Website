@@ -2,7 +2,7 @@
 title: BlobUI v1.8.0 - Now Feature Complete
 date: 2026-12-13
 summary: BlobUI is now feature complete. v1.8.0 focuses on bugfixes and adds custom embeds.
-privat: false
+privat: true
 ---
 
 
