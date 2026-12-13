@@ -278,7 +278,9 @@ const projects = await getProjects();
       linear-gradient(#000 67%, #000000e0 78%, transparent),
       linear-gradient(to right, #000 calc(var(--light, 0%) - 100%), transparent var(--light, 0%));
     mask-composite: intersect;
-    background: var(--sky-fades);
+    background:
+      radial-gradient(68% 100% at 43% 33%, #000308b8, transparent 88%),
+      linear-gradient(#020910, #020e19 45%, #031729 72%, #03243d);
   }
 
   canvas {
