@@ -48,9 +48,10 @@ const groups = [
         <h3>{label} <span>({items.length})</span></h3>
         {info && (
           <button class="info" aria-label={`About ${label.toLowerCase()}`} aria-describedby={`info-${label}`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v5 M12 8v.1" />
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="8.25" />
+              <path d="M7.65 7.45a2.37 2.37 0 0 1 4.7.4c0 1.65-2.35 1.8-2.35 3.45" />
+              <path d="M10 14.2h.01" stroke-width="1.65" />
             </svg>
             <span role="tooltip" id={`info-${label}`}>{info}</span>
           </button>
@@ -75,6 +76,38 @@ const groups = [
   const status = root.querySelector("p")!;
   const canvas = stage.querySelector("canvas")!;
   const toggles = root.querySelectorAll<HTMLButtonElement>("[data-item]");
+
+  const pane = root.closest(".page-content")!;
+  for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
+    const tip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const place = () => {
+      if (!button.matches(":hover, :focus")) return;
+      const bounds = pane.getBoundingClientRect();
+      const anchor = button.getBoundingClientRect();
+      const row = button.parentElement!.getBoundingClientRect();
+      const gap = 7;
+      const width = tip.offsetWidth;
+      const height = tip.offsetHeight;
+      let x = anchor.right + gap;
+      let y = anchor.top + (anchor.height - height) / 2;
+      if (x + width > bounds.right) {
+        x = anchor.left - gap - width;
+        if (x < bounds.left) {
+          x = Math.min(anchor.left, bounds.right - width);
+          const below = row.bottom + gap;
+          const above = row.top - gap - height;
+          y = below + height <= innerHeight || above < 0 ? below : above;
+        }
+      }
+      tip.style.left = `${x}px`;
+      tip.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
+      tip.toggleAttribute("data-positioned", anchor.bottom > 0 && anchor.top < innerHeight);
+    };
+    button.addEventListener("pointerenter", place);
+    button.addEventListener("focus", place);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, { passive: true });
+  }
 
   const seasonalSkins = [
     "Classic", "Classic", "Classic", "Classic", "Classic", "Pride",
@@ -233,24 +266,32 @@ const groups = [
   .picker { margin-top: .75rem; border-top: 1px solid #ffffff24; }
   .heading { position: relative; display: flex; align-items: center; gap: .25rem; margin: .5rem 0; }
   h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
-  .info { width: 1.4rem; height: 1.4rem; color: #abb9c5; }
-  .info svg { width: 1rem; }
-  .info:is(:hover, :focus) { color: white; background: #ffffff12; }
+  .info { width: 20px; height: 20px; color: #a3a3a3; cursor: help; transition: color .14s ease; }
+  .info svg { width: 18px; height: 18px; stroke-width: 1.35; }
+  .info:is(:hover, :focus-visible) { color: #e1e1e1; }
   [role="tooltip"] {
-    display: none;
-    position: absolute;
-    z-index: 1;
-    bottom: 100%;
-    left: 0;
-    width: min(18rem, 100%);
-    padding: .6rem .8rem;
-    border-radius: .65rem;
-    background: #303034;
-    color: white;
-    font: .9rem/1.4 Libron, sans-serif;
+    position: fixed;
+    z-index: 120;
+    width: max-content;
+    max-width: min(240px, 90vw);
+    padding: 8px 10px;
+    border: 1px solid #292929;
+    border-radius: 10px;
+    background: #171717;
+    color: #e1e1e1;
+    font: 12px/17px Inter, "Segoe UI", sans-serif;
+    letter-spacing: -.12px;
+    overflow-wrap: anywhere;
     text-align: left;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .14s ease, visibility .14s ease;
   }
-  .info:is(:hover, :focus) [role="tooltip"] { display: block; }
+  .info:is(:hover, :focus) [data-positioned] { opacity: 1; visibility: visible; }
+  @media (prefers-reduced-motion: reduce) {
+    .info, [role="tooltip"] { transition: none; }
+  }
   span { color: #abb9c5; }
   .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
   .choices canvas { width: 2rem; height: auto; image-rendering: pixelated; border-radius: .25rem; }
