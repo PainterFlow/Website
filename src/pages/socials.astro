@@ -2,10 +2,33 @@
 import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
+import Arrow from "../components/Arrow.astro";
+import CharacterViewer from "../components/CharacterViewer.astro";
+
+const profiles = [
+  ["GitHub", "PainterFlow", "https://github.com/PainterFlow"],
+  ["Bluesky", "painterflow11.bsky.social", "https://bsky.app/profile/painterflow11.bsky.social"],
+  ["NameMC", "PainterFlow11", "https://namemc.com/profile/d2fa3d53-a38e-465d-9b3e-d7358ac7be18"],
+];
 ---
 
 <SiteLayout title="Socials">
   <StarHeader slot="intro" title="Socials" shape="circle" />
+  <div class="profile">
+    <section>
+      <h2>Hey, I'm PainterFlow11.</h2>
+      <p>I work on BlobUI and Vanilla Squared. In my spare time, I'm making a game in Unity and learning my way around Blender.</p>
+      <ul>
+        {profiles.map(([name, handle, url]) => (
+          <li><a href={url}>
+            <span>{name}<small>@{handle}</small></span>
+            <Arrow direction="up-right" />
+          </a></li>
+        ))}
+      </ul>
+    </section>
+    <CharacterViewer />
+  </div>
   <SiteFooter />
 </SiteLayout>
 
@@ -21,9 +44,32 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 
   :global(.page-content) {
     position: relative;
-    padding-top: max(8rem, 45svh);
-    pointer-events: none;
+    width: min(90%, 58rem);
   }
 
-  :global(footer) { pointer-events: auto; }
+  .profile {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(2rem, 6vw, 5rem);
+    align-items: center;
+    margin: clamp(2rem, 5vw, 4rem) 0;
+  }
+  h2 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 400; }
+  p { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
+  ul { list-style: none; margin: 2rem 0 0; padding: 0; }
+  li { border-top: 1px solid #ffffff24; }
+  a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .9rem 0;
+    text-decoration: none;
+    color: inherit;
+    font-size: 1.2rem;
+  }
+  small { display: block; margin-top: .25rem; color: #abb9c5; font-size: .9rem; }
+  a:hover { color: #88ccff; }
+  @media (width < 46rem) {
+    .profile { grid-template-columns: 1fr; }
+  }
 </style>
