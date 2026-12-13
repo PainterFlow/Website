@@ -33,7 +33,6 @@ const { Content } = await render(post);
         <a class="more" href={href}>Read more</a>
       </div>
     )}
-    {detail && <a class="more" href="/posts/">All posts</a>}
   </div>
 </article>
 
@@ -80,7 +79,6 @@ const { Content } = await render(post);
   p { margin: 0; }
   a { color: inherit; text-decoration: none; }
   a:is(:hover, :focus-visible) { text-decoration: underline; }
-  .more { color: #70bcff; }
   .preview { line-height: 1.65; max-height: 8lh; overflow: clip; }
   @media (scripting: none) {
     .preview { max-height: none; }

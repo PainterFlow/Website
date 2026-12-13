@@ -1,10 +1,13 @@
 ---
 import Arrow from "./Arrow.astro";
-const { home = false } = Astro.props;
+const { home = false, post = false } = Astro.props;
 ---
 
 <footer>
-  <a href={home ? "#top" : "/"}>PainterFlow11 {home && <Arrow direction="up" />}</a>
+  <div>
+    <a href={home ? "#top" : "/"}>PainterFlow11 {home && <Arrow direction="up" />}</a>
+    {post && <a href="/posts/">All posts <Arrow direction="right" /></a>}
+  </div>
   <a href="https://github.com/PainterFlow">GitHub <Arrow direction="up-right" /></a>
   <a href="/socials/">Socials</a>
   <a href="/footer/">Impressum</a>
@@ -22,9 +25,9 @@ const { home = false } = Astro.props;
 
   a { color: #bcbcbc; text-decoration: none; }
   a:hover { color: white; }
-  a:first-child { margin-right: auto; }
+  div { display: flex; flex-wrap: wrap; gap: inherit; margin-right: auto; }
 
   @media (width < 46rem) {
-    a:first-child { width: 100%; }
+    div { width: 100%; }
   }
 </style>
