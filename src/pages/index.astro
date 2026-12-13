@@ -28,8 +28,7 @@ const projects = await getProjects();
       <h1><span class="title-glitch">PainterFlow11</span></h1>
       <p>I sometimes do cool things ;)</p>
     </header>
-    <section>
-      <h2>Projects</h2>
+    <section aria-label="Projects">
       {projects.map(({ id, title, description, preview }) => (
         <article>
           <div class="preview">
@@ -40,7 +39,7 @@ const projects = await getProjects();
             {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
           </div>
           <div>
-            <h3>{title}</h3>
+            <h2>{title}</h2>
             <p>{description}</p>
             <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
           </div>
@@ -80,10 +79,9 @@ const projects = await getProjects();
   a:hover, article a { color: white; }
   article a:hover { text-decoration: underline; text-underline-offset: .5em; }
   header { padding: clamp(4rem, 10vw, 9rem) 0; text-align: center; }
-  h1, h2, h3 { margin: 0; font-weight: 400; }
+  h1, h2 { margin: 0; font-weight: 400; }
   h1 { position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
-  h2 { font-size: 1.25rem; padding-bottom: 1rem; }
-  h3 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
+  h2 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
   p { color: #bbb; font-size: 1.15rem; line-height: 1.55; }
   article {
     display: grid;
@@ -92,6 +90,8 @@ const projects = await getProjects();
     gap: 7%;
     margin: clamp(2rem, 6vw, 5rem) 0;
   }
+
+  article:first-of-type { margin-top: clamp(1.5rem, 5vw, 4.5rem); }
 
   .preview { min-width: 0; aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
   img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
