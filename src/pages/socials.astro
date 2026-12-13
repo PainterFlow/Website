@@ -5,10 +5,14 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 import Arrow from "../components/Arrow.astro";
 import CharacterViewer from "../components/CharacterViewer.astro";
 
+import { siGithub, siBluesky, siDiscord } from "simple-icons";
+import { Content, frontmatter } from "../md-files/description.md";
+
 const profiles = [
-  ["GitHub", "PainterFlow", "https://github.com/PainterFlow"],
-  ["Bluesky", "painterflow11.bsky.social", "https://bsky.app/profile/painterflow11.bsky.social"],
-  ["NameMC", "PainterFlow11", "https://namemc.com/profile/d2fa3d53-a38e-465d-9b3e-d7358ac7be18"],
+  ["GitHub", "PainterFlow", "https://github.com/PainterFlow", siGithub.path],
+  ["Bluesky", "painterflow11.bsky.social", "https://bsky.app/profile/painterflow11.bsky.social", siBluesky.path],
+  ["Discord", "", "https://discord.com/users/1225789622487879692", siDiscord.path],
+  ["Minecraft", "PainterFlow11", "https://namemc.com/profile/PainterFlow11.1", "M1 1h22v22H1z M5 5v5h5V5z M14 5v5h5V5z M10 10v3H7v6h3v-2h4v2h3v-6h-3v-3z"],
 ];
 ---
 
@@ -16,12 +20,13 @@ const profiles = [
   <StarHeader slot="intro" title="Socials" shape="circle" />
   <div class="profile">
     <section>
-      <h2>Hey, I'm PainterFlow11.</h2>
-      <p>I work on BlobUI and Vanilla Squared. In my spare time, I'm making a game in Unity and learning my way around Blender.</p>
+      <h2>{frontmatter.title}</h2>
+      <Content />
       <ul>
-        {profiles.map(([name, handle, url]) => (
+        {profiles.map(([name, handle, url, path]) => (
           <li><a href={url}>
-            <span>{name}<small>@{handle}</small></span>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d={path} fill-rule="evenodd" /></svg>
+            <span>{name}{handle && <small>@{handle}</small>}</span>
             <Arrow direction="up-right" />
           </a></li>
         ))}
@@ -55,18 +60,20 @@ const profiles = [
     margin: clamp(2rem, 5vw, 4rem) 0;
   }
   h2 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 400; }
-  p { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
+  section :global(p) { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
   ul { list-style: none; margin: 2rem 0 0; padding: 0; }
   li { border-top: 1px solid #ffffff24; }
   a {
     display: flex;
-    justify-content: space-between;
+    gap: 1rem;
     align-items: center;
     padding: .9rem 0;
     text-decoration: none;
     color: inherit;
     font-size: 1.2rem;
   }
+  a > svg { color: #aaa; }
+  span { flex: 1; overflow-wrap: anywhere; }
   small { display: block; margin-top: .25rem; color: #abb9c5; font-size: .9rem; }
   a:hover { color: #88ccff; }
   @media (width < 46rem) {
