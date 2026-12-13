@@ -16,6 +16,7 @@ const { home = false, post = false } = Astro.props;
 <style>
   footer {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
     gap: 1rem clamp(.8rem, 3vw, 2rem);
     padding: 1.5rem 0;
@@ -23,9 +24,16 @@ const { home = false, post = false } = Astro.props;
     border-top: 1px solid #333;
   }
 
-  a { color: #bcbcbc; text-decoration: none; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: .25em;
+    line-height: 1.4;
+    color: #bcbcbc;
+    text-decoration: none;
+  }
   a:hover { color: white; }
-  div { display: flex; flex-wrap: wrap; gap: inherit; margin-right: auto; }
+  div { display: flex; align-items: center; flex-wrap: wrap; gap: inherit; margin-right: auto; }
 
   @media (width < 46rem) {
     div { width: 100%; }
