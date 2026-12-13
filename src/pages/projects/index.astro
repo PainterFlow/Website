@@ -7,7 +7,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 const projects = await getProjects();
 ---
 
-<SiteLayout title="Projects">
+<SiteLayout title="Projects" description="Explore BlobUI, Vanilla Squared and my other projects.">
   <StarHeader slot="intro" title="Projects" shape="eleven" />
   <ul>
     {projects.map(({ id, title, description }) => (

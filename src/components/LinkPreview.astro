@@ -1,0 +1,58 @@
+---
+interface Props {
+  title: string;
+  description: string;
+  article: boolean;
+}
+
+const { title, description, article } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
+const image = new URL("/blob-face.jpg", Astro.site);
+const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
+const discordPreview = {
+  component: {
+    type: 17,
+    accent_color: 0x80b5ff,
+    components: [
+      {
+        type: 9,
+        components: [
+          { type: 10, content: `## [${title}](${url})` },
+          { type: 10, content: description },
+        ],
+        accessory: {
+          type: 11,
+          media: { url: new URL("/favicon.png", Astro.site) },
+          description: "PainterFlow11",
+        },
+      },
+      {
+        type: 1,
+        components: ["Projects", "Socials"].map(label => ({
+          type: 2,
+          style: 5,
+          label,
+          url: new URL(`/${label.toLowerCase()}/`, Astro.site),
+        })),
+      },
+    ],
+  },
+};
+---
+
+<script is:inline id="discord:component-embed" type="application/json"
+  set:html={JSON.stringify(discordPreview).replaceAll("<", "\\u003c")} />
+<meta name="description" content={description} />
+<meta property="og:type" content={article ? "article" : "website"} />
+<meta property="og:url" content={url} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={image} />
+<meta property="og:image:width" content="2400" />
+<meta property="og:image:height" content="1260" />
+<meta property="og:image:alt" content={imageAlt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={imageAlt} />

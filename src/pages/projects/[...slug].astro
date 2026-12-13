@@ -1,4 +1,5 @@
 ---
+import { excerpt } from "../../markdown/excerpt";
 import { getCollection, render } from "astro:content";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -17,7 +18,7 @@ const { project } = Astro.props;
 const { Content } = await render(project);
 ---
 
-<SiteLayout title={project.data.title}>
+<SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, project.data.description)} article>
   <header slot="intro">
     <a href="/projects/">Back to projects</a>
     <h1>{project.data.title}</h1>

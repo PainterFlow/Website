@@ -11,7 +11,7 @@ const posts = (await getPosts()).sort((a, b) =>
 );
 ---
 
-<SiteLayout title="Posts">
+<SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
   <StarHeader slot="intro" title="Posts" shape="bird" />
   {posts.map(post => <Post post={post} />)}
   <SiteFooter />

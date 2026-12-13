@@ -1,10 +1,12 @@
 # painterflow.github.io
 My Own Website
 
-## Sharing the homepage
+## Sharing links
 
-Bluesky and X use the homepage metadata and `public/blob-face.jpg`.
-Discord reads the image-free Components V2 preview in `src/pages/index.astro`.
+Bluesky and X use the page metadata and `public/blob-face.jpg`.
+Discord reads the Components V2 preview in `src/components/LinkPreview.astro`.
+Posts and projects use the first 180 characters of paragraph text, or the
+summary or description if the page has no paragraphs.
 If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
 ## Writing posts and projects
