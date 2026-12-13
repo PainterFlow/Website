@@ -6,7 +6,7 @@ import registry from "../md-files/md-media.yml?raw";
 const media = new Map(readMedia(registry));
 
 export async function getProjects() {
-  return (await getCollection("projects")).sort((a, b) =>
+  return (await getCollection("projects", ({ data }) => !data.privat)).sort((a, b) =>
     (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || a.id.localeCompare(b.id)
   ).map(({ id, data: { title, description, preview } }) => {
     if (typeof preview !== "string") return { id, title, description, preview };

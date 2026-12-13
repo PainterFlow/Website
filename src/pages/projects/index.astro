@@ -7,11 +7,11 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 const projects = await getProjects();
 ---
 
-<SiteLayout title="Projects" description="Explore BlobUI, Vanilla Squared and my other projects." buttons={[
+<SiteLayout title="Projects" description="Explore my projects." buttons={[
   { label: "BlobUI", href: "/projects/blobui/" },
   { label: "Privat Projects", href: "/projects/privat-projects/" },
   { label: "VSQ", href: "/projects/vanilla-squared/" },
-]}>
+].filter(button => projects.some(project => button.href === `/projects/${project.id}/`))}>
   <StarHeader slot="intro" title="Projects" shape="eleven" />
   <ul>
     {projects.map(({ id, title, description }) => (

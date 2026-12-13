@@ -21,6 +21,8 @@ If Discord falls back to Open Graph, it may show the same image as Bluesky.
 Put each post in `src/md-files/posts/` and each project in `src/md-files/projects/`.
 Give each file a `title` in YAML frontmatter. For example, `src/md-files/posts/first-post.md` becomes `/posts/first-post/`.
 
+Set `privat: true` to hide a post or project from site listings and project preview buttons. It defaults to `false`. Anyone with the direct link can still read the page.
+
 ```markdown
 ---
 title: First post
@@ -30,7 +32,7 @@ date: 2026-12-12
 This is the body of the post.
 ```
 
-Posts appear newest first. Undated posts come last. The feed shows the full post when it fits within eight lines of body text. For taller posts, it shows the optional plain text `summary` or the first eight lines, followed by a "Read more" link. Replace `public/avatar.png` to change the avatar on every post.
+Posts appear newest first. Undated posts come last. The feed shows the full post when the Markdown body has 500 characters or fewer, excluding front matter. For these posts, only link embeds use the optional `summary`. Longer posts appear in full if they fit within eight lines. Otherwise, the feed shows the `summary` or the first eight lines, followed by a "Read more" link. Replace `public/avatar.png` to change the avatar on every post.
 
 Use standard Markdown for bullets, emphasis, headings, links, images and code. Astro also supports GitHub-flavored Markdown tables and strikethrough. Inline HTML works in repository-authored content. [Astro Markdown guide](https://docs.astro.build/en/guides/markdown-content/)
 
@@ -51,6 +53,8 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 Media mentions accept root-relative paths and HTTP or HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 
 Store images in `public/cdn/` and use `/cdn/` paths in `src/md-files/md-media.yml`.
+Set `stars_shape: anytype` in project front matter to choose the header. The options are `blob face`, `circle`, `raining stars`, `twitter bird`, `eleven`, `vsq`, and `anytype`. Projects default to `eleven`.
+
 Set `preview: blobui-settings` in project front matter to reuse the image and alt text below on the homepage.
 
 ```yaml

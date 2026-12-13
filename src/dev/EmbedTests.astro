@@ -72,9 +72,10 @@ const paths = [
     card.append(title, description);
     const expected: string[][] = [];
     if (path === "/") expected.push(["Projects", "/projects/"], ["Socials", "/socials/"]);
-    if (path === "/projects/") expected.push(
+    if (path === "/projects/") expected.push(...[
       ["BlobUI", "/projects/blobui/"], ["Privat Projects", "/projects/privat-projects/"],
-      ["VSQ", "/projects/vanilla-squared/"]);
+      ["VSQ", "/projects/vanilla-squared/"]
+    ].filter(([, href]) => doc.querySelector(`li a[href="${href}"]`)));
     if (path === "/socials/") {
       for (const label of ["GitHub", "Bluesky", "Discord", "Minecraft"]) {
         const href = doc.querySelector<HTMLAnchorElement>(`.profile a[aria-label="${label}"]`)?.href;

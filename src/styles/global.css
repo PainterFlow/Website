@@ -46,6 +46,10 @@
   corner-shape: squircle;
 }
 
+p {
+  white-space: pre-line;
+}
+
 html,
 body {
   min-width: 20rem;

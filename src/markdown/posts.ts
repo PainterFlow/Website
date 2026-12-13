@@ -1,6 +1,11 @@
-import { getCollection } from "astro:content";
+import { getCollection, type CollectionEntry } from "astro:content";
 
-export function getPosts() {
+export function isShortPost(post: CollectionEntry<"posts">) {
+  return (post.body?.trim().length ?? Infinity) <= 500;
+}
+
+export function getPosts({ includePrivat = false } = {}) {
   const files = import.meta.glob("../md-files/posts/**/*.md", { query: "?url" });
-  return Object.keys(files).length ? getCollection("posts") : Promise.resolve([]);
+  if (!Object.keys(files).length) return Promise.resolve([]);
+  return getCollection("posts", ({ data }) => includePrivat || !data.privat);
 }

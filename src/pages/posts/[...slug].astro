@@ -4,10 +4,10 @@ import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { getPosts } from "../../markdown/posts";
+import { getPosts, isShortPost } from "../../markdown/posts";
 
 export async function getStaticPaths() {
-  const posts = await getPosts();
+  const posts = await getPosts({ includePrivat: true });
 
   return posts.map((post) => ({
     params: { slug: post.id },
@@ -16,9 +16,12 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
+const description = isShortPost(post) && post.data.summary?.trim()
+  ? post.data.summary
+  : excerpt(post.rendered?.html, post.data.summary);
 ---
 
-<SiteLayout title={post.data.title} description={excerpt(post.rendered?.html, post.data.summary)} article>
+<SiteLayout title={post.data.title} description={description} article>
   <StarHeader slot="intro" title="Posts" shape="bird" />
   <Post post={post} detail />
   <SiteFooter post />

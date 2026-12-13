@@ -90,6 +90,42 @@ export function birdPoints() {
   return { points, tips: [], tipPoints: points };
 }
 
+export function anytypePoints() {
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = 440;
+  const ctx = mask.getContext("2d")!;
+  // Inner marks of the Anytype icon, without the rounded tile.
+  ctx.scale(30, 30);
+  ctx.fillRect(1.677, 0, 9.323, 3);
+  ctx.fillRect(11, 3, 3, 11.666);
+  ctx.arc(4.833, 9.833, 4.833, 0, 2 * Math.PI);
+  ctx.fill();
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
+
+export async function vsqPoints() {
+  const font = "bold 400px Libron";
+  const exponent = "bold 160px Libron";
+  await document.fonts.load(font, "V2");
+  const mask = document.createElement("canvas");
+  const ctx = mask.getContext("2d")!;
+  ctx.font = font;
+  const v = ctx.measureText("V");
+  ctx.font = exponent;
+  const two = ctx.measureText("2");
+  const right = v.actualBoundingBoxLeft + v.actualBoundingBoxRight + 16;
+  const baseline = v.actualBoundingBoxAscent + two.actualBoundingBoxAscent * 0.45;
+  mask.width = Math.ceil(right + two.actualBoundingBoxLeft + two.actualBoundingBoxRight);
+  mask.height = Math.ceil(baseline + v.actualBoundingBoxDescent);
+  ctx.font = font;
+  ctx.fillText("V", v.actualBoundingBoxLeft, baseline);
+  ctx.font = exponent;
+  ctx.fillText("2", right + two.actualBoundingBoxLeft, two.actualBoundingBoxAscent);
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
+
 export async function elevenPoints() {
   const font = "italic 320px Libron";
   await document.fonts.load(font, "11");
@@ -132,7 +168,7 @@ function maskPoints(ctx: CanvasRenderingContext2D) {
   return { points, scale };
 }
 
-function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number, galaxy: HTMLCanvasElement | null) {
+function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number, galaxy: HTMLCanvasElement | null, vsq: boolean) {
   const highlight = shape === "face" ? highlights[index] : (shape === "circle" || shape === "horizon")
     ? (index === 0 ? [0, -0.5, glint, 162] as const : undefined)
     : shape?.tips[index];
@@ -167,13 +203,13 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
     }
     x = width / 2 + x * size / 2400;
     y = height / 2 + (y - 1720) * size / 2400;
-  } else if (galaxy) {
+  } else if (galaxy && !vsq) {
     if (Math.random() < 0.72) {
       const offset = x / width - 0.5;
       const spread = Math.random() < 0.35 ? 0.035 : 0.09 + 0.13 * (1 - 2 * Math.abs(offset));
       y = height * (0.53 - 0.34 * offset + spread * (Math.random() + Math.random() + Math.random() - 1.5));
     }
-  } else if (Math.random() < 0.78) {
+  } else if (!vsq && Math.random() < 0.78) {
     // A broad arc of dust with a narrow, denser ridge.
     const offset = x / width - 0.5;
     const spread = Math.random() < 0.22 ? 0.045 : 0.29;
@@ -192,11 +228,13 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
   const depth = Math.random();
   const returnRate = shape && !highlight ? 1.53 - 0.15 * depth : 1.48;
   const decayRate = returnRate * 2.3 / Math.sqrt(0.65 + 1.75 * mass ** 2 * (3 - 2 * mass));
-  const backgroundFade = galaxy && !shape
+  const backgroundFade = vsq && !shape
+    ? 0.08 + 0.84 * (1 - Math.exp(-((x - width / 2) ** 2 + (y - height * 0.4) ** 2) / size ** 2))
+    : galaxy && !shape
     ? Math.min(1, 0.18 + Math.hypot(x - width / 2, y - height / 2) / size)
     : 1;
   return {
-    image: highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? galaxy ?? white : galaxy ? white : ice),
+    image: vsq && galaxy ? galaxy : highlight?.[2] ?? (tint < 0.12 ? amber : tint < (shape ? 0.79 : 0.55) ? galaxy ?? white : galaxy ? white : ice),
     part,
     radius,
     x, y, dx: 0, dy: 0,
@@ -217,7 +255,9 @@ export type Star = ReturnType<typeof makeStar>;
 
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [ice, white, amber, beacon, pearl, gold, glint];
-  const galaxy = canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
+  const homeFace = shape === "face" && !canvas.dataset.shape;
+  const vsq = canvas.dataset.shape === "vsq";
+  const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
   if (galaxy) sprites.push(galaxy);
   let renderer = createRenderer(canvas, sprites);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -350,7 +390,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
-    const progress = motion.matches || shape !== "face" ? 0 : burst === null
+    const progress = motion.matches || !homeFace ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
     streams.forEach((move, i) => {
@@ -393,10 +433,14 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    size = Math.min(width * 0.89, height * ((shape === "circle" || shape === "horizon") ? 0.50 : 0.70), 740);
-    const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (shape === "face" ? 32 : 40));
-    const sky = Math.min(12000, Math.round(width * height / 155));
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy));
+    const compact = (shape === "face" && !homeFace) || vsq || canvas.dataset.shape === "anytype";
+    size = compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * ((shape === "circle" || shape === "horizon") ? 0.50 : 0.70), 740);
+    const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
+    const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
+    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
+    if (compact) {
+      for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
+    }
     tipAnchors.length = 0;
     if (shape === "circle" || shape === "horizon") {
       streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
@@ -437,7 +481,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
     dragMultiplier = e.pointerType === "mouse" && (e.buttons & 1) ? 1.15 : 1;
-    const y = e.clientY + (shape !== "face" ? scrollY : 0);
+    const y = e.clientY + (homeFace ? 0 : scrollY);
     if (Number.isFinite(mouseX)) {
       pushX += e.clientX - mouseX;
       pushY += y - mouseY;
@@ -448,7 +492,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
 
   motion.addEventListener("change", refresh);
-  if (shape !== "face") {
+  if (!homeFace) {
     window.addEventListener("scroll", refresh);
     return;
   }

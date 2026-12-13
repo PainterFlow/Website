@@ -11,7 +11,7 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
 <nav aria-label="Main">
   {links.map(({ href, label }) => (
     <a href={href === "/" && path === "/" ? "#top" : href}
-      aria-current={path === href ? "page" : undefined}>{label}</a>
+      aria-current={path === href ? "page" : href === "/projects/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
   ))}
 </nav>
 

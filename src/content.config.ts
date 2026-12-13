@@ -24,6 +24,7 @@ const posts = defineCollection({
   },
   schema: z.object({
     title: z.string(),
+    privat: z.boolean().default(false),
     date: z.coerce.date().optional(),
     summary: z.string().optional(),
   }),
@@ -33,7 +34,9 @@ const projects = defineCollection({
   loader: glob({ base: "./src/md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
+    privat: z.boolean().default(false),
     description: z.string().optional(),
+    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "vsq", "anytype"]).default("eleven"),
     order: z.number().optional(),
     preview: z.object({
       type: z.enum(["image", "video"]),

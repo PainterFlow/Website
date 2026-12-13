@@ -3,10 +3,11 @@ import MainNav from "./MainNav.astro";
 
 interface Props {
   title: string;
-  shape: "bird" | "eleven" | "circle" | "horizon";
+  shape: "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq";
 }
 
-const { title, shape } = Astro.props;
+const { title, shape: name } = Astro.props;
+const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "horizon" : name;
 ---
 
 <header class:list={{ posts: shape === "bird" }}>
@@ -18,10 +19,16 @@ const { title, shape } = Astro.props;
 </header>
 
 <script>
-  import { birdPoints, elevenPoints, startStars } from "../stars";
+  import { anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   const canvas = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
-  if (canvas.dataset.shape === "horizon") {
+  if (canvas.dataset.shape === "blob face") {
+    startStars(canvas, "face");
+  } else if (canvas.dataset.shape === "vsq") {
+    vsqPoints().then(points => startStars(canvas, points));
+  } else if (canvas.dataset.shape === "anytype") {
+    startStars(canvas, anytypePoints());
+  } else if (canvas.dataset.shape === "horizon") {
     startStars(canvas, "horizon");
   } else if (canvas.dataset.shape === "circle") {
     startStars(canvas, "circle");

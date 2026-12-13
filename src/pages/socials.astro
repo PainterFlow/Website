@@ -3,6 +3,7 @@ import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import CharacterViewer from "../components/CharacterViewer.astro";
+import MarkdownArticle from "../components/MarkdownArticle.astro";
 
 import { Content, frontmatter } from "../md-files/description.md";
 import { profiles, socialsPreview } from "../socials";
@@ -13,7 +14,9 @@ import { profiles, socialsPreview } from "../socials";
   <div class="profile">
     <section>
       <h2>{frontmatter.title}</h2>
-      <Content />
+      <MarkdownArticle>
+        <Content />
+      </MarkdownArticle>
       <ul>
         {profiles.map(([name, handle, url, path, color], index) => (
           <li style={{ "--center": `${(index + .5) * 100 / profiles.length}cqi` }}><a href={url} aria-label={name} aria-describedby={name}>

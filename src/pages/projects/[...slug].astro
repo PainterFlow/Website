@@ -2,6 +2,7 @@
 import { excerpt } from "../../markdown/excerpt";
 import { getCollection, render } from "astro:content";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
+import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
@@ -19,30 +20,10 @@ const { Content } = await render(project);
 ---
 
 <SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, project.data.description)} article>
-  <header slot="intro">
-    <a href="/projects/">Back to projects</a>
-    <h1>{project.data.title}</h1>
-    <p>{project.data.description}</p>
-  </header>
+  <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape} />
+  {project.data.description && <p>{project.data.description}</p>}
   <MarkdownArticle>
     <Content />
   </MarkdownArticle>
   <SiteFooter />
 </SiteLayout>
-
-<style>
-  header {
-    width: min(100% - 3rem, 48rem);
-    margin: 0 auto;
-    padding: 4rem 0 1rem;
-  }
-
-  a {
-    color: #bbb;
-  }
-
-  h1 {
-    font-size: clamp(2.5rem, 6vw, 4rem);
-    margin-bottom: 1rem;
-  }
-</style>
