@@ -67,7 +67,7 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | {
+type Shape = "face" | "circle" | {
   points: [number, number][];
   tips: readonly (readonly [number, number, HTMLCanvasElement, number])[];
   tipPoints: [number, number][];
@@ -133,11 +133,16 @@ function maskPoints(ctx: CanvasRenderingContext2D) {
 }
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number) {
-  const highlight = shape === "face" ? highlights[index] : shape?.tips[index];
+  const highlight = shape === "face" ? highlights[index] : shape === "circle"
+    ? (index === 0 ? [0, -0.5, glint, 162] as const : undefined)
+    : shape?.tips[index];
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (shape && shape !== "face") {
+  if (shape === "circle") {
+    x = width / 2;
+    y = height / 3 - size / 2;
+  } else if (shape && shape !== "face") {
     const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
     const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
     const scatter = () => highlight ? 0 : size * 0.018 * (Math.random() + Math.random() - 1);
@@ -209,6 +214,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let size = 0;
   let stars: Star[] = [];
   const tipAnchors: Star[] = [];
+  let streams: ReturnType<typeof circleStream>[] = [];
   let positions = new Float32Array(0);
   const moving = new Set<number>();
   const reach = 170;
@@ -230,6 +236,28 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       next = 0;
       frame = requestAnimationFrame(draw);
     }
+  }
+
+  // Most stars follow one semicircle. The rest fall straight through the disk.
+  function circleStream() {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const radius = size * (0.5 + (Math.random() - Math.random()) * 0.045);
+    const angle = Math.random() * Math.PI;
+    const top = radius * Math.sin(angle);
+    const tail = Math.random() < 0.25 ? height * 0.46 : 0;
+    const phase = Math.random();
+    const rate = 0.03 + Math.random() * 0.07;
+    const rim = Math.random() < 0.55;
+    return (time: number, star: Star) => {
+      const t = (phase + time * rate) % 1;
+      if (rim) {
+        star.x = width / 2 + side * radius * Math.sin(t * Math.PI);
+        star.y = height / 3 - radius * Math.cos(t * Math.PI);
+      } else {
+        star.x = width / 2 + radius * Math.cos(angle);
+        star.y = height / 3 - top + t * (2 * top + tail);
+      }
+    };
   }
 
   function updateMotion(dt: number) {
@@ -300,9 +328,20 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const progress = motion.matches || shape !== "face" ? 0 : burst === null
       ? Math.max(0, scrollY / height)
       : Math.max(0, (now - burst) / 1000);
+    streams.forEach((move, i) => {
+      const star = stars[i + 1];
+      move(time, star);
+      if (pushX || pushY) moving.add(i + 1);
+    });
     const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
       && updateMotion(Math.min(now - last, 100) / 1000);
-    renderer.draw(time, reveal, progress, positions, changed);
+    // WebGL keeps the original center in its fixed buffer.
+    streams.forEach((_, i) => {
+      const star = stars[i + 1];
+      positions[2 * i + 2] = star.x - width / 2 + star.dx;
+      positions[2 * i + 3] = star.y - height / 3 + size / 2 + star.dy;
+    });
+    renderer.draw(time, reveal, progress, positions, changed || streams.length > 0);
     last = now;
     if (!motion.matches && progress < 1) {
       const fps = reveal < 1 || burst !== null || now < activeUntil ? 60 : 30;
@@ -318,23 +357,25 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   });
   canvas.addEventListener("webglcontextrestored", () => {
     renderer = createRenderer(canvas, sprites);
-    renderer.resize(stars, width, height);
     lost = false;
+    resize();
     refresh();
   });
 
-  new ResizeObserver(() => {
+  function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    size = Math.min(width * 0.89, height * 0.70, 740);
+    size = Math.min(width * 0.89, height * (shape === "circle" ? 0.46 : 0.70), 740);
     const count = Math.round(size ** 2 / (shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155));
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i));
     tipAnchors.length = 0;
-    if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
+    if (shape === "circle") {
+      streams = Array.from({ length: count - 1 }, circleStream);
+    } else if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
       // Follow the nearest star in the digit, excluding the background and both flares.
       const digits = stars.slice(shape.tips.length, count);
       shape.tips.forEach((_, i) => {
@@ -355,13 +396,15 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     cells.clear();
     stars.forEach((star, i) => {
       if (i < tipAnchors.length) return;
+      if (shape === "circle" && i > 0 && i < count) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
     });
     renderer.resize(stars, width, height);
     refresh();
-  }).observe(canvas);
+  }
+  new ResizeObserver(resize).observe(canvas);
 
   canvas.addEventListener("pointermove", e => {
     if (motion.matches || burst !== null) return;
