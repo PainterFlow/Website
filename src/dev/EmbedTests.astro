@@ -1,0 +1,196 @@
+---
+import { getPosts } from "../markdown/posts";
+import { getProjects } from "../markdown/projects";
+
+const paths = [
+  "/", "/socials/", "/posts/", "/projects/",
+  ...(await getPosts()).map(post => `/posts/${post.id}/`),
+  ...(await getProjects()).map(project => `/projects/${project.id}/`),
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Embed tests</title>
+  </head>
+  <body data-site={Astro.site}>
+    <header>
+      <h1>Embed tests</h1>
+      <output aria-live="polite">Checking previews...</output>
+      <button onclick="location.reload()">Run again</button>
+    </header>
+    <p>Local approximations. Open a page to compare its content or expand the data below each preview.</p>
+    {paths.map(path => (
+      <section>
+        <h2><a href={path} target="_blank">{path}</a></h2>
+        <div class="grid">
+          {["Discord", "Bluesky", "X"].map(platform => (
+            <article>
+              <h3>{platform} <small>Checking</small></h3>
+              <div class="card"></div>
+              <details><summary>Preview data</summary><pre></pre></details>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+  </body>
+</html>
+
+<script>
+  const site = new URL(document.body.dataset.site!);
+  const articles = document.querySelectorAll("article");
+  let passed = 0;
+  let completed = 0;
+
+  function check(valid: unknown, message: string) {
+    if (!valid) throw new Error(message);
+  }
+
+  function local(url: string) {
+    const target = new URL(url);
+    check(target.origin === site.origin, "Unexpected site URL");
+    return target.pathname;
+  }
+
+  function discord(card: HTMLElement, raw: string, path: string, doc: Document) {
+    check(new TextEncoder().encode(raw).length <= 3000, "Payload exceeds 3000 bytes");
+    const { component } = JSON.parse(raw);
+    const [heading, text, row] = component.components;
+    check(component.type === 17 && !("accent_color" in component), "Expected an uncolored container");
+    check(heading.type === 10 && text.type === 10, "Expected two text blocks");
+    const match = heading.content.match(/^## \[(.+)\]\((.+)\)$/);
+    check(match && local(match[2]) === path, "Invalid title link");
+    check(text.content?.trim(), "Missing description");
+    const title = document.createElement("a");
+    title.textContent = match[1];
+    title.href = path;
+    const description = document.createElement("p");
+    description.textContent = text.content;
+    card.append(title, description);
+    const expected: string[][] = [];
+    if (path === "/") expected.push(["Projects", "/projects/"], ["Socials", "/socials/"]);
+    if (path === "/projects/") expected.push(
+      ["BlobUI", "/projects/blobui/"], ["Privat Projects", "/projects/privat-projects/"],
+      ["VSQ", "/projects/vanilla-squared/"]);
+    if (path === "/socials/") {
+      for (const label of ["GitHub", "Bluesky", "Discord", "Minecraft"]) {
+        const href = doc.querySelector<HTMLAnchorElement>(`.profile a[aria-label="${label}"]`)?.href;
+        if (!href) throw new Error("Missing profile for " + label);
+        expected.push([label, href]);
+      }
+    }
+    if (!expected.length) {
+      check(component.components.length === 2, "Expected no buttons");
+      return;
+    }
+    check(component.components.length === 3 && row?.type === 1 && row.components.length === expected.length,
+      "Expected a row of " + expected.length + " buttons");
+    for (const [i, [label, href]] of expected.entries()) {
+      const button = row.components[i];
+      check(button.type === 2 && button.style === 5 && button.label === label &&
+        button.url === new URL(href, site).href, "Invalid " + label + " button");
+      const link = document.createElement("a");
+      link.textContent = label;
+      link.href = href;
+      card.append(link);
+    }
+  }
+
+  async function social(card: HTMLElement, doc: Document, path: string, x: boolean) {
+    const prefix = x ? "twitter:" : "og:";
+    const meta = (key: string) => doc.querySelector<HTMLMetaElement>(
+      `meta[property="${key}"],meta[name="${key}"]`)?.content ?? "";
+    const data = Object.fromEntries([...doc.querySelectorAll<HTMLMetaElement>("meta")]
+      .map(tag => [tag.getAttribute("property") || tag.name, tag.content])
+      .filter(([name]) => name.startsWith(prefix)));
+    card.nextElementSibling!.querySelector("pre")!.textContent = JSON.stringify(data, null, 2);
+    const get = (key: string) => data[prefix + key];
+    check(get("title")?.trim() && get("description")?.trim(), "Missing title or description");
+    if (x) check(get("card") === "summary_large_image", "Invalid X card type");
+    else check(local(meta("og:url")) === path, "Incorrect page URL");
+    const image = new Image();
+    image.alt = get("image:alt");
+    check(get("image:alt")?.trim(), "Missing image description");
+    image.src = local(get("image"));
+    await image.decode();
+    if (!x) check(image.naturalWidth === Number(get("image:width")) &&
+      image.naturalHeight === Number(get("image:height")), "Incorrect image dimensions");
+    const title = document.createElement("strong");
+    title.textContent = get("title");
+    const domain = document.createElement("small");
+    domain.textContent = site.hostname;
+    card.append(image, title);
+    if (!x) {
+      const description = document.createElement("p");
+      description.textContent = get("description");
+      card.append(description);
+    }
+    card.append(domain);
+  }
+
+  async function run(section: HTMLElement) {
+    const path = section.querySelector("a")!.pathname;
+    const page = fetch(path, { cache: "no-store" }).then(async response => {
+      check(response.ok, "HTTP " + response.status);
+      return new DOMParser().parseFromString(await response.text(), "text/html");
+    });
+    await Promise.all([...section.querySelectorAll("article")].map(async (article, i) => {
+      const status = article.querySelector("small")!;
+      const card = article.querySelector<HTMLElement>(".card")!;
+      try {
+        const doc = await page;
+        if (i === 0) {
+          const raw = doc.head.querySelector('script[id="discord:component-embed"][type="application/json"]')?.textContent;
+          if (!raw) throw new Error("Missing Discord payload");
+          article.querySelector("pre")!.textContent = raw;
+          discord(card, raw, path, doc);
+        } else {
+          await social(card, doc, path, i === 2);
+        }
+        status.textContent = "Passed";
+        passed++;
+      } catch (error) {
+        status.textContent = "Failed";
+        card.textContent = String(error);
+        article.classList.add("failed");
+      }
+      completed++;
+      document.querySelector("output")!.textContent =
+        `${passed} passed · ${completed - passed} failed · ${articles.length - completed} pending`;
+    }));
+  }
+
+  document.querySelectorAll("section").forEach(run);
+</script>
+
+<style is:global>
+  body { margin: auto; max-width: 1440px; padding: 3vw; background: #101113; color: #eee; font: 16px/1.45 system-ui; }
+  header, h3 { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  h1 { margin: 0 auto 0 0; }
+  h2 { font: 16px monospace; overflow-wrap: anywhere; }
+  section { border-top: 1px solid #36383c; margin-top: 2rem; padding-top: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem; }
+  article { min-width: 0; }
+  a { color: #87bcff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h3 small { color: #78d5aa; font-weight: 400; }
+  .failed small, .failed .card { color: #ff978a; }
+  details, body > p, .card small { color: #afb6c0; }
+  details { margin-top: .8rem; font-size: 14px; }
+  summary, button { cursor: pointer; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card { border: 1px solid #373b41; border-radius: 14px; overflow: hidden; overflow-wrap: anywhere; background: #050608; }
+  .card img { display: block; width: 100%; }
+  .card strong, .card small { display: block; margin: .65rem .9rem; }
+  .card p { margin: .6rem .9rem; }
+  article:first-child .card { background: #1d1e20; padding: 1rem; border-radius: 8px; }
+  .card a:first-child { font-size: 21px; font-weight: 700; }
+  article:first-child p { margin: .5rem 0 1rem; }
+  button, .card a + p ~ a { display: inline-block; font: 600 14px system-ui; margin-right: .5rem; border: 0; border-radius: 8px; background: #35373c; color: white; padding: .6rem .9rem; }
+  article:last-child .card { position: relative; }
+  article:last-child strong { position: absolute; bottom: 2rem; background: #000c; padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } body { max-width: 510px; } }
+</style>

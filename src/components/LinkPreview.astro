@@ -3,9 +3,10 @@ interface Props {
   title: string;
   description: string;
   article: boolean;
+  buttons?: { label: string; href: string }[];
 }
 
-const { title, description, article } = Astro.props;
+const { title, description, article, buttons = [] } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site);
 const image = new URL("/blob-face.jpg", Astro.site);
 const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
@@ -15,15 +16,15 @@ const discordPreview = {
     components: [
       { type: 10, content: `## [${title}](${url})` },
       { type: 10, content: description },
-      {
+      ...(buttons.length ? [{
         type: 1,
-        components: ["Projects", "Socials"].map(label => ({
+        components: buttons.map(({ label, href }) => ({
           type: 2,
           style: 5,
           label,
-          url: new URL(`/${label.toLowerCase()}/`, Astro.site),
+          url: new URL(href, Astro.site),
         })),
-      },
+      }] : []),
     ],
   },
 };

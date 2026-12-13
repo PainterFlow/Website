@@ -15,7 +15,8 @@ const profiles = [
 ];
 ---
 
-<SiteLayout title="Socials" description="Find me on GitHub, Bluesky, Discord and Minecraft.">
+<SiteLayout title="Socials" description="Find me on GitHub, Bluesky, Discord and Minecraft."
+  buttons={profiles.map(([label, , href]) => ({ label, href }))}>
   <StarHeader slot="intro" title="Socials" shape="circle" />
   <div class="profile">
     <section>
