@@ -9,10 +9,13 @@ Give each file a `title` in YAML frontmatter. For example, `src/md-files/posts/f
 ```markdown
 ---
 title: First post
+date: 2026-12-12
 ---
 
 This is the body of the post.
 ```
+
+Posts appear newest first. Undated posts come last. Add an optional plain text `summary` to show a short preview in the feed instead of the full post. Replace `public/avatar.png` to change the avatar on every post.
 
 Use standard Markdown for bullets, emphasis, headings, links, images and code. Astro also supports GitHub-flavored Markdown tables and strikethrough. Inline HTML works in repository-authored content. [Astro Markdown guide](https://docs.astro.build/en/guides/markdown-content/)
 

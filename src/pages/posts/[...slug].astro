@@ -1,6 +1,7 @@
 ---
-import { render } from "astro:content";
-import MarkdownArticle from "../../components/MarkdownArticle.astro";
+import Post from "../../components/Post.astro";
+import StarHeader from "../../components/StarHeader.astro";
+import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { getPosts } from "../../markdown/posts";
 
@@ -14,11 +15,10 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
 ---
 
 <SiteLayout title={post.data.title}>
-  <MarkdownArticle>
-    <Content />
-  </MarkdownArticle>
+  <StarHeader slot="intro" title="Posts" shape="bird" />
+  <Post post={post} detail />
+  <SiteFooter />
 </SiteLayout>

@@ -1,5 +1,7 @@
 ---
 title: Markdown preview
+date: 2026-12-12
+summary: See how the site renders spoilers, code blocks, tables and embedded videos in Markdown posts.
 ---
 
 # Heading level 1
