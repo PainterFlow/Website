@@ -15,7 +15,7 @@ date: 2026-12-12
 This is the body of the post.
 ```
 
-Posts appear newest first. Undated posts come last. Add an optional plain text `summary` to show a short preview in the feed instead of the full post. Replace `public/avatar.png` to change the avatar on every post.
+Posts appear newest first. Undated posts come last. The feed shows the full post when it fits within eight lines of body text. For taller posts, it shows the optional plain text `summary` or the first eight lines, followed by a "Read more" link. Replace `public/avatar.png` to change the avatar on every post.
 
 Use standard Markdown for bullets, emphasis, headings, links, images and code. Astro also supports GitHub-flavored Markdown tables and strikethrough. Inline HTML works in repository-authored content. [Astro Markdown guide](https://docs.astro.build/en/guides/markdown-content/)
 
