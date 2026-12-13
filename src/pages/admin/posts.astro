@@ -23,12 +23,11 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
     {!user ? <div class="sign-in"><Button href="/api/github" variant="primary">Sign in with GitHub</Button></div> : <>
       <div id="editor" data-slug={post?.slug} data-revision={post?.revision} data-media={JSON.stringify(post?.media ?? [])} data-registry={JSON.stringify(postMedia)}>
-        <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
-        <textarea id="summary" rows="2" placeholder="Summary (optional)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea>
-        <div class="writing-area">
-          <textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea>
-          <div id="preview" tabindex="0" aria-label="Post preview" hidden><MarkdownArticle /></div>
-        </div>
+        <nav class="post-manager" aria-label="Manage posts">
+          <Button href="/admin/posts/" id="new-post" variant="quiet">New post</Button>
+          <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
+          {localEditor ? <span class="muted">Local editor</span> : <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>}
+        </nav>
         <div class="actions">
           <div class="tools" role="group" aria-label="Writing tools">
             <IconButton id="attach" label="Attach image or video" aria-haspopup="dialog" aria-controls="attachment-dialog">
@@ -50,6 +49,12 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         <div id="mentions" aria-label="Insert an attachment" hidden></div>
         <template id="mention-template"><Button variant="soft" /></template>
         <output id="editor-status" aria-live="polite"></output>
+        <input id="title" placeholder="Title" aria-label="Title" maxlength="200" value={post?.title} />
+        <textarea id="summary" rows="2" placeholder="Summary (optional)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea>
+        <div class="writing-area">
+          <textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea>
+          <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
+        </div>
         <dialog id="attachment-dialog" aria-labelledby="attachment-title">
           <form id="upload">
             <h2 id="attachment-title">Attach media</h2>
@@ -69,11 +74,6 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
             </div>
           </form>
         </dialog>
-        <nav class="post-manager" aria-label="Manage posts">
-          <Button href="/admin/posts/" id="new-post" variant="quiet">New post</Button>
-          <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
-          {localEditor ? <span class="muted">Local editor</span> : <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>}
-        </nav>
         <dialog id="drafts-dialog" aria-labelledby="drafts-title">
           <h2 id="drafts-title">Drafts</h2>
           <nav class="draft-list" aria-label="Your drafts and posts" tabindex="0">
@@ -108,19 +108,20 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   input::placeholder, textarea::placeholder { color: #999; opacity: 1; }
   #title, #summary { padding: .35rem 0; }
   #title { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
-  #summary, #body { resize: none; }
-  .writing-area { block-size: clamp(15rem, 45svh, 25rem); margin-top: .75rem; }
-  #body, #preview { height: 100%; padding: .4rem 0; overflow: auto; overflow-wrap: anywhere; }
+  #summary, #body { display: block; field-sizing: content; overflow: hidden; resize: none; }
+  #summary { min-height: 3.7rem; }
+  .writing-area { margin-top: .75rem; }
+  #body, #preview { min-height: 15rem; padding: .4rem 0; overflow-wrap: anywhere; }
+  #editor-status:not(:empty), #mentions:not([hidden]) { margin-bottom: .65rem; }
   .actions, .tools, .save-actions, #mentions, .post-manager, .file-row {
     display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
   }
-  .actions { justify-content: space-between; }
-  .actions { margin-top: .75rem; }
+  .actions { justify-content: space-between; margin-bottom: 1.15rem; }
   .save-actions { justify-content: flex-end; }
   #mentions { margin-top: .8rem; }
   output { display: block; color: #ffb1a9; overflow-wrap: anywhere; }
   output:not(:empty) { padding-top: .65rem; }
-  .post-manager { margin-top: clamp(2rem, 6vw, 3rem); overflow-wrap: anywhere; }
+  .post-manager { margin-bottom: .5rem; overflow-wrap: anywhere; }
   .post-manager form { margin-left: auto; }
   .draft-list { max-height: min(50dvh, 23rem); overflow: auto; overscroll-behavior: contain; }
   .draft-list:focus { outline: none; }

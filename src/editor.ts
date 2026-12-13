@@ -10,10 +10,32 @@ async function api(data: object) {
   return result;
 }
 
+function autoGrow(field: HTMLTextAreaElement) {
+  if (CSS.supports("field-sizing", "content")) return () => {};
+  const resize = () => {
+    if (field.hidden) return;
+    field.style.height = "auto";
+    field.style.height = field.scrollHeight + "px";
+  };
+  field.addEventListener("input", resize);
+  let width = 0;
+  new ResizeObserver(([entry]) => {
+    const nextWidth = entry.contentRect.width;
+    if (nextWidth === width) return;
+    width = nextWidth;
+    resize();
+  }).observe(field);
+  void document.fonts.ready.then(resize);
+  resize();
+  return resize;
+}
+
 export function initEditor(root: HTMLElement) {
   const field = (id: string) => root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("#" + id)!;
   const picker = root.querySelector<HTMLInputElement>("#file")!;
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
+  const resizeBody = autoGrow(body);
+  autoGrow(root.querySelector<HTMLTextAreaElement>("#summary")!);
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
   const dialog = root.querySelector<HTMLDialogElement>("#attachment-dialog")!;
@@ -46,6 +68,7 @@ export function initEditor(root: HTMLElement) {
   function showEditor() {
     body.hidden = false;
     preview.hidden = true;
+    resizeBody();
     field("toggle").setAttribute("aria-pressed", "false");
   }
 
@@ -74,6 +97,7 @@ export function initEditor(root: HTMLElement) {
       const start = body.selectionStart;
       const space = start && !/\s/.test(body.value[start - 1]) ? " " : "";
       body.setRangeText(space + button.textContent + " ", start, body.selectionEnd, "end");
+      resizeBody();
       body.focus();
     };
     mentions.append(button);
