@@ -1,17 +1,27 @@
 ---
 import { readdirSync } from "node:fs";
 
-// Number PNGs in display order. The first file in each folder is the default.
-const groups = ["Skins", "Capes"].map(label => {
+interface Props {
+  defaults?: { skin?: string; cape?: string; ears?: string };
+}
+
+const { defaults = {} } = Astro.props;
+const groups = [
+  { label: "Skins", selected: defaults.skin, width: 8, height: 8 },
+  { label: "Capes", selected: defaults.cape, width: 10, height: 16 },
+  { label: "Ears", selected: defaults.ears, width: 14, height: 6 },
+].map(({ label, selected, width, height }) => {
   const folder = `/cdn/${label.toLowerCase()}`;
   const items = readdirSync(`public${folder}`)
     .filter(file => /\.png$/i.test(file))
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
     .map(file => ({
       url: `${folder}/${encodeURIComponent(file)}`,
-      name: file.slice(0, -4).replace(/^\d+-/, "").replaceAll("-", " "),
+      file,
     }));
-  return { label, items };
+  const normalize = (value: string) => value.replace(/\.png$/i, "").replace(/^\d+-/, "").replace(/[-_]/g, " ");
+  const active = items.find(item => normalize(item.file).toLowerCase() === normalize(selected ?? "").toLowerCase()) ?? items[0];
+  return { label, width, height, active, items, normalize };
 });
 ---
 
@@ -19,28 +29,25 @@ const groups = ["Skins", "Capes"].map(label => {
   <div class="stage">
     <canvas class="player" tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
     <div class="toggles">
-      <button disabled data-item="cape" aria-label="Cape" title="Toggle cape" aria-pressed="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 3h10l3 18H4z M7 7h10" />
-          <path class="slash" d="M2 22 22 2" />
-        </svg>
-      </button>
-      <button disabled data-item="elytra" aria-label="Elytra" title="Toggle elytra" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 5 7 3 2 20l6-2 4-9 4 9 6 2L17 3z" />
-          <path class="slash" d="M2 22 22 2" />
-        </svg>
-      </button>
+      {[
+        ["cape", "Cape", "M8 3h8l2 3 2 14c-5 2-11-2-16 0L6 6z M6 6q6 3 12 0"],
+        ["elytra", "Elytra", "M12 5 7 3Q3 8 3 20l5-2 4-9 4 9 5 2Q21 8 17 3z M12 5v4"],
+        ["ears", "Ears", "M6 12a5 5 0 1 1 6-6 5 5 0 1 1 6 6 M6 14a6 6 0 0 1 12 0v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"],
+      ].map(([item, label, path]) => (
+        <button disabled data-item={item} aria-label={label} title={`Toggle ${item}`} aria-pressed={item !== "elytra"}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
+        </button>
+      ))}
     </div>
   </div>
   <p role="status"></p>
-  {groups.map(({ label, items }) => (
+  {groups.map(({ label, items, active, width, height, normalize }) => (
     <div class="picker" role="group" aria-label={label}>
       <h3>{label} <span>({items.length})</span></h3>
-      <div class="choices">
-        {items.map(({ name, url }, index) => (
-          <button disabled data-src={url} title={name} aria-label={name} aria-pressed={index === 0}>
-            {label === "Skins" ? <canvas width="8" height="8" /> : <canvas width="10" height="16" />}
+      <div class="choices" data-kind={label}>
+        {items.map(item => (
+          <button disabled data-src={item.url} title={normalize(item.file)} aria-label={normalize(item.file)} aria-pressed={item === active}>
+            <canvas width={width} height={height} />
           </button>
         ))}
       </div>
@@ -69,47 +76,67 @@ const groups = ["Skins", "Capes"].map(label => {
       viewer.render();
     }).observe(stage);
 
-    function equip(item: "cape" | "elytra" | null) {
-      player.backEquipment = item;
+    function updateEquipment() {
       for (const button of toggles) {
-        button.setAttribute("aria-pressed", String(button.dataset.item === item));
+        const item = button.dataset.item;
+        const active = item === "ears" ? player.ears.visible : player.backEquipment === item;
+        button.setAttribute("aria-pressed", String(active));
       }
       viewer.render();
     }
 
     for (const button of toggles) {
-      const item = button.dataset.item === "cape" ? "cape" : "elytra";
-      button.onclick = () => equip(player.backEquipment === item ? null : item);
+      const item = button.dataset.item;
+      button.onclick = () => {
+        if (item === "ears") player.ears.visible = !player.ears.visible;
+        else if (item === "cape" || item === "elytra") {
+          player.backEquipment = player.backEquipment === item ? null : item;
+        }
+        updateEquipment();
+      };
     }
 
-    for (const group of root.querySelectorAll(".choices")) {
+    for (const group of root.querySelectorAll<HTMLElement>(".choices")) {
+      const kind = group.dataset.kind;
       const buttons = group.querySelectorAll<HTMLButtonElement>("button");
-      await Promise.all(Array.from(buttons, async (button, index) => {
+      await Promise.all(Array.from(buttons, async button => {
         const image = new Image();
         image.src = button.dataset.src!;
         const thumb = button.querySelector("canvas")!;
-        const skin = thumb.width === 8;
         try {
           await image.decode();
           const ctx = thumb.getContext("2d")!;
-          const scale = image.width / 64;
-          // Composite the face and hat layers, or crop the back of the cape.
-          for (const x of skin ? [8, 40] : [1]) {
-            ctx.drawImage(image, x * scale, (skin ? 8 : 1) * scale,
-              thumb.width * scale, thumb.height * scale, 0, 0, thumb.width, thumb.height);
+          const scale = image.width / (kind === "Ears" ? 28 : 64);
+          ctx.imageSmoothingEnabled = false;
+          function crop(x: number, y: number, width: number, height: number, offset = 0) {
+            ctx.drawImage(image, x * scale, y * scale, width * scale, height * scale, offset, 0, width, height);
           }
+          if (kind === "Skins") {
+            crop(8, 8, 8, 8);
+            crop(40, 8, 8, 8);
+          } else if (kind === "Ears") {
+            crop(1, 1, 6, 6);
+            crop(15, 1, 6, 6, 8);
+          } else crop(1, 1, 10, 16);
+
           function select() {
-            if (skin) viewer.loadSkin(image);
-            else {
-              viewer.loadCape(image);
-              equip("cape");
+            if (kind === "Skins") viewer.loadSkin(image);
+            else if (kind === "Ears") {
+              // Both halves contain the same 14x7 texture. SkinView3D shares it between ears.
+              const ear = document.createElement("canvas");
+              ear.width = image.width / 2;
+              ear.height = image.height;
+              ear.getContext("2d")!.drawImage(image, 0, 0);
+              viewer.loadEars(ear);
+            } else {
+              viewer.loadCape(image, { backEquipment: player.backEquipment ?? "cape" });
             }
             for (const choice of buttons) {
               choice.setAttribute("aria-pressed", String(choice === button));
             }
-            viewer.render();
+            updateEquipment();
           }
-          if (index === 0) select();
+          if (button.getAttribute("aria-pressed") === "true") select();
           button.onclick = select;
           button.disabled = false;
         } catch {
@@ -161,8 +188,10 @@ const groups = ["Skins", "Capes"].map(label => {
   .toggles { position: absolute; top: .5rem; right: 0; display: grid; gap: .25rem; }
   .toggles button { width: 2.5rem; height: 2.5rem; }
   .toggles button:hover { background: #ffffff12; }
-  svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-  [aria-pressed="true"] .slash { display: none; }
+  svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .toggles [aria-pressed="true"] { color: #88ccff; background: #88ccff16; }
+  [data-kind="Ears"] button { padding: .5rem .3rem; }
+  [data-kind="Ears"] canvas { width: 3.5rem; }
   .picker { margin-top: 1rem; border-top: 1px solid #ffffff24; }
   h3 { margin: .7rem 0; font-size: 1.1rem; font-weight: 400; }
   span { color: #abb9c5; }
