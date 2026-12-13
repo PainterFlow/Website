@@ -1,3 +1,4 @@
+import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
 import { renderBody, type Attachment, type MediaRegistry } from "../markdown/post-body";
@@ -5,26 +6,48 @@ import { db } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
+export function embeddedMedia(html: string) {
+  return parse(html).querySelectorAll("img, video").flatMap(node => {
+    const match = node.getAttribute("src")?.match(/^\/api\/media\/([0-9a-f-]{36})$/);
+    return match ? [match[1]] : [];
+  });
+}
+
 type Row = {
   slug: string; title: string; summary: string; body: string; privat: boolean;
   date: Date; revision: number; media: Attachment[];
 };
 export type Post = Row & { html: string };
 
-async function query(privat: boolean, slug?: string): Promise<Post[]> {
-  const sql = db();
-  const rows = await sql<Row[]>`
+export async function findPost(slug: string, privat: boolean, render = true): Promise<Post | undefined> {
+  if (!process.env.DATABASE_URL) return;
+  const [row] = await db()<Row[]>`
     SELECT p.slug, p.title, p.summary, p.body, p.privat, p.revision,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
       coalesce((SELECT json_agg(a ORDER BY a.name) FROM attachments a
         WHERE a.post_slug = p.slug), '[]') AS media
-    FROM posts p WHERE p.privat = ${privat} ${slug === undefined ? sql`` : sql`AND p.slug = ${slug}`}
-    ORDER BY date DESC, p.slug`;
-  return rows.map(row => ({ ...row, html: renderBody(row.body, row.media, postMedia) }));
+    FROM posts p WHERE p.privat = ${privat} AND p.slug = ${slug}`;
+  if (row) return { ...row, html: render ? renderBody(row.body, row.media, postMedia) : "" };
 }
 
-export const listPosts = () => process.env.DATABASE_URL ? query(false) : [];
-export async function findPost(slug: string, privat: boolean) {
-  if (!process.env.DATABASE_URL) return;
-  return (await query(privat, slug))[0];
+type Preview = Pick<Row, "slug" | "title" | "date" | "summary"> & { body: string | null; media: Attachment[] };
+
+export async function listPosts(before?: string | null) {
+  if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
+  const sql = db();
+  const pageSize = 12;
+  const rows = await sql<Preview[]>`
+    SELECT p.slug, p.title, p.published_at AS date,
+      coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
+      CASE WHEN NOT p.long_post THEN p.body END AS body,
+      CASE WHEN NOT p.long_post THEN coalesce((SELECT json_agg(a ORDER BY a.name)
+        FROM attachments a WHERE a.post_slug = p.slug), '[]') ELSE '[]' END AS media
+    FROM posts p WHERE NOT p.privat
+      ${before ? sql`AND (p.published_at, p.slug) < (
+        SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
+    ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;
+  const posts = rows.slice(0, pageSize).map(row => ({
+    ...row, privat: false, html: row.body === null ? null : renderBody(row.body, row.media, postMedia),
+  }));
+  return { posts, next: rows.length > pageSize ? posts.at(-1)?.slug : undefined };
 }

@@ -1,3 +1,4 @@
+import { inBatches } from "./batches";
 import { put } from "@vercel/blob/client";
 import { renderBody, type Attachment, type MediaRegistry } from "./markdown/post-body";
 
@@ -122,9 +123,28 @@ export function initEditor(root: HTMLElement) {
       resizeBody();
       body.focus();
     };
-    mentions.append(button);
+    const remove = button.cloneNode(false) as HTMLButtonElement;
+    remove.textContent = "×";
+    remove.title = "Remove @" + file.name;
+    remove.setAttribute("aria-label", remove.title);
+    remove.onclick = () => {
+      if (!confirm("Remove @" + file.name + " on save? Mentions in the text will remain.")) return;
+      const index = media.indexOf(file);
+      if (index >= 0) media.splice(index, 1);
+      else {
+        const [item] = queued.splice(queued.findIndex(item => item.attachment === file), 1);
+        URL.revokeObjectURL(item.url);
+      }
+      group.remove();
+      mentions.hidden = !mentions.childElementCount;
+      showEditor();
+    };
+    const group = document.createElement("span");
+    group.append(button, remove);
+    mentions.append(group);
     mentions.hidden = false;
   }
+  const originalCount = media.length;
   media.forEach(mention);
   field("attach").onclick = () => dialog.showModal();
   field("choose-file").onclick = () => picker.click();
@@ -179,15 +199,15 @@ export function initEditor(root: HTMLElement) {
   for (const link of root.querySelectorAll<HTMLAnchorElement>("#new-post, #drafts-dialog a")) {
     link.addEventListener("click", event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const changed = queued.length || [field("title").value, field("summary").value, body.value]
+      const changed = media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
         .some((value, index) => value !== original[index]);
       if (changed && !confirm("Leave this post without saving your changes?")) event.preventDefault();
     });
   }
 
   async function uploadQueued() {
-    for (const item of queued) {
-      if (item.uploaded) continue;
+    await inBatches(queued, async item => {
+      if (item.uploaded) return;
       const { id, token, local } = await api({ action: "upload", mime: item.file.type });
       if (import.meta.env.DEV && local) {
         const response = await fetch("/api/media/" + id, { method: "PUT", body: item.file });
@@ -196,7 +216,7 @@ export function initEditor(root: HTMLElement) {
         await put("posts/" + id, item.file, { access: "private", token, contentType: item.file.type });
       }
       item.uploaded = { ...item.attachment, id };
-    }
+    });
     return [...media, ...queued.map(item => item.uploaded!)];
   }
 

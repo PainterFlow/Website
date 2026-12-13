@@ -25,17 +25,22 @@ Run `npm run dev:editor` and open [the local editor](http://localhost:3001/admin
 Vercel runs the Astro server routes. GitHub Pages can only host static files.
 Use a separate database and private Blob store for development. Keep production credentials out of untrusted previews.
 
-1. Connect PostgreSQL to Vercel. Run [the initial migration](db/001-posts.sql) once in the database SQL console. Set DATABASE_URL to the pooled connection string with TLS enabled.
+1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql) and [002](db/002-post-maintenance.sql) in order in the database SQL console. Existing installations with 001 only need 002 before deploying this version. Set DATABASE_URL to the pooled connection string with TLS enabled.
 2. Connect a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Use a dedicated store for this site.
 3. Set SITE_URL to the exact site origin, without a path. Create a GitHub OAuth app with that origin followed by /api/github as its callback URL. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
 4. Set EDITOR_GITHUB_IDS to your numeric GitHub user ID. Find the id field at https://api.github.com/users/YOUR_USERNAME. A comma-separated list gives every listed account full access to all posts and drafts. An empty list denies access.
 5. Redeploy after changing variables. Locally, copy .env.example to .env and use a separate OAuth app with http://localhost:3000/api/github as its callback.
+6. Set CRON_SECRET to a long random value on Vercel. The daily job in vercel.json calls /api/maintenance at 03:15 UTC. It deletes expired sessions and up to 500 expired upload records and their files per run. It retries failed storage deletions on the next run. Uploads abandoned before migration 002 have no records and need a separate storage review.
+
+The application limits requests per client IP per minute on each Vercel instance. It allows 20 login requests, 120 editor writes, 120 page requests and 600 media requests. Configure Vercel Firewall for limits across instances. Each public media request checks visibility in PostgreSQL before returning a cached response. Private media uses no-store.
+
+The feed shows 12 posts per page. Posts longer than 500 characters use a summary or a generated excerpt. Save older posts again to generate missing excerpts and store media visibility. Until then, the server checks older media against the rendered post on each request.
 
 ## Writing posts and projects
 
 Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publish to /posts/SLUG/. The first save sets the URL using the title. Choose a post below the editor to edit it. Moving a public post to drafts removes public access. It cannot revoke copies or old deployments.
 
-Upload an image or video, enter its name and alt text, then click its @name to insert it. Uploads are limited to 100 MiB each. Save the post to link the files to it. Abandoned uploads remain in private storage. Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
+Upload an image or video, enter its name and alt text, then click its @name to insert it. Uploads are limited to 100 MiB each. Save the post to link the files to it. Only files embedded in published posts are public. Removing a mention and saving hides the file from visitors. Use the remove button beside a mention and save to detach the file. Detached files and unfinished uploads expire after 24 hours. Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
 
 Projects still use Markdown files with a title in YAML frontmatter under src/md-files/projects/. Setting privat to true hides a project from listings but anyone with its link can read it.
 

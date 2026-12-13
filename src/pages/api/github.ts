@@ -1,3 +1,4 @@
+import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { allowed, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
 import { db } from "../../server/db";
@@ -5,7 +6,9 @@ import { db } from "../../server/db";
 export const prerender = false;
 const redirect = (location: string) => new Response(null, { status: 303, headers: { ...privateHeaders, location } });
 
-export const GET: APIRoute = async ({ cookies, url }) => {
+export const GET: APIRoute = async ({ cookies, url, request }) => {
+  const blocked = limited(request, "login");
+  if (blocked) return blocked;
   const client_id = process.env.GITHUB_CLIENT_ID;
   const client_secret = process.env.GITHUB_CLIENT_SECRET;
   if (!client_id || !client_secret || url.origin !== origin)
@@ -43,7 +46,6 @@ export const GET: APIRoute = async ({ cookies, url }) => {
   if (!allowed(id)) return denied();
 
   const token = nonce();
-  await db()`DELETE FROM editor_sessions WHERE expires_at <= now()`;
   await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;
   cookies.set("editor", token, { ...cookie, maxAge: 43200 });
   return redirect("/admin/posts/");

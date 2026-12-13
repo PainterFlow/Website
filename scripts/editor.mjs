@@ -6,6 +6,7 @@ import { dev } from "astro";
 
 const db = await PGlite.create();
 await db.exec(await readFile(new URL("../db/001-posts.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/002-post-maintenance.sql", import.meta.url), "utf8"));
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
 await db.query("INSERT INTO editor_sessions VALUES ($1, 1, 'infinity')", [hash]);

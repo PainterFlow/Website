@@ -3,12 +3,11 @@ import type { Post } from "../server/posts";
 import MarkdownArticle from "./MarkdownArticle.astro";
 
 interface Props {
-  post: Post;
+  post: Pick<Post, "title" | "date" | "slug" | "privat" | "summary"> & { html: string | null };
   detail?: boolean;
 }
 
 const { post, detail } = Astro.props;
-const preview = !detail && post.body.trim().length > 500;
 const { title, date, summary } = post;
 const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 
@@ -25,32 +24,16 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
       </time></a>}
     </header>
     <h2 class:list={{ detail }}><a href={href}>{title}</a></h2>
-    <div class:list={{ preview }}>
+    {post.html !== null ? (
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
-    </div>
-    {preview && (
-      <div class="continuation" hidden>
+    ) : (
+      <div class="continuation">
         {summary && <p>{summary}</p>}
         <a class="more" href={href}>Read more</a>
       </div>
     )}
   </div>
 </article>
-
-<script>
-  const observer = new ResizeObserver(entries => {
-    for (const { target } of entries) {
-      const preview = target.parentElement!;
-      const continuation = preview.nextElementSibling as HTMLElement;
-      const limit = parseFloat(getComputedStyle(preview).maxHeight);
-      const truncated = target.getBoundingClientRect().height > limit;
-      continuation.hidden = !truncated;
-      preview.classList.toggle("summarized", truncated && !!continuation.querySelector("p"));
-    }
-  });
-
-  document.querySelectorAll(".preview > .markdown-article").forEach(body => observer.observe(body));
-</script>
 
 <style>
   article {
@@ -80,12 +63,6 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   p { margin: 0; }
   a { color: inherit; text-decoration: none; }
   a:is(:hover, :focus-visible) { text-decoration: underline; }
-  .preview { line-height: 1.65; max-height: 8lh; overflow: clip; }
-  @media (scripting: none) {
-    .preview { max-height: none; }
-  }
-  .preview.summarized { height: 0; visibility: hidden; }
-  .preview :global(.markdown-article > :last-child) { margin-bottom: 0; }
   .continuation .more {
     display: block;
     width: fit-content;

@@ -1,12 +1,16 @@
 ---
+import { limited } from "../../server/limit";
 import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { listPosts } from "../../server/posts";
 export const prerender = false;
+const blocked = limited(Astro.request, "read");
+if (blocked) return blocked;
 Astro.response.headers.set("Cache-Control", "no-store");
-const posts = await listPosts();
+const before = Astro.url.searchParams.get("before");
+const { posts, next } = await listPosts(before);
 if (!process.env.DATABASE_URL) Astro.response.status = 503;
 ---
 
@@ -14,5 +18,10 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
   <StarHeader slot="intro" title="Posts" shape="bird" />
   {!posts.length && <p>{process.env.DATABASE_URL ? "No posts yet." : "Posts are temporarily unavailable."}</p>}
   {posts.map(post => <Post post={post} />)}
+  <nav aria-label="Post pages">
+    {before && <a href="/posts/">Latest posts</a>}
+    {next && <a href={`/posts/?before=${next}`}>Older posts</a>}
+  </nav>
   <SiteFooter />
 </SiteLayout>
+<style>nav { display: flex; justify-content: center; gap: 2rem; }</style>

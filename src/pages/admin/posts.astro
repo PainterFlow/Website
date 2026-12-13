@@ -1,4 +1,5 @@
 ---
+import { limited } from "../../server/limit";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -10,12 +11,14 @@ import { db, localEditor } from "../../server/db";
 import { findPost, postMedia } from "../../server/posts";
 
 export const prerender = false;
+const blocked = limited(Astro.request, "read");
+if (blocked) return blocked;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 const user = await editor(Astro.cookies);
 const posts = user ? await db()`SELECT slug, title, privat FROM posts ORDER BY updated_at DESC` : [];
 const slug = Astro.url.searchParams.get("edit");
 const selected = posts.find(row => row.slug === slug);
-const post = selected && await findPost(selected.slug, selected.privat);
+const post = selected && await findPost(selected.slug, selected.privat, false);
 if (user && slug && !post) return new Response("Post not found", { status: 404, headers: privateHeaders });
 ---
 <SiteLayout title={post ? "Edit post" : "Write a post"}>

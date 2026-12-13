@@ -1,10 +1,10 @@
 ---
-import { listPosts } from "../server/posts";
+import { db } from "../server/db";
 import { getProjects } from "../markdown/projects";
 
 const paths = [
   "/", "/socials/", "/posts/", "/projects/",
-  ...(await listPosts()).map(post => `/posts/${post.slug}/`),
+  ...(process.env.DATABASE_URL ? await db()`SELECT slug FROM posts WHERE NOT privat` : []).map(post => `/posts/${post.slug}/`),
   ...(await getProjects()).map(project => `/projects/${project.id}/`),
 ];
 ---
