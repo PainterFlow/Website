@@ -78,11 +78,10 @@ const groups = [
   const toggles = root.querySelectorAll<HTMLButtonElement>("[data-item]");
 
   const pane = root.closest(".page-content")!;
-  const touch = matchMedia("(hover: none)");
   for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
     const tip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
     const place = () => {
-      if (touch.matches ? !button.hasAttribute("data-open") : !button.matches(":hover, :focus")) return;
+      if (!button.matches(":hover, :focus")) return;
       const bounds = pane.getBoundingClientRect();
       const anchor = button.getBoundingClientRect();
       const row = button.parentElement!.getBoundingClientRect();
@@ -104,13 +103,6 @@ const groups = [
       tip.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
       tip.toggleAttribute("data-positioned", anchor.bottom > 0 && anchor.top < innerHeight);
     };
-    button.addEventListener("click", () => {
-      if (touch.matches && button.toggleAttribute("data-open")) place();
-    });
-    document.addEventListener("pointerdown", event => {
-      if (!button.contains(event.target as Node)) button.removeAttribute("data-open");
-    });
-    button.addEventListener("blur", () => button.removeAttribute("data-open"));
     button.addEventListener("pointerenter", place);
     button.addEventListener("focus", place);
     window.addEventListener("resize", place);
@@ -296,13 +288,7 @@ const groups = [
     visibility: hidden;
     transition: opacity .14s ease, visibility .14s ease;
   }
-  @media (hover: hover) {
-    .info:is(:hover, :focus) [data-positioned] { opacity: 1; visibility: visible; }
-  }
-  @media (hover: none) {
-    .info { width: 44px; height: 44px; }
-    .info[data-open] [data-positioned] { opacity: 1; visibility: visible; }
-  }
+  .info:is(:hover, :focus) [data-positioned] { opacity: 1; visibility: visible; }
   @media (prefers-reduced-motion: reduce) {
     .info, [role="tooltip"] { transition: none; }
   }
