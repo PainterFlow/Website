@@ -12,10 +12,31 @@ const projects = await getProjects();
 const description = "I build BlobUI for Anytype, work on my own game, and write about what I learn along the way.";
 const image = new URL("/blob-face.jpg", Astro.site);
 const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
+const discordPreview = {
+  component: {
+    type: 17,
+    accent_color: 0x80b5ff,
+    components: [
+      { type: 10, content: `## [PainterFlow11](${Astro.site})\n${description}` },
+      { type: 14 },
+      {
+        type: 1,
+        components: ["Projects", "Posts", "Socials"].map(label => ({
+          type: 2,
+          style: 5,
+          label,
+          url: new URL(`/${label.toLowerCase()}/`, Astro.site),
+        })),
+      },
+    ],
+  },
+};
 ---
 
 <SiteLayout title="PainterFlow11">
   <Fragment slot="head">
+    <script is:inline id="discord:component-embed" type="application/json"
+      set:html={JSON.stringify(discordPreview).replaceAll("<", "\\u003c")} />
     <meta name="description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={Astro.site} />
