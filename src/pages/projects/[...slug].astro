@@ -1,4 +1,6 @@
 ---
+import { siGithub } from "simple-icons";
+import Button from "../../components/Button.astro";
 import { excerpt } from "../../markdown/excerpt";
 import { getCollection, render } from "astro:content";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
@@ -20,7 +22,17 @@ const { Content } = await render(project);
 ---
 
 <SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, project.data.description)} article>
-  <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape} />
+  <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape}>
+    <Fragment slot="left">
+      {project.data.github && (
+        <Button href={project.data.github} variant="quiet" iconOnly aria-label="View on GitHub" title="View on GitHub">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={siGithub.path} />
+          </svg>
+        </Button>
+      )}
+    </Fragment>
+  </StarHeader>
   {project.data.description && <p>{project.data.description}</p>}
   <MarkdownArticle>
     <Content />

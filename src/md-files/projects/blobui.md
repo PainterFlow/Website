@@ -1,5 +1,6 @@
 ---
 title: BlobUI
+github: https://github.com/PainterFlow/Anytype-BlobUI
 stars_shape: anytype
 order: 1
 preview: blobui

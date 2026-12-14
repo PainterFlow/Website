@@ -6,6 +6,7 @@ const projects = defineCollection({
   loader: glob({ base: "./src/md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
+    github: z.string().url().regex(/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/i).optional(),
     privat: z.boolean().default(false),
     description: z.string().optional(),
     stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "vsq", "anytype"]).default("eleven"),
