@@ -482,21 +482,60 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   }
   new ResizeObserver(resize).observe(canvas);
 
-  canvas.addEventListener("pointermove", e => {
+  let lastPointerX = Infinity, lastPointerY = Infinity;
+  let touchPointer: number | null = null;
+  let touchTravel = 0;
+
+  function movePointer(event: PointerEvent, tap = false) {
     if (motion.matches || burst !== null) return;
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
-    dragMultiplier = e.pointerType === "mouse" && (e.buttons & 1) ? 1.15 : 1;
-    const y = e.clientY + (homeFace ? 0 : scrollY);
-    if (Number.isFinite(mouseX)) {
-      pushX += e.clientX - mouseX;
-      pushY += y - mouseY;
+    dragMultiplier = event.pointerType === "mouse" && (event.buttons & 1) ? 1.15 : 1;
+    const rect = canvas.getBoundingClientRect();
+    mouseX = event.clientX - rect.left;
+    mouseY = event.clientY - rect.top;
+    if (Number.isFinite(lastPointerX)) {
+      const dx = mouseX - lastPointerX, dy = mouseY - lastPointerY;
+      pushX += dx;
+      pushY += dy;
+      if (touchPointer === event.pointerId) touchTravel += Math.hypot(dx, dy);
     }
-    mouseX = e.clientX;
-    mouseY = y;
+    if (tap && touchTravel < 6) pushY -= 14;
+    lastPointerX = mouseX;
+    lastPointerY = mouseY;
+  }
+
+  function resetPointer() {
+    // Preserve the last position until draw consumes the queued impulse.
+    lastPointerX = lastPointerY = Infinity;
+  }
+
+  canvas.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+    touchPointer = event.pointerId;
+    touchTravel = 0;
+    resetPointer();
+    movePointer(event);
   });
-  canvas.addEventListener("pointerleave", () => { mouseX = mouseY = Infinity; });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerType === "mouse" || event.pointerId === touchPointer) movePointer(event);
+  });
+  canvas.addEventListener("pointerup", event => {
+    if (event.pointerId !== touchPointer) return;
+    movePointer(event, true);
+    touchPointer = null;
+    resetPointer();
+  });
+  canvas.addEventListener("pointercancel", event => {
+    if (event.pointerId !== touchPointer) return;
+    touchPointer = null;
+    pushX = pushY = 0;
+    resetPointer();
+  });
+  canvas.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse") resetPointer();
+  });
 
   motion.addEventListener("change", refresh);
   if (!homeFace) {
@@ -527,11 +566,6 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
 
   window.addEventListener("wheel", e => {
     if (e.deltaY > 0 && !e.ctrlKey) disperse(e);
-  }, { passive: false });
-  let touchY = 0;
-  window.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; });
-  window.addEventListener("touchmove", e => {
-    if (e.touches.length === 1 && e.touches[0].clientY < touchY) disperse(e);
   }, { passive: false });
   window.addEventListener("keydown", e => {
     if (!e.shiftKey && ["ArrowDown", "PageDown", " "].includes(e.key)) disperse(e);
