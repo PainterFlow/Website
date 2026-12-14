@@ -48,27 +48,22 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
   .search {
     position: absolute;
     bottom: 1.15rem;
-    left: max(0px, 50% - 25rem);
-    width: calc(50% - 11.5rem);
+    left: max(5%, 50% - 25rem);
+    width: calc(45% - 11.5rem);
     max-width: 200px;
   }
   .actions {
     position: absolute;
-    right: max(0px, 50% - 19.5rem);
+    right: max(5%, 50% - 19.5rem);
     bottom: .875rem;
   }
   @media (max-width: 48rem) {
-    :global(header.posts) { position: relative; }
-    :global(.posts .heading) { position: static; }
-    :global(.posts .heading > :is(h1, nav)) { position: relative; }
     .search, .actions {
       top: env(safe-area-inset-top, 0px);
       bottom: auto;
       z-index: 1;
     }
-    .search { left: env(safe-area-inset-left, 0px); width: calc(100% - 3rem); }
-    .search :global(form), .search :global(button) { height: 40px; }
-    .search :global(form[data-expanded="false"]), .search :global(button) { width: 40px; }
+    .search { margin: 4px; left: env(safe-area-inset-left, 0px); width: calc(100% - 3rem); }
     .actions { right: env(safe-area-inset-right, 0px); }
   }
   nav { display: flex; justify-content: center; gap: 2rem; }

@@ -15,8 +15,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
   <div class="heading">
     <h1>{title}</h1>
     <MainNav />
-    <slot />
   </div>
+  <slot />
 </header>
 
 <script>
@@ -46,6 +46,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     background: linear-gradient(#000, #031729);
     mask-image: linear-gradient(black 74%, transparent);
   }
+
+  .posts { position: relative; }
 
   .posts .sky {
     container-type: size;
