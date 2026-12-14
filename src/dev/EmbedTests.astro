@@ -3,7 +3,7 @@ import { db } from "../server/db";
 import { getProjects } from "../markdown/projects";
 
 const paths = [
-  "/", "/socials/", "/posts/", "/projects/",
+  "/", "/socials/", ...(process.env.DATABASE_URL ? ["/posts/"] : []), "/projects/",
   ...(process.env.DATABASE_URL ? await db()`SELECT slug FROM posts WHERE NOT privat` : []).map(post => `/posts/${post.slug}/`),
   ...(await getProjects()).map(project => `/projects/${project.id}/`),
 ];
@@ -22,12 +22,13 @@ const paths = [
       <button onclick="location.reload()">Run again</button>
     </header>
     <p>Local approximations. Open a page to compare its content or expand the data below each preview.</p>
+    {!process.env.DATABASE_URL && <p>Skipped posts because DATABASE_URL is empty. Run <code>npm run dev:editor</code> to test with a temporary database.</p>}
     {paths.map(path => (
       <section>
         <h2><a href={path} target="_blank">{path}</a></h2>
         <div class="grid">
-          {["Discord", "Bluesky", "X"].map(platform => (
-            <article>
+          {["Discord", "BlobUI", "Bluesky", "X"].map(platform => (
+            <article data-platform={platform}>
               <h3>{platform} <small>Checking</small></h3>
               <div class="card"></div>
               <details><summary>Preview data</summary><pre></pre></details>
@@ -132,24 +133,58 @@ const paths = [
     card.append(domain);
   }
 
+  async function blobUI(card: HTMLElement, doc: Document, bytes: number) {
+    check(bytes <= 768 * 1024, "Page exceeds 768 KiB");
+    const scripts = doc.querySelectorAll('script[type="application/json"][data-blobui-embed]');
+    check(scripts.length === 1, "Expected one BlobUI embed");
+    const data = JSON.parse(scripts[0].textContent!);
+    card.nextElementSibling!.querySelector("pre")!.textContent = JSON.stringify(data, null, 2);
+    check(data.version === 1 && data.siteName === "PainterFlow11", "Invalid BlobUI metadata");
+    check(data.title?.trim() && data.title === doc.title && data.description?.trim() &&
+      data.description === doc.querySelector<HTMLMetaElement>('meta[name="description"]')?.content,
+      "Title or description differs from page");
+    const attachment = data.attachments?.[0];
+    check(attachment?.type === "image" && data.attachments.length === 1, "Expected one image");
+    const src = local(new URL(attachment.url, site).href);
+    const response = await fetch(src);
+    const file = await response.blob();
+    check(response.ok && ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
+      file.size <= 1024 * 1024, "Invalid BlobUI image or size over 1 MiB");
+    const image = new Image();
+    image.alt = doc.querySelector<HTMLMetaElement>('meta[property="og:image:alt"]')?.content ?? "";
+    image.src = src;
+    await image.decode();
+    const title = document.createElement("strong");
+    title.textContent = data.title;
+    const description = document.createElement("p");
+    description.textContent = data.description;
+    const name = document.createElement("small");
+    name.textContent = data.siteName;
+    card.append(title, description, image, name);
+  }
+
   async function run(section: HTMLElement) {
     const path = section.querySelector("a")!.pathname;
     const page = fetch(path, { cache: "no-store" }).then(async response => {
       check(response.ok, "HTTP " + response.status);
-      return new DOMParser().parseFromString(await response.text(), "text/html");
+      const html = await response.text();
+      return { doc: new DOMParser().parseFromString(html, "text/html"), bytes: new TextEncoder().encode(html).length };
     });
-    await Promise.all([...section.querySelectorAll("article")].map(async (article, i) => {
+    await Promise.all([...section.querySelectorAll("article")].map(async article => {
       const status = article.querySelector("small")!;
       const card = article.querySelector<HTMLElement>(".card")!;
       try {
-        const doc = await page;
-        if (i === 0) {
+        const { doc, bytes } = await page;
+        const platform = article.dataset.platform;
+        if (platform === "BlobUI") {
+          await blobUI(card, doc, bytes);
+        } else if (platform === "Discord") {
           const raw = doc.head.querySelector('script[id="discord:component-embed"][type="application/json"]')?.textContent;
           if (!raw) throw new Error("Missing Discord payload");
           article.querySelector("pre")!.textContent = raw;
           discord(card, raw, path, doc);
         } else {
-          await social(card, doc, path, i === 2);
+          await social(card, doc, path, platform === "X");
         }
         status.textContent = "Passed";
         passed++;
@@ -173,7 +208,9 @@ const paths = [
   h1 { margin: 0 auto 0 0; }
   h2 { font: 16px monospace; overflow-wrap: anywhere; }
   section { border-top: 1px solid #36383c; margin-top: 2rem; padding-top: 1rem; }
-  .grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem; }
+  .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2rem; }
+  [data-platform="BlobUI"] .card { background: #1d1e20; border-radius: 12px; padding: 4px; }
+  [data-platform="BlobUI"] img { aspect-ratio: 7 / 3; object-fit: cover; border-radius: 8px; }
   article { min-width: 0; }
   a { color: #87bcff; text-decoration: none; }
   a:hover { text-decoration: underline; }
