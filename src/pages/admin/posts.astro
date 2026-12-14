@@ -106,6 +106,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   if (editor) initEditor(editor);
 </script>
 <style>
+  :global(html) { scrollbar-gutter: stable; }
   .post-editor { width: min(100%, 42rem); margin: clamp(1.75rem, 5vw, 3rem) auto 0; line-height: 1.5; }
   .sign-in { text-align: center; }
   .editor-footer { margin-top: clamp(2rem, 6vw, 4rem); }
