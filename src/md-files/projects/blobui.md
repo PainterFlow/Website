@@ -24,9 +24,9 @@ I might eventually return to it, but for now it's good as is.
 #### Kanban Views
 
 - You can now adjust how Kanban views should render.
-	- Compact: very small spacing, properties also no longer each have their own new line.
-	- Balanced: Properties still each have their own line, but the UI just isn't as spacious as Anytypes default look.
-	- Default: Anytypes default look.
+	- **Compact:** very small spacing, properties also no longer each have their own new line.
+	- **Balanced:** Properties still each have their own line, but the UI just isn't as spacious as Anytypes default look.
+	- **Default:** Anytypes default look.
 - You can also toggle whether you want the individual categories to collapse on mouse hover. (Works inline too)
 
 #### Colored Calendar Events
@@ -53,11 +53,11 @@ I might eventually return to it, but for now it's good as is.
 ### Text Effects
 
 - BlobUI also supports a variety of text effects, to use text effects, just hyperlink text with one of the following links:
-	- blob://text.sfx/spoiler — Text that is hidden behind a box and only appears on mouse hover.
-	- blob://text.sfx/glitchy — Glitchy text.
-	- blob://text.sfx/jumping — Makes the text happy.
-	- blob://text.sfx/rgb — Animated RGB wave.
-	- blob://text.sfx/neon — Animated neon wave.
+	- `blob://text.sfx/spoiler` — Text that is hidden behind a box and only appears on mouse hover.
+	- `blob://text.sfx/glitchy` — Glitchy text.
+	- `blob://text.sfx/jumping` — Makes the text happy.
+	- `blob://text.sfx/rgb` — Animated RGB wave.
+	- `blob://text.sfx/neon` — Animated neon wave.
 - Text Effects can be toggled in accessibility settings under "Reduced Motion" or just disable "Reduced Motion" in your windows settings.
 
 ### Anyblob (Codex Integration)
@@ -68,14 +68,14 @@ I might eventually return to it, but for now it's good as is.
 unlike API v1 where u need to give Read-Write access to all spaces.
 - Anyblob allows per-space permissions and also allows you to choose between 3 levels of approval.
 - The configurable permissions are:
-	- Read only: Only allows the AI to read properties, objects, etc. and search for them.
-	- Read-Write: Allows the AI to edit objects, properties, views, send chat messages, etc..
-	- Create-Delete: Allows the AI to create and delete objects, properties, etc. on top of the Read-Write permissions, it won't delete stuff permanently though.
+	- **Read only:** Only allows the AI to read properties, objects, etc. and search for them.
+	- **Read-Write:** Allows the AI to edit objects, properties, views, send chat messages, etc..
+	- **Create-Delete:** Allows the AI to create and delete objects, properties, etc. on top of the Read-Write permissions, it won't delete stuff permanently though.
 - Additionally you can also toggle whether the AI should be able to upload files.
 - The configurable approval levels are:
-	- Always Ask: The AI asks everytime.
-	- Approve for me: The AI only asks when creating, deleting and uploading files and when doing irreversible actions.
-	- Never Ask: The AI will never ask.
+	- **Always Ask:** The AI asks everytime.
+	- **Approve for me:** The AI only asks when creating, deleting and uploading files and when doing irreversible actions.
+	- **Never Ask:** The AI will never ask.
 - Another thing you can do is writing a guide for the agent, for your Anytype space, when toggled on, the agent is forced to read all objects with the name "agents guide" before using any other Anyblob MCP tools. The tools are literally locked until the agent does it. This is enforced per-space
 - You can also mention objects in Anytype. The search results can be filtered in the App.
 	- You can filter by space, object type and additionally you can also filter out any completed tasks.
