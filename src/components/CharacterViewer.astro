@@ -30,15 +30,14 @@ const groups = [
   <div class="stage">
     <canvas class="player" tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
     <div class="toggles">
-      {[
-        ["cape", "Cape", "M8 3h8l2 3 2 14c-5 2-11-2-16 0L6 6z M6 6q6 3 12 0"],
-        ["elytra", "Elytra", "M12 5 7 3Q3 8 3 20l5-2 4-9 4 9 5 2Q21 8 17 3z M12 5v4"],
-        ["ears", "Ears", "M4 10H2V3H9V7 M15 7V3H22V10H20 M5 8H19V21H5Z M9 13V15 M15 13V15"],
-      ].map(([item, label, path]) => (
-        <button disabled data-item={item} aria-label={label} title={`Toggle ${item}`} aria-pressed={item !== "elytra"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>
-        </button>
-      ))}
+      <button type="button" disabled data-back aria-label="Cape">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+      </button>
+      <button type="button" disabled data-ears aria-label="Ears" title="Toggle ears" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 10H2V3H9V7 M15 7V3H22V10H20 M5 8H19V21H5Z M9 13V15 M15 13V15" />
+        </svg>
+      </button>
     </div>
   </div>
   <p role="status"></p>
@@ -69,13 +68,14 @@ const groups = [
 </section>
 
 <script>
+  import { bindIconCycle } from "./iconCycle";
   import { SkinViewer } from "skinview3d";
 
   const root = document.querySelector<HTMLElement>("#character")!;
   const stage = root.querySelector<HTMLElement>(".stage")!;
   const status = root.querySelector("p")!;
   const canvas = stage.querySelector("canvas")!;
-  const toggles = root.querySelectorAll<HTMLButtonElement>("[data-item]");
+  const ears = stage.querySelector<HTMLButtonElement>("[data-ears]")!;
 
   const pane = root.closest(".page-content")!;
   for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
@@ -137,25 +137,38 @@ const groups = [
       viewer.render();
     }).observe(stage);
 
+    const showBack = bindIconCycle<typeof player.backEquipment>(
+      stage.querySelector<HTMLButtonElement>("[data-back]")!,
+      [
+        {
+          value: "cape", label: "Cape", active: true,
+          path: "M7 3h10l2 17c-5 3-9-3-15 0L7 3Z M7 6q5 3 10 0 M10 8l-1 6",
+        },
+        {
+          value: "elytra", label: "Elytra", active: true,
+          path: "M12 6 7 3 3 9 2 21l6-3 4-9 4 9 6 3-1-12-4-6-5 3v3 M7 9l-1 5 M17 9l1 5",
+        },
+        {
+          value: null, label: "No cape or elytra",
+          path: "M3 3l18 18 M9 3h8l1.5 12 M6 10l-2 10c4-2 7 0 11 1",
+        },
+      ],
+      value => {
+        player.backEquipment = value;
+        viewer.render();
+      },
+    );
+
     function updateEquipment() {
-      for (const button of toggles) {
-        const item = button.dataset.item;
-        const active = item === "ears" ? player.ears.visible : player.backEquipment === item;
-        button.setAttribute("aria-pressed", String(active));
-      }
+      showBack(player.backEquipment);
+      ears.setAttribute("aria-pressed", String(player.ears.visible));
       viewer.render();
     }
 
-    for (const button of toggles) {
-      const item = button.dataset.item;
-      button.onclick = () => {
-        if (item === "ears") player.ears.visible = !player.ears.visible;
-        else if (item === "cape" || item === "elytra") {
-          player.backEquipment = player.backEquipment === item ? null : item;
-        }
-        updateEquipment();
-      };
-    }
+    ears.onclick = () => {
+      player.ears.visible = !player.ears.visible;
+      updateEquipment();
+    };
 
     const choices = new Map<string, () => void>();
     for (const group of root.querySelectorAll<HTMLElement>(".choices")) {
@@ -260,7 +273,7 @@ const groups = [
   .toggles button { width: 2rem; height: 2rem; }
   .toggles button:hover { background: #ffffff12; }
   svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .toggles [aria-pressed="true"] { color: var(--accent); background: #ff9bdd1c; }
+  .toggles :is([aria-pressed="true"], [data-active]) { color: var(--accent); background: #ff9bdd1c; }
   [data-kind="Ears"] button { padding: .4rem .25rem; }
   [data-kind="Ears"] canvas { width: 2.8rem; }
   .picker { margin-top: .75rem; border-top: 1px solid #ffffff24; }
