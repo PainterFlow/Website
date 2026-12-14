@@ -76,7 +76,7 @@ const { value = "" } = Astro.props;
     width: 32px;
     height: 32px;
     border-radius: 16px;
-    overflow: hidden;
+    overflow: clip;
     color: #e1e1e1;
     font: 14px/22px "Inter", "Segoe UI", sans-serif;
     letter-spacing: -.12px;
@@ -95,6 +95,7 @@ const { value = "" } = Astro.props;
     border-radius: 50%;
     background: transparent;
     color: #a3a3a3;
+    transition: background-color 160ms ease, color 140ms ease;
     cursor: pointer;
   }
   button:hover, button[aria-expanded="true"] { color: inherit; }
@@ -134,5 +135,5 @@ const { value = "" } = Astro.props;
     pointer-events: none;
   }
   .mirror :global(span) { color: var(--accent); }
-  @media (prefers-reduced-motion: reduce) { form, .field { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { form, button, .field { transition: none; } }
 </style>
