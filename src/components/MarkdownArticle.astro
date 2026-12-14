@@ -46,9 +46,27 @@
     border: 0;
   }
 
+  .markdown-article :is(pre, code) {
+    font-family: Consolas, "Cascadia Code", monospace;
+    background: #1e1e1e;
+  }
+
+  .markdown-article :not(pre) > code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-size: .92em;
+  }
+
   .markdown-article pre {
-    overflow: auto;
-    padding: 1rem;
+    overflow-x: auto;
+    padding: 14px;
+    border-radius: 10px;
+  }
+
+  .markdown-article pre code {
+    padding: 0;
+    background: transparent;
+    white-space: pre;
   }
 
   .markdown-article table {

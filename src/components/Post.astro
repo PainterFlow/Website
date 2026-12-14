@@ -24,9 +24,9 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
     <header>
       <a class="author" href="/socials/">PainterFlow11</a>
       <span class="post-date">
-        {date && <a class="permalink" {href}><time datetime={date.toISOString()}>
+        {date && <time datetime={date.toISOString()}>
           {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
-        </time></a>}
+        </time>}
         {canEdit && (
           <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} variant="quiet" iconOnly aria-label={editLabel} title={editLabel}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -62,8 +62,6 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
     overflow-wrap: anywhere;
   }
 
-  .permalink { color: inherit; text-decoration: none; }
-  .permalink:hover { text-decoration: underline; }
   .post-date { display: inline-flex; align-items: center; gap: .25rem; }
   .post-date :global(.site-button) {
     flex-basis: 1.5rem;
