@@ -14,7 +14,7 @@ import { profiles, socialsPreview } from "../socials";
   <StarHeader slot="intro" title="Socials" shape="circle" />
   <div class="profile">
     <section>
-      <h2><Avatar inline />{frontmatter.title}</h2>
+      <h2>{frontmatter.title}<Avatar inline /></h2>
       <MarkdownArticle>
         <Content />
       </MarkdownArticle>
@@ -56,13 +56,22 @@ import { profiles, socialsPreview } from "../socials";
     margin: clamp(2rem, 5vw, 4rem) 0;
   }
   h2 {
+    --avatar-size: 1.6em;
+    --avatar-gap: .35em;
     display: flex;
     align-items: center;
-    gap: .3em;
+    gap: var(--avatar-gap);
     margin: 0;
     padding-bottom: .5rem;
     font-size: clamp(1.7rem, 3.2vw, 2.5rem);
     font-weight: 400;
+  }
+  @media (width >= 70rem) {
+    h2 {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+      margin-left: calc(0px - var(--avatar-size) - var(--avatar-gap));
+    }
   }
   section :global(p) { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
   ul {
