@@ -20,6 +20,6 @@ export async function editor(cookies: AstroCookies): Promise<string | undefined>
 export const privateHeaders = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
   "X-Frame-Options": "DENY",
 };

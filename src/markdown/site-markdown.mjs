@@ -143,6 +143,7 @@ function alert(node, registry) {
 
 function transform(node, registry) {
   if (node.type !== "element" || literalElements.has(node.tagName)) return node;
+  if (node.tagName === "img" && !mediaURL(node.properties.src)) return text(node.properties.alt ?? "");
   if (node.tagName === "blockquote") {
     const callout = alert(node, registry);
     if (callout) return callout;

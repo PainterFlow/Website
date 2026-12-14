@@ -24,21 +24,22 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 <script>
   import { anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
-  const canvas = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
-  if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
-    startStars(canvas, "face");
-  } else if (canvas.dataset.shape === "vsq") {
-    vsqPoints().then(points => startStars(canvas, points));
-  } else if (canvas.dataset.shape === "anytype") {
-    startStars(canvas, anytypePoints());
-  } else if (canvas.dataset.shape === "horizon") {
-    startStars(canvas, "horizon");
-  } else if (canvas.dataset.shape === "circle") {
-    startStars(canvas, "circle");
-  } else if (canvas.dataset.shape === "bird") {
-    startStars(canvas, birdPoints());
-  } else {
-    elevenPoints().then(points => startStars(canvas, points));
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-shape]")) {
+    if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
+      startStars(canvas, "face");
+    } else if (canvas.dataset.shape === "vsq") {
+      vsqPoints().then(points => startStars(canvas, points));
+    } else if (canvas.dataset.shape === "anytype") {
+      startStars(canvas, anytypePoints());
+    } else if (canvas.dataset.shape === "horizon") {
+      startStars(canvas, "horizon");
+    } else if (canvas.dataset.shape === "circle") {
+      startStars(canvas, "circle");
+    } else if (canvas.dataset.shape === "bird") {
+      startStars(canvas, birdPoints());
+    } else {
+      elevenPoints().then(points => startStars(canvas, points));
+    }
   }
 </script>
 

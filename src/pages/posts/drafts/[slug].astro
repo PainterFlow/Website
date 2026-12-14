@@ -4,7 +4,7 @@ import { editor, privateHeaders } from "../../../server/auth";
 import { findPost } from "../../../server/posts";
 import PostPage from "../../../components/PostPage.astro";
 export const prerender = false;
-const blocked = limited(Astro.request, "read");
+const blocked = await limited(Astro.request, "read");
 if (blocked) return blocked;
 const post = await editor(Astro.cookies) && await findPost(Astro.params.slug!, true);
 if (!post) return new Response("Not found", { status: 404, headers: privateHeaders });

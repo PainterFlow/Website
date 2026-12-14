@@ -2,12 +2,10 @@
 import MainNav from "../components/MainNav.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import Arrow from "../components/Arrow.astro";
-import { Image } from "astro:assets";
-import type { ImageMetadata } from "astro";
+import ProjectPreview from "../components/ProjectPreview.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { getProjects } from "../markdown/projects";
 
-const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
 const projects = await getProjects();
 ---
 
@@ -31,13 +29,7 @@ const projects = await getProjects();
     <section aria-label="Projects">
       {projects.map(({ id, title, description, preview }) => (
         <article>
-          <div class="preview">
-            {preview?.type === "image" && (
-              <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
-                width={1280} height={720} loading="lazy" alt={preview.alt} />
-            )}
-            {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
-          </div>
+          <ProjectPreview {preview} />
           <div>
             <h2>{title}</h2>
             <p>{description}</p>
@@ -93,13 +85,9 @@ const projects = await getProjects();
 
   article:first-of-type { margin-top: clamp(1.5rem, 5vw, 4.5rem); }
 
-  .preview { min-width: 0; aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
-  img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
-  img { object-fit: cover; }
-
   @media (min-width: 46rem) {
     article:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
-    article:nth-of-type(even) .preview { order: 1; }
+    article:nth-of-type(even) :global(.preview) { order: 1; }
   }
   @media (width < 46rem) {
     article { grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 4rem; }

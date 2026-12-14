@@ -12,7 +12,7 @@ function destination(path: string) {
 }
 
 export const GET: APIRoute = async ({ cookies, url, request }) => {
-  const blocked = limited(request, "login");
+  const blocked = await limited(request, "login");
   if (blocked) return blocked;
   const client_id = process.env.GITHUB_CLIENT_ID;
   const client_secret = process.env.GITHUB_CLIENT_SECRET;
@@ -55,6 +55,7 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
 
   const token = nonce();
   await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;
+  cookies.set("editor-present", "1", { ...cookie, httpOnly: false, maxAge: 43200 });
   cookies.set("editor", token, { ...cookie, maxAge: 43200 });
   return redirect(destination(path.join(".")));
 };
@@ -63,6 +64,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   if (request.headers.get("origin") !== origin) return new Response(null, { status: 403 });
   const token = cookies.get("editor")?.value;
   if (token) await db()`DELETE FROM editor_sessions WHERE token_hash = ${hash(token)}`;
+  cookies.delete("editor-present", { path: "/" });
   cookies.delete("editor", { path: "/" });
   return redirect("/");
 };

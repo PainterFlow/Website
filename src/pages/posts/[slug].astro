@@ -3,7 +3,7 @@ import { limited } from "../../server/limit";
 import { findPost } from "../../server/posts";
 import PostPage from "../../components/PostPage.astro";
 export const prerender = false;
-const blocked = limited(Astro.request, "read");
+const blocked = await limited(Astro.request, "read");
 if (blocked) return blocked;
 Astro.response.headers.set("Cache-Control", "no-store");
 const post = await findPost(Astro.params.slug!, false);

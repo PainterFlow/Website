@@ -1,0 +1,9 @@
+---
+import PostResults from "../../components/PostResults.astro";
+import { postSearch } from "../../server/search";
+export const prerender = false;
+export const partial = true;
+const search = await postSearch(Astro);
+if (search instanceof Response) return search;
+---
+<PostResults {...search} />

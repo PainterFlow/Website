@@ -8,7 +8,7 @@ import { db } from "../../../server/db";
 
 export const prerender = false;
 export const GET: APIRoute = async ({ params, cookies, request }) => {
-  const blocked = limited(request, "media");
+  const blocked = await limited(request, "media");
   if (blocked) return blocked;
   const missing = () => new Response(null, { status: 404, headers: privateHeaders });
   if (!params.id?.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)) return missing();
@@ -18,7 +18,12 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   let visible = !post.privat && post.embedded;
   if (!post.privat && post.embedded === null) {
     const legacy = await findPost(post.slug, false);
-    visible = legacy && embeddedMedia(legacy.html).includes(params.id);
+    if (!legacy) return missing();
+    const ids = embeddedMedia(legacy.html);
+    visible = ids.includes(params.id);
+    await db()`UPDATE attachments a SET embedded = (a.id = ANY(${ids}::uuid[]))
+      FROM posts p WHERE p.slug = a.post_slug AND p.slug = ${legacy.slug}
+      AND p.revision = ${legacy.revision} AND a.embedded IS NULL`;
   }
   if (!visible && !await editor(cookies)) return missing();
   const headers = new Headers(privateHeaders);

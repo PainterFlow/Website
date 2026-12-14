@@ -283,9 +283,6 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const skyLayer = canvas.parentElement!;
   const start = performance.now();
   let frame = 0, last = 0, next = 0, activeUntil = 0;
-  let burst: number | null = null;
-  let released = scrollY > 0;
-  let previousY = scrollY;
   let lost = false;
 
   function refresh() {
@@ -411,9 +408,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     if (reveal < 1 || skyLayer.style.getPropertyValue("--light") !== "200%") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
-    const progress = motion.matches || !homeFace ? 0 : burst === null
-      ? Math.max(0, scrollY / height)
-      : Math.max(0, (now - burst) / 1000);
+    const progress = motion.matches || !homeFace ? 0 : Math.max(0, scrollY / height);
     streams.forEach((move, i) => {
       const star = stars[i + 1];
       move(time, star);
@@ -436,7 +431,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     renderer.draw(time, reveal, progress, positions, changed || streams.length > 0);
     last = now;
     if (!motion.matches && progress < 1) {
-      const fps = reveal < 1 || burst !== null || now < activeUntil ? 60 : 30;
+      const fps = reveal < 1 || now < activeUntil ? 60 : 30;
       const interval = 1000 / fps;
       next = next && now - next < interval ? next + interval : now + interval;
       frame = requestAnimationFrame(draw);
@@ -511,7 +506,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let lastTap: PointerEvent | null = null;
 
   function movePointer(event: PointerEvent, tap = false) {
-    if (motion.matches || burst !== null) return;
+    if (motion.matches) return;
     const now = performance.now();
     if (now > activeUntil) next = Math.min(next, last + 1000 / 60);
     activeUntil = now + 750;
@@ -557,7 +552,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   canvas.addEventListener("pointerup", event => {
     let doubleTap = false;
     if (down?.pointerId === event.pointerId && event.timeStamp - down.timeStamp < 350 &&
-        !motion.matches && burst === null) {
+        !motion.matches) {
       doubleTap = lastTap?.pointerType === event.pointerType && event.timeStamp - lastTap.timeStamp < 350 &&
         Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 28;
       if (doubleTap) {
@@ -589,38 +584,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     return;
   }
 
-  function disperse(event: Event, destination?: string) {
-    if (released || scrollY > 0 || motion.matches || !event.cancelable) return;
-    event.preventDefault();
-    if (burst !== null) return;
-    burst = performance.now();
-    refresh();
-    setTimeout(() => {
-      released = true;
-      if (destination && location.hash !== destination) {
-        location.hash = destination;
-        return;
-      }
-      window.scrollTo({ top: height, behavior: motion.matches ? "instant" : "smooth" });
-    }, 1000);
-  }
-
-  document.querySelector<HTMLAnchorElement>('.skip[href="#work"]')?.addEventListener("click", e => {
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
-    disperse(e, "#work");
-  });
-
-  window.addEventListener("wheel", e => {
-    if (e.deltaY > 0 && !e.ctrlKey) disperse(e);
-  }, { passive: false });
-  window.addEventListener("keydown", e => {
-    if (!e.shiftKey && ["ArrowDown", "PageDown", " "].includes(e.key)) disperse(e);
-  });
   window.addEventListener("scroll", () => {
     activeUntil = performance.now() + 200;
-    if (released && scrollY < previousY) burst = null;
-    if (scrollY <= 0) released = false;
-    previousY = scrollY;
     refresh();
   });
 }

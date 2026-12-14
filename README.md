@@ -25,7 +25,7 @@ Run `npm run dev:editor` and open [the local editor](http://localhost:3001/admin
 Vercel runs the Astro server routes. GitHub Pages can only host static files.
 Use a separate database and private Blob store for development. Keep production credentials out of untrusted previews.
 
-1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql) and [002](db/002-post-maintenance.sql) in order in the database SQL console. Existing installations with 001 only need 002 before deploying this version. Set DATABASE_URL to the pooled connection string with TLS enabled.
+1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql), [002](db/002-post-maintenance.sql) and [003](db/003-search-and-limits.sql) in order in the database SQL console. Apply only missing migrations. Migration 003 requires pg_trgm and enables indexed substring searches and shared request limits. Until then the site uses per-instance limits. Set DATABASE_URL to the pooled connection string with TLS enabled.
 2. Connect a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Use a dedicated store for this site.
 3. Set SITE_URL to the exact site origin, without a path. Create a GitHub OAuth app with that origin followed by /api/github as its callback URL. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
 4. Set EDITOR_GITHUB_IDS to the numeric id at https://api.github.com/users/PainterFlow. Sign-in requires the PainterFlow account and this single ID. An empty value or a list denies access.

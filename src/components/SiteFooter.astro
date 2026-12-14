@@ -18,24 +18,28 @@ const { home = false, post = false } = Astro.props;
 </footer>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>("[data-editor-session]")!;
-  const button = form.querySelector("button")!;
-  form.addEventListener("formdata", event => {
-    if (form.method === "get") {
-      event.formData.set("returnTo", location.pathname + location.search + location.hash);
+  for (const form of document.querySelectorAll<HTMLFormElement>("[data-editor-session]")) {
+    const button = form.querySelector("button")!;
+    form.addEventListener("formdata", event => {
+      if (form.method === "get") {
+        event.formData.set("returnTo", location.pathname + location.search + location.hash);
+      }
+    });
+    async function updateSession() {
+      form.method = "get";
+      button.textContent = "Sign in";
+      if (!document.cookie.split("; ").includes("editor-present=1") && !import.meta.env.DEV) return;
+      const response = await fetch("/api/session").catch(() => null);
+      if (!response?.ok) return;
+      const { signedIn } = await response.json();
+      form.method = signedIn ? "post" : "get";
+      button.textContent = signedIn ? "Sign out" : "Sign in";
     }
-  });
-  async function updateSession() {
-    const response = await fetch("/api/session").catch(() => null);
-    if (!response?.ok) return;
-    const { signedIn } = await response.json();
-    form.method = signedIn ? "post" : "get";
-    button.textContent = signedIn ? "Sign out" : "Sign in";
+    updateSession();
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) updateSession();
+    });
   }
-  updateSession();
-  window.addEventListener("pageshow", event => {
-    if (event.persisted) updateSession();
-  });
 </script>
 
 <style>

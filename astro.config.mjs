@@ -9,6 +9,7 @@ export default defineConfig({
   site: process.env.SITE_URL || "https://painterflow.github.io",
   output: "static",
   vite: {
+    build: { assetsInlineLimit: 0 },
     plugins: [{
       name: "normalize-vite-watcher-errors",
       apply: "serve",

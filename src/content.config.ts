@@ -6,6 +6,7 @@ const projects = defineCollection({
   loader: glob({ base: "./src/md-files/projects", pattern: "**/*.md" }),
   schema: z.object({
     title: z.string(),
+    shortTitle: z.string().optional(),
     github: z.string().url().regex(/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/i).optional(),
     privat: z.boolean().default(false),
     description: z.string().optional(),
@@ -14,7 +15,7 @@ const projects = defineCollection({
     preview: z.object({
       type: z.enum(["image", "video"]),
       src: z.string().refine((src) => Boolean(mediaURL(src)), {
-        message: "Use a root-relative path or an HTTP or HTTPS URL for project previews.",
+        message: "Use a root-relative path or an HTTPS URL for project previews.",
       }),
       alt: z.string(),
     }).or(z.string()).optional(),

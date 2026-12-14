@@ -1,5 +1,6 @@
 ---
 title: Vanilla Squared
+shortTitle: VSQ
 github: https://github.com/VanillaSquared/Mod
 stars_shape: vsq
 order: 3

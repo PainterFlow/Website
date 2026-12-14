@@ -1,3 +1,4 @@
+import { sharedLimits } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { del } from "@vercel/blob";
 import { db } from "../../server/db";
@@ -11,6 +12,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const sql = db();
   await sql`DELETE FROM editor_sessions WHERE expires_at <= now()`;
+  if (await sharedLimits()) await sql`DELETE FROM request_limits WHERE minute < floor(extract(epoch FROM now()) / 60) - 1`;
   // Expired reservations cannot be consumed by saves. Keep them for retry if Blob fails.
   const expired = await sql`SELECT id FROM pending_uploads
     WHERE expires_at <= now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED`;

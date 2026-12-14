@@ -8,20 +8,16 @@ import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import Button from "../../components/Button.astro";
 import IconButton from "../../components/IconButton.astro";
 import { editor, privateHeaders } from "../../server/auth";
-import { db, localEditor } from "../../server/db";
+import { localEditor } from "../../server/db";
 import { findPost, postMedia } from "../../server/posts";
 
 export const prerender = false;
-const blocked = limited(Astro.request, "read");
+const blocked = await limited(Astro.request, "read");
 if (blocked) return blocked;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
-// A no-referrer policy sends Origin: null on native form submissions.
-Astro.response.headers.set("Referrer-Policy", "same-origin");
 const user = await editor(Astro.cookies);
-const posts = user ? await db()`SELECT slug, title, privat FROM posts ORDER BY updated_at DESC` : [];
 const slug = Astro.url.searchParams.get("edit");
-const selected = posts.find(row => row.slug === slug);
-const post = selected && await findPost(selected.slug, selected.privat, false);
+const post = user && slug ? await findPost(slug, "editor", false) : undefined;
 if (user && slug && !post) return new Response("Post not found", { status: 404, headers: privateHeaders });
 ---
 <SiteLayout title={post ? "Edit post" : "Write a post"}>
@@ -83,16 +79,8 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         </dialog>
         <dialog id="drafts-dialog" aria-labelledby="drafts-title">
           <h2 id="drafts-title">Drafts</h2>
-          <nav class="draft-list" aria-label="Your drafts and posts">
-            {!posts.some(row => row.privat) && <p class="muted">No drafts yet.</p>}
-            {posts.filter(row => row.privat).map(row =>
-              <a href={`/admin/posts/?edit=${encodeURIComponent(row.slug)}`} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
-            )}
-            {posts.some(row => !row.privat) && <h3>Published posts</h3>}
-            {posts.filter(row => !row.privat).map(row =>
-              <a href={`/admin/posts/?edit=${encodeURIComponent(row.slug)}`} aria-current={row.slug === slug ? "page" : undefined}>{row.title}</a>
-            )}
-          </nav>
+          <nav class="draft-list" aria-label="Your drafts and posts" aria-live="polite"></nav>
+          <button type="button" id="more-posts" hidden>Load more</button>
           <form method="dialog" class="save-actions"><Button type="submit" variant="quiet">Close</Button></form>
         </dialog>
       </div>
@@ -145,21 +133,22 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   output:not(:empty) { padding-top: .65rem; }
   .post-manager { margin-bottom: .5rem; overflow-wrap: anywhere; }
   .post-manager form { margin-left: auto; }
+  #more-posts { margin-top: .75rem; background: transparent; color: inherit; border: 0; cursor: pointer; }
   .draft-list { max-height: min(50dvh, 23rem); overflow: auto; overscroll-behavior: contain; }
-  .draft-list a {
+  .draft-list :global(a) {
     display: flex; align-items: center; gap: .75rem;
     padding: .7rem .85rem; border-radius: .65rem;
     color: inherit; line-height: 1.4; overflow-wrap: anywhere; text-decoration: none;
   }
-  .draft-list a + a { margin-top: .25rem; }
-  .draft-list a[aria-current] { background: #303030; }
-  .draft-list a[aria-current]::after {
+  .draft-list :global(a + a) { margin-top: .25rem; }
+  .draft-list :global(a)[aria-current] { background: #303030; }
+  .draft-list :global(a)[aria-current]::after {
     content: ""; margin-left: auto; flex: none; width: .4rem; height: .75rem;
     border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
   }
-  .draft-list a:is(:hover, :focus-visible) { background: #383838; }
-  .draft-list a:focus-visible { outline: 2px solid #bcbcbc; outline-offset: -2px; }
-  .draft-list h3 { margin: 1rem .85rem .35rem; font-size: .95rem; color: #bcbcbc; }
+  .draft-list :global(a):is(:hover, :focus-visible) { background: #383838; }
+  .draft-list :global(a):focus-visible { outline: 2px solid #bcbcbc; outline-offset: -2px; }
+  .draft-list :global(h3) { margin: 1rem .85rem .35rem; font-size: .95rem; color: #bcbcbc; }
   dialog {
     width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
     padding: clamp(1rem, 5vw, 1.6rem);

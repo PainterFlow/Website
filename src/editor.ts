@@ -213,20 +213,54 @@ export function initEditor(root: HTMLElement) {
 
   const draftsDialog = root.querySelector<HTMLDialogElement>("#drafts-dialog")!;
   animatedClose(draftsDialog);
-  field("open-drafts").onclick = () => draftsDialog.showModal();
+  const list = draftsDialog.querySelector("nav")!;
+  const more = draftsDialog.querySelector<HTMLButtonElement>("#more-posts")!;
+  async function loadPosts() {
+    more.disabled = true;
+    const offset = list.querySelectorAll("a").length;
+    if (!offset) list.textContent = "Loading posts...";
+    try {
+      const response = await fetch("/api/editor-posts?offset=" + offset);
+      if (!response.ok) throw new Error();
+      const page = await response.json();
+      if (!offset) list.textContent = page.posts[0]?.privat ? "" : "No drafts yet.";
+      for (const post of page.posts) {
+        if (!post.privat && !list.querySelector("h3")) {
+          const heading = document.createElement("h3");
+          heading.textContent = "Published posts";
+          list.append(heading);
+        }
+        const link = document.createElement("a");
+        link.href = "/admin/posts/?edit=" + encodeURIComponent(post.slug);
+        link.textContent = post.title;
+        if (post.slug === slug) link.setAttribute("aria-current", "page");
+        list.append(link);
+      }
+      more.hidden = !page.more;
+      more.textContent = "Load more";
+    } catch {
+      if (!offset) list.textContent = "Could not load posts.";
+      more.hidden = false;
+      more.textContent = "Retry";
+    } finally {
+      more.disabled = false;
+    }
+  }
+  more.onclick = loadPosts;
+  field("open-drafts").onclick = () => {
+    draftsDialog.showModal();
+    if (!more.disabled && !list.childNodes.length) void loadPosts();
+  };
   const original = [field("title").value, field("summary").value, body.value];
-  function confirmLeave(event: Event) {
-    const changed = media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
-      .some((value, index) => value !== original[index]);
-    if (changed && !confirm("Leave this post without saving your changes?")) event.preventDefault();
-  }
-  root.querySelector(".post-manager form")?.addEventListener("submit", confirmLeave);
-  for (const link of root.querySelectorAll<HTMLAnchorElement>("#new-post, #drafts-dialog a")) {
-    link.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      confirmLeave(event);
-    });
-  }
+  let saved = false;
+  window.addEventListener("beforeunload", event => {
+    if (saved) return;
+    if (media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
+      .some((value, index) => value !== original[index])) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
 
   async function uploadQueued() {
     await inBatches(queued, async item => {
@@ -257,7 +291,8 @@ export function initEditor(root: HTMLElement) {
         action: "save", slug, revision: revision ? Number(revision) : undefined,
         title, summary: field("summary").value, body: body.value, media: attachments, privat,
       });
-      location.assign("/posts/" + (privat ? "drafts/" : "") + result.slug + "/");
+      saved = true;
+      location.replace("/posts/" + (privat ? "drafts/" : "") + result.slug + "/");
     });
   }
   field("draft").onclick = () => save(true);

@@ -1,6 +1,7 @@
 ---
 import { readdirSync } from "node:fs";
 
+const id = crypto.randomUUID();
 const customCapes = new Set(["Frozen Blob", "Blob", "Dark Blob Cape", "Oraxen Staff Cape"]);
 
 const groups = [
@@ -26,7 +27,7 @@ const groups = [
 });
 ---
 
-<section aria-label="Minecraft character" id="character">
+<section aria-label="Minecraft character" data-character>
   <div class="stage">
     <canvas class="player" tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
     <div class="toggles">
@@ -46,13 +47,13 @@ const groups = [
       <div class="heading">
         <h3>{label} <span>({items.length})</span></h3>
         {info && (
-          <button class="info" aria-label={`About ${label.toLowerCase()}`} aria-describedby={`info-${label}`}>
+          <button class="info" aria-label={`About ${label.toLowerCase()}`} aria-describedby={`info-${id}-${label}`}>
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="10" cy="10" r="8.25" />
               <path d="M7.65 7.45a2.37 2.37 0 0 1 4.7.4c0 1.65-2.35 1.8-2.35 3.45" />
               <path d="M10 14.2h.01" stroke-width="1.65" />
             </svg>
-            <span role="tooltip" id={`info-${label}`}>{info}</span>
+            <span role="tooltip" id={`info-${id}-${label}`}>{info}</span>
           </button>
         )}
       </div>
@@ -69,188 +70,212 @@ const groups = [
 
 <script>
   import { bindIconCycle } from "./iconCycle";
-  import { SkinViewer } from "skinview3d";
 
-  const root = document.querySelector<HTMLElement>("#character")!;
-  const stage = root.querySelector<HTMLElement>(".stage")!;
-  const status = root.querySelector("p")!;
-  const canvas = stage.querySelector("canvas")!;
-  const ears = stage.querySelector<HTMLButtonElement>("[data-ears]")!;
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      initialize(entry.target as HTMLElement);
+    }
+  }, { rootMargin: "200px" });
+  document.querySelectorAll("[data-character]").forEach(root => observer.observe(root));
 
-  const pane = root.closest(".page-content")!;
-  for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
-    const tip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
-    const place = () => {
-      if (!button.matches(":hover, :focus")) return;
-      const bounds = pane.getBoundingClientRect();
-      const anchor = button.getBoundingClientRect();
-      const row = button.parentElement!.getBoundingClientRect();
-      const gap = 7;
-      const width = tip.offsetWidth;
-      const height = tip.offsetHeight;
-      let x = anchor.right + gap;
-      let y = anchor.top + (anchor.height - height) / 2;
-      if (x + width > bounds.right) {
-        x = anchor.left - gap - width;
-        if (x < bounds.left) {
-          x = Math.min(anchor.left, bounds.right - width);
-          const below = row.bottom + gap;
-          const above = row.top - gap - height;
-          y = below + height <= innerHeight || above < 0 ? below : above;
+  function initialize(root: HTMLElement) {
+    const stage = root.querySelector<HTMLElement>(".stage")!;
+    const status = root.querySelector("p")!;
+    const canvas = stage.querySelector("canvas")!;
+    const ears = stage.querySelector<HTMLButtonElement>("[data-ears]")!;
+
+    const pane = root.closest(".page-content")!;
+    for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
+      const tip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
+      const place = () => {
+        if (!button.matches(":hover, :focus")) return;
+        const bounds = pane.getBoundingClientRect();
+        const anchor = button.getBoundingClientRect();
+        const row = button.parentElement!.getBoundingClientRect();
+        const gap = 7;
+        const width = tip.offsetWidth;
+        const height = tip.offsetHeight;
+        let x = anchor.right + gap;
+        let y = anchor.top + (anchor.height - height) / 2;
+        if (x + width > bounds.right) {
+          x = anchor.left - gap - width;
+          if (x < bounds.left) {
+            x = Math.min(anchor.left, bounds.right - width);
+            const below = row.bottom + gap;
+            const above = row.top - gap - height;
+            y = below + height <= innerHeight || above < 0 ? below : above;
+          }
         }
-      }
-      tip.style.left = `${x}px`;
-      tip.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
-      tip.toggleAttribute("data-positioned", anchor.bottom > 0 && anchor.top < innerHeight);
+        tip.style.left = `${x}px`;
+        tip.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
+        tip.toggleAttribute("data-positioned", anchor.bottom > 0 && anchor.top < innerHeight);
+      };
+      button.addEventListener("pointerenter", place);
+      button.addEventListener("focus", place);
+      window.addEventListener("resize", place);
+      window.addEventListener("scroll", place, { passive: true });
+    }
+
+    const seasonalSkins = [
+      "Classic", "Classic", "Classic", "Classic", "Classic", "Pride",
+      "Summer", "Pirate", "Business", "Business", "Business", "Christmas",
+    ];
+    const outfits: Record<string, { cape: string; ears: string | null }> = {
+      Christmas: { cape: "Snow Golem", ears: "Blob" },
+      Towerkeeper: { cape: "Hero", ears: "Blob" },
+      Classic: { cape: "Blob", ears: "Blob" },
+      Pride: { cape: "Aurora", ears: null },
+      Mage: { cape: "Purple Heart", ears: "Blob" },
+      Pirate: { cape: "Builder", ears: "Blob" },
+      Summer: { cape: "Home", ears: "Blob" },
+      Business: { cape: "Minecraft Experience", ears: "Blob" },
     };
-    button.addEventListener("pointerenter", place);
-    button.addEventListener("focus", place);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, { passive: true });
-  }
 
-  const seasonalSkins = [
-    "Classic", "Classic", "Classic", "Classic", "Classic", "Pride",
-    "Summer", "Pirate", "Buisness", "Buisness", "Buisness", "Christmas",
-  ];
-  const outfits: Record<string, { cape: string; ears: string | null }> = {
-    Christmas: { cape: "Snow Golem", ears: "Blob" },
-    Towerkeeper: { cape: "Hero", ears: "Blob" },
-    Classic: { cape: "Blob", ears: "Blob" },
-    Pride: { cape: "Aurora", ears: null },
-    Mage: { cape: "Purple Heart", ears: "Blob" },
-    Pirate: { cape: "Builder", ears: "Blob" },
-    Summer: { cape: "Home", ears: "Blob" },
-    Buisness: { cape: "Minecraft Experience", ears: "Blob" },
-  };
+    async function setup() {
+      const { SkinViewer } = await import("skinview3d");
+      const viewer = new SkinViewer({ canvas, renderPaused: true, zoom: .74, fov: 32 });
+      viewer.controls.enableZoom = false;
+      viewer.controls.addEventListener("change", () => viewer.render());
+      const player = viewer.playerObject;
+      player.rotation.y = -.45;
+      player.position.y = -2; // Center the full model including the ears.
 
-  async function setup() {
-    const viewer = new SkinViewer({ canvas, renderPaused: true, zoom: .74, fov: 32 });
-    viewer.controls.enableZoom = false;
-    viewer.controls.addEventListener("change", () => viewer.render());
-    const player = viewer.playerObject;
-    player.rotation.y = -.45;
-    player.position.y = -2; // Center the full model including the ears.
-
-    new ResizeObserver(() => {
-      viewer.setSize(stage.clientWidth, stage.clientHeight);
-      viewer.render();
-    }).observe(stage);
-
-    const showBack = bindIconCycle<typeof player.backEquipment>(
-      stage.querySelector<HTMLButtonElement>("[data-back]")!,
-      [
-        {
-          value: "cape", label: "Cape", active: true,
-          path: "M7 3h10l2 17c-5 3-9-3-15 0L7 3Z M7 6q5 3 10 0 M10 8l-1 6",
-        },
-        {
-          value: "elytra", label: "Elytra", active: true,
-          path: "M12 6 7 3 3 9 2 21l6-3 4-9 4 9 6 3-1-12-4-6-5 3v3 M7 9l-1 5 M17 9l1 5",
-        },
-        {
-          value: null, label: "No cape or elytra",
-          path: "M3 3l18 18 M9 3h8l1.5 12 M6 10l-2 10c4-2 7 0 11 1",
-        },
-      ],
-      value => {
-        player.backEquipment = value;
+      new ResizeObserver(() => {
+        viewer.setSize(stage.clientWidth, stage.clientHeight);
         viewer.render();
-      },
-    );
+      }).observe(stage);
 
-    function updateEquipment() {
-      showBack(player.backEquipment);
-      ears.setAttribute("aria-pressed", String(player.ears.visible));
-      viewer.render();
-    }
+      const showBack = bindIconCycle<typeof player.backEquipment>(
+        stage.querySelector<HTMLButtonElement>("[data-back]")!,
+        [
+          {
+            value: "cape", label: "Cape", active: true,
+            path: "M7 3h10l2 17c-5 3-9-3-15 0L7 3Z M7 6q5 3 10 0 M10 8l-1 6",
+          },
+          {
+            value: "elytra", label: "Elytra", active: true,
+            path: "M12 6 7 3 3 9 2 21l6-3 4-9 4 9 6 3-1-12-4-6-5 3v3 M7 9l-1 5 M17 9l1 5",
+          },
+          {
+            value: null, label: "No cape or elytra",
+            path: "M3 3l18 18 M9 3h8l1.5 12 M6 10l-2 10c4-2 7 0 11 1",
+          },
+        ],
+        value => {
+          player.backEquipment = value;
+          viewer.render();
+        },
+      );
 
-    ears.onclick = () => {
-      player.ears.visible = !player.ears.visible;
-      updateEquipment();
-    };
-
-    const choices = new Map<string, () => void>();
-    for (const group of root.querySelectorAll<HTMLElement>(".choices")) {
-      const kind = group.dataset.kind;
-      const buttons = group.querySelectorAll<HTMLButtonElement>("button");
-      await Promise.all(Array.from(buttons, async button => {
-        const image = new Image();
-        image.src = button.dataset.src!;
-        const thumb = button.querySelector("canvas")!;
-        try {
-          await image.decode();
-          const ctx = thumb.getContext("2d")!;
-          const scale = image.width / (kind === "Ears" ? 28 : 64);
-          ctx.imageSmoothingEnabled = false;
-          function crop(x: number, y: number, width: number, height: number, offset = 0) {
-            ctx.drawImage(image, x * scale, y * scale, width * scale, height * scale, offset, 0, width, height);
-          }
-          if (kind === "Skins") {
-            crop(8, 8, 8, 8);
-            crop(40, 8, 8, 8);
-          } else if (kind === "Ears") {
-            crop(1, 1, 6, 6);
-            crop(15, 1, 6, 6, 8);
-          } else crop(1, 1, 10, 16);
-
-          function select() {
-            if (kind === "Skins") {
-              viewer.loadSkin(image);
-              const outfit = outfits[button.title] ?? outfits.Classic;
-              player.backEquipment = "cape";
-              choices.get(`Capes/${outfit.cape}`)?.();
-              choices.get(`Ears/${outfit.ears ?? "Blob"}`)?.();
-              player.ears.visible = outfit.ears !== null;
-            } else if (kind === "Ears") {
-              // Both halves contain the same 14x7 texture. SkinView3D shares it between ears.
-              const ear = document.createElement("canvas");
-              ear.width = image.width / 2;
-              ear.height = image.height;
-              ear.getContext("2d")!.drawImage(image, 0, 0);
-              viewer.loadEars(ear);
-            } else {
-              viewer.loadCape(image, { backEquipment: player.backEquipment ?? "cape" });
-            }
-            for (const choice of buttons) {
-              choice.setAttribute("aria-pressed", String(choice === button));
-            }
-            updateEquipment();
-          }
-          choices.set(`${kind}/${button.title}`, select);
-          button.onclick = select;
-        } catch {
-          status.textContent = `Could not load ${button.title}.`;
-        }
-      }));
-    }
-    const skin = seasonalSkins[new Date().getMonth()];
-    choices.get(`Skins/${skin}`)?.();
-    for (const button of root.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
-      button.disabled = !button.onclick;
-    }
-
-    canvas.onkeydown = event => {
-      const step = Math.PI / 12;
-      const distance = viewer.camera.position.length();
-      switch (event.key) {
-        case "ArrowLeft": viewer.camera.position.applyAxisAngle(viewer.camera.up, step); break;
-        case "ArrowRight": viewer.camera.position.applyAxisAngle(viewer.camera.up, -step); break;
-        case "ArrowUp": viewer.camera.position.y += 5; break;
-        case "ArrowDown": viewer.camera.position.y -= 5; break;
-        default: return;
+      function updateEquipment() {
+        showBack(player.backEquipment);
+        ears.setAttribute("aria-pressed", String(player.ears.visible));
+        viewer.render();
       }
-      event.preventDefault();
-      viewer.camera.position.setLength(distance);
-      viewer.controls.update();
-    };
-  }
 
-  setup().catch(() => {
-    stage.remove();
-    root.querySelectorAll(".picker").forEach(group => group.remove());
-    status.textContent = "The 3D preview couldn't load. Check that WebGL is enabled.";
-  });
+      ears.onclick = () => {
+        player.ears.visible = !player.ears.visible;
+        updateEquipment();
+      };
+
+      const choices = new Map<string, () => void>();
+      const skin = seasonalSkins[new Date().getMonth()];
+      const outfit = outfits[skin];
+      const initial = new Set(["Skins/" + skin, "Capes/" + outfit.cape, "Ears/" + (outfit.ears ?? "Blob")]);
+      const loaders = new Map<string, () => Promise<void>>();
+      for (const group of root.querySelectorAll<HTMLElement>(".choices")) {
+        const kind = group.dataset.kind;
+        const buttons = group.querySelectorAll<HTMLButtonElement>("button");
+        for (const button of buttons) loaders.set(kind + "/" + button.title, async () => {
+          const image = new Image();
+          image.src = button.dataset.src!;
+          const thumb = button.querySelector("canvas")!;
+          try {
+            await image.decode();
+            const ctx = thumb.getContext("2d")!;
+            const scale = image.width / (kind === "Ears" ? 28 : 64);
+            ctx.imageSmoothingEnabled = false;
+            function crop(x: number, y: number, width: number, height: number, offset = 0) {
+              ctx.drawImage(image, x * scale, y * scale, width * scale, height * scale, offset, 0, width, height);
+            }
+            if (kind === "Skins") {
+              crop(8, 8, 8, 8);
+              crop(40, 8, 8, 8);
+            } else if (kind === "Ears") {
+              crop(1, 1, 6, 6);
+              crop(15, 1, 6, 6, 8);
+            } else crop(1, 1, 10, 16);
+
+            function select() {
+              if (kind === "Skins") {
+                viewer.loadSkin(image);
+                const outfit = outfits[button.title] ?? outfits.Classic;
+                player.backEquipment = "cape";
+                choices.get(`Capes/${outfit.cape}`)?.();
+                choices.get(`Ears/${outfit.ears ?? "Blob"}`)?.();
+                player.ears.visible = outfit.ears !== null;
+              } else if (kind === "Ears") {
+                // Both halves contain the same 14x7 texture. SkinView3D shares it between ears.
+                const ear = document.createElement("canvas");
+                ear.width = image.width / 2;
+                ear.height = image.height;
+                ear.getContext("2d")!.drawImage(image, 0, 0);
+                viewer.loadEars(ear);
+              } else {
+                viewer.loadCape(image, { backEquipment: player.backEquipment ?? "cape" });
+              }
+              for (const choice of buttons) {
+                choice.setAttribute("aria-pressed", String(choice === button));
+              }
+              updateEquipment();
+            }
+            choices.set(`${kind}/${button.title}`, select);
+            button.onclick = select;
+            if (kind !== "Skins") button.disabled = false;
+          } catch {
+            status.textContent = `Could not load ${button.title}.`;
+          }
+        });
+      }
+      await Promise.all([...initial].map(key => loaders.get(key)?.()));
+      choices.get(`Skins/${skin}`)?.();
+      for (const button of root.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
+        button.disabled = !button.onclick;
+      }
+
+      // A skin can select a cape and ears. Make those choices available first.
+      await Promise.all([...loaders].map(([key, load]) =>
+        !initial.has(key) && !key.startsWith("Skins/") ? load() : undefined));
+      await Promise.all([...loaders].map(([key, load]) =>
+        !initial.has(key) && key.startsWith("Skins/") ? load() : undefined));
+      for (const button of root.querySelectorAll<HTMLButtonElement>("[data-src]:disabled")) {
+        button.disabled = !button.onclick;
+      }
+
+      canvas.onkeydown = event => {
+        const step = Math.PI / 12;
+        const distance = viewer.camera.position.length();
+        switch (event.key) {
+          case "ArrowLeft": viewer.camera.position.applyAxisAngle(viewer.camera.up, step); break;
+          case "ArrowRight": viewer.camera.position.applyAxisAngle(viewer.camera.up, -step); break;
+          case "ArrowUp": viewer.camera.position.y += 5; break;
+          case "ArrowDown": viewer.camera.position.y -= 5; break;
+          default: return;
+        }
+        event.preventDefault();
+        viewer.camera.position.setLength(distance);
+        viewer.controls.update();
+      };
+    }
+
+    setup().catch(() => {
+      stage.remove();
+      root.querySelectorAll(".picker").forEach(group => group.remove());
+      status.textContent = "The 3D preview couldn't load. Check that WebGL is enabled.";
+    });
+  }
 </script>
 
 <style>

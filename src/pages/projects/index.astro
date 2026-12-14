@@ -1,5 +1,6 @@
 ---
 import { getProjects } from "../../markdown/projects";
+import ProjectPreview from "../../components/ProjectPreview.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
@@ -7,15 +8,14 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 const projects = await getProjects();
 ---
 
-<SiteLayout title="Projects" description="Explore my projects." buttons={[
-  { label: "BlobUI", href: "/projects/blobui/" },
-  { label: "Privat Projects", href: "/projects/privat-projects/" },
-  { label: "VSQ", href: "/projects/vanilla-squared/" },
-].filter(button => projects.some(project => button.href === `/projects/${project.id}/`))}>
+<SiteLayout title="Projects" description="Explore my projects." buttons={projects.map(({ id, title, shortTitle }) => ({
+  label: shortTitle ?? title, href: `/projects/${id}/`,
+}))}>
   <StarHeader slot="intro" title="Projects" shape="eleven" />
   <ul>
-    {projects.map(({ id, title, description }) => (
+    {projects.map(({ id, title, description, preview }) => (
       <li>
+        {preview && <ProjectPreview {preview} />}
         <a href={`/projects/${id}/`}>
           <h2>{title}</h2>
           <p>{description}</p>
@@ -27,6 +27,8 @@ const projects = await getProjects();
 </SiteLayout>
 
 <style>
+  li { display: grid; gap: 1rem; align-items: center; }
+  @media (min-width: 38rem) { li:has(:global(.preview)) { grid-template-columns: 35% 1fr; } }
   ul {
     display: grid;
     gap: 3.25rem;

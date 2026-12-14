@@ -30,7 +30,7 @@ const input = z.discriminatedUnion("action", [
 export const POST: APIRoute = async ({ cookies, request }) => {
   const reply = (data: object, status = 200) => Response.json(data, { status, headers: privateHeaders });
   if (request.headers.get("origin") !== origin) return reply({ error: "Invalid origin." }, 403);
-  const blocked = limited(request, "write");
+  const blocked = await limited(request, "write");
   if (blocked) return blocked;
   const user = await editor(cookies);
   if (!user) return reply({ error: "Sign in again in another tab, then retry." }, 401);

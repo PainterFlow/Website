@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { dev } from "astro";
 
-const db = await PGlite.create();
+const db = await PGlite.create({ extensions: { pg_trgm } });
 await db.exec(await readFile(new URL("../db/001-posts.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/002-post-maintenance.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/003-search-and-limits.sql", import.meta.url), "utf8"));
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
 await db.query("INSERT INTO editor_sessions VALUES ($1, 1, 'infinity')", [hash]);
