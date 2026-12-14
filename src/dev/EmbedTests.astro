@@ -1,6 +1,16 @@
 ---
 import { db } from "../server/db";
 import { getProjects } from "../markdown/projects";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+// Use Anytype's installed Inter files locally without distributing its fonts.
+const fonts = ["regular", "semibold"].map((face, i) => {
+  const path = join(homedir(), "AppData/Local/Programs/Anytype/resources/app.asar.unpacked/dist/font/inter", face + ".woff2");
+  if (!existsSync(path)) return "";
+  return `@font-face { font-family: AnytypeInter; font-weight: ${i ? 600 : 400}; src: url(data:font/woff2;base64,${readFileSync(path, "base64")}); }`;
+}).join("");
 
 const paths = [
   "/", "/socials/", ...(process.env.DATABASE_URL ? ["/posts/"] : []), "/projects/",
@@ -9,11 +19,12 @@ const paths = [
 ];
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class="themeDark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>Embed tests</title>
+    <style is:inline set:html={fonts} />
   </head>
   <body data-site={Astro.site}>
     <header>
@@ -21,7 +32,7 @@ const paths = [
       <output aria-live="polite">Checking previews...</output>
       <button onclick="location.reload()">Run again</button>
     </header>
-    <p>Local approximations. Open a page to compare its content or expand the data below each preview.</p>
+    <p>BlobUI uses its generated bookmark CSS with Anytype's default dark theme. The other previews approximate each platform.</p>
     {!process.env.DATABASE_URL && <p>Skipped posts because DATABASE_URL is empty. Run <code>npm run dev:editor</code> to test with a temporary database.</p>}
     {paths.map(path => (
       <section>
@@ -30,7 +41,26 @@ const paths = [
           {["Discord", "BlobUI", "Bluesky", "X"].map(platform => (
             <article data-platform={platform}>
               <h3>{platform} <small>Checking</small></h3>
-              <div class="card"></div>
+              <div class="card">
+                {platform === "BlobUI" && (
+                  <div class="blocks">
+                    <div class="block blockBookmark withContent">
+                      <div class="wrapContent">
+                        <div class="focusable" tabindex="0">
+                          <a class="inner" href={path} data-href={path}>
+                            <div class="side left">
+                              <div class="link"><img class="fav" alt="" /></div>
+                              <div class="name"><span></span></div>
+                              <div class="descr"></div>
+                            </div>
+                            <div class="side right"><img class="img" alt="" /></div>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
               <details><summary>Preview data</summary><pre></pre></details>
             </article>
           ))}
@@ -41,6 +71,7 @@ const paths = [
 </html>
 
 <script>
+  import bookmarkCSS from "./blobui.css?raw";
   const site = new URL(document.body.dataset.site!);
   const articles = document.querySelectorAll("article");
   let passed = 0;
@@ -150,17 +181,28 @@ const paths = [
     const file = await response.blob();
     check(response.ok && ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
       file.size <= 1024 * 1024, "Invalid BlobUI image or size over 1 MiB");
+    const bytes64 = new Uint8Array(await file.arrayBuffer()).toBase64();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" viewBox="0 0 700 300">
+      <defs><clipPath id="clip0"><rect width="700" height="300" rx="12"/></clipPath></defs>
+      <rect width="700" height="300" rx="12" fill="#242422"/>
+      <image href="data:${file.type};base64,${bytes64}" width="700" height="300" preserveAspectRatio="xMidYMid slice" clip-path="url(#clip0)"/>
+    </svg>`;
     const image = new Image();
-    image.alt = doc.querySelector<HTMLMetaElement>('meta[property="og:image:alt"]')?.content ?? "";
-    image.src = src;
+    image.src = "data:image/svg+xml;base64," + btoa(svg);
     await image.decode();
-    const title = document.createElement("strong");
-    title.textContent = data.title;
-    const description = document.createElement("p");
-    description.textContent = data.description;
-    const name = document.createElement("small");
-    name.textContent = data.siteName;
-    card.append(title, description, image, name);
+
+    const anchor = card.querySelector<HTMLAnchorElement>("a.inner")!;
+    anchor.setAttribute("aria-label", data.title);
+    const style = document.createElement("style");
+    style.textContent = bookmarkCSS.replaceAll("https://preview.invalid/", () => CSS.escape(anchor.pathname));
+    card.append(style);
+    const content = (text: string) => '"' + CSS.escape(text) + '"';
+    card.style.setProperty("--site", content(data.siteName));
+    card.style.setProperty("--title", content(data.title));
+    card.style.setProperty("--description", content(data.description.replace(/\r/g, "").replace(/^\n+|\n(?=\n)/g, "")));
+    card.style.setProperty("--image", `url("${image.src}")`);
+    check(getComputedStyle(anchor.querySelector(".name")!, "::after").content !== "none",
+      "BlobUI rules did not match the bookmark");
   }
 
   async function run(section: HTMLElement) {
@@ -209,8 +251,41 @@ const paths = [
   h2 { font: 16px monospace; overflow-wrap: anywhere; }
   section { border-top: 1px solid #36383c; margin-top: 2rem; padding-top: 1rem; }
   .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2rem; }
-  [data-platform="BlobUI"] .card { background: #1d1e20; border-radius: 12px; padding: 4px; }
-  [data-platform="BlobUI"] img { aspect-ratio: 7 / 3; object-fit: cover; border-radius: 8px; }
+  /* Host styles for Anytype's horizontal bookmark in the default dark theme. */
+  [data-platform="BlobUI"] .card {
+    --color-text-primary: #e1e1e1;
+    --color-text-secondary: #a3a3a3;
+    background: #171717;
+    border: 0;
+    border-radius: 0;
+    font-family: AnytypeInter, Inter, sans-serif;
+    letter-spacing: -.12px;
+  }
+  .blocks .block.blockBookmark { padding: 6px 0; }
+  .blocks .block.blockBookmark .focusable { border-radius: 4px; }
+  .blocks .block.blockBookmark .inner {
+    display: flex;
+    border: 1px solid #292929;
+    transition: border-color .15s cubic-bezier(.22,1,.36,1);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 4px #0000000d;
+    text-decoration: none;
+  }
+  .blocks .block.blockBookmark .inner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #00000008;
+    transition: opacity .15s cubic-bezier(.22,1,.36,1);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 1;
+  }
+  .blocks .block.blockBookmark .inner:hover { border-color: #313131; }
+  .blocks .block.blockBookmark .inner:hover::after { opacity: 1; }
+  .blocks .block.blockBookmark .side.right { border-radius: 0 8px 8px 0; overflow: hidden; }
   article { min-width: 0; }
   a { color: #87bcff; text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -225,7 +300,7 @@ const paths = [
   .card strong, .card small { display: block; margin: .65rem .9rem; }
   .card p { margin: .6rem .9rem; }
   article:first-child .card { background: #1d1e20; padding: 1rem; border-radius: 8px; }
-  .card a:first-child { font-size: 21px; font-weight: 700; }
+  article:first-child .card a:first-child { font-size: 21px; font-weight: 700; }
   article:first-child p { margin: .5rem 0 1rem; }
   button, .card a + p ~ a { display: inline-block; font: 600 14px system-ui; margin-right: .5rem; border: 0; border-radius: 8px; background: #35373c; color: white; padding: .6rem .9rem; }
   article:last-child .card { position: relative; }
