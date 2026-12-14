@@ -73,7 +73,7 @@ const paths = [
     const expected: string[][] = [];
     if (path === "/") expected.push(["Projects", "/projects/"], ["Socials", "/socials/"]);
     if (path === "/projects/") expected.push(...[
-      ["BlobUI", "/projects/blobui/"], ["Privat Projects", "/projects/privat-projects/"],
+      ["BlobUI", "/projects/blobui/"], ["Private Projects", "/projects/privat-projects/"],
       ["VSQ", "/projects/vanilla-squared/"]
     ].filter(([, href]) => doc.querySelector(`li a[href="${href}"]`)));
     if (path === "/socials/") {

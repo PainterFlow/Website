@@ -2,11 +2,11 @@
 title: "PainterFlow11"
 ---
 
-I work on a variety of projects, some public, some still privat.
+I work on a variety of projects, some public, some still private.
 I made a rust app called BlobUI to customize Anytype and connect it to codex and other services.
-I'm also working on my own game, which will remain privat for a bit.
+I'm also working on my own game, which will remain private for a bit.
 Recently also started learning blender.
-Alongside that I have quite a few other privat projects which are pretty cool.
+Alongside that I have quite a few other private projects which are pretty cool.
 
 I usually play Minecraft & sometimes nintendo games.
 
