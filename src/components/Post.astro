@@ -18,15 +18,15 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 ---
 
 <article>
-  <Avatar />
+  <a class="profile" href="/socials/" aria-label="PainterFlow11 on Socials"><Avatar /></a>
   <div>
     <header>
       <strong>PainterFlow11</strong>
       <span>@painterflow11</span>
       <span class="post-date">
-        {date && <a href={href}><time datetime={date.toISOString()}>
+        {date && <time datetime={date.toISOString()}>
           {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
-        </time></a>}
+        </time>}
         {canEdit && (
           <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} variant="quiet" iconOnly aria-label={editLabel} title={editLabel}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -36,7 +36,7 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
         )}
       </span>
     </header>
-    <h2 class:list={{ detail }}><a href={href}>{title}</a></h2>
+    <h2 class:list={{ detail }}>{title}</h2>
     {post.html !== null ? (
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
@@ -80,17 +80,17 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   h2 { margin: .45rem 0 .25rem; font-size: 1.15rem; }
   h2.detail { margin-bottom: .5rem; }
   p { margin: 0; }
-  a { color: inherit; text-decoration: none; }
-  a:is(:hover, :focus-visible) { text-decoration: underline; }
+  .profile { align-self: start; display: grid; }
   .continuation .more {
     display: block;
     width: fit-content;
     margin-top: .5rem;
     color: #a7afb9;
-    text-decoration: underline;
+    text-decoration: none;
     text-underline-offset: 2px;
   }
   .continuation .more:is(:hover, :focus-visible) { color: #929aa4; }
+  .continuation .more:hover { text-decoration: underline; }
   article :global(.markdown-article > :first-child) { margin-top: 0; }
   article :global(.markdown-article) { overflow-x: auto; }
 </style>

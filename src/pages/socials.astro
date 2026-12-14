@@ -11,12 +11,10 @@ import { profiles, socialsPreview } from "../socials";
 ---
 
 <SiteLayout {...socialsPreview}>
-  <StarHeader slot="intro" title="Socials" shape="circle">
-    <Avatar slot="after-title" inline />
-  </StarHeader>
+  <StarHeader slot="intro" title="Socials" shape="circle" />
   <div class="profile">
     <section>
-      <h2>{frontmatter.title}</h2>
+      <h2><Avatar inline />{frontmatter.title}</h2>
       <MarkdownArticle>
         <Content />
       </MarkdownArticle>
@@ -57,7 +55,14 @@ import { profiles, socialsPreview } from "../socials";
     align-items: center;
     margin: clamp(2rem, 5vw, 4rem) 0;
   }
-  h2 { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 400; }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: .3em;
+    margin: 0;
+    font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+    font-weight: 400;
+  }
   section :global(p) { color: #c1cad3; line-height: 1.6; font-size: 1.1rem; }
   ul {
     container-type: inline-size;
