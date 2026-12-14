@@ -33,6 +33,7 @@ const paths = [
       <button onclick="location.reload()">Run again</button>
     </header>
     <p>BlobUI uses its generated bookmark CSS with Anytype's default dark theme. The other previews approximate each platform.</p>
+    <label><input type="checkbox" id="favicon" checked /> Preview the site favicon instead of BlobUI's default globe</label>
     {!process.env.DATABASE_URL && <p>Skipped posts because DATABASE_URL is empty. Run <code>npm run dev:editor</code> to test with a temporary database.</p>}
     {paths.map(path => (
       <section>
@@ -193,6 +194,14 @@ const paths = [
 
     const anchor = card.querySelector<HTMLAnchorElement>("a.inner")!;
     anchor.setAttribute("aria-label", data.title);
+    const icon = doc.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.getAttribute("href");
+    if (icon) {
+      const favicon = new Image();
+      favicon.src = local(new URL(icon, new URL(anchor.pathname, site)).href);
+      await favicon.decode();
+      anchor.style.setProperty("--favicon", `url("${favicon.src}")`);
+      anchor.classList.add("has-favicon");
+    }
     const style = document.createElement("style");
     style.textContent = bookmarkCSS.replaceAll("https://preview.invalid/", () => CSS.escape(anchor.pathname));
     card.append(style);
@@ -286,6 +295,10 @@ const paths = [
   .blocks .block.blockBookmark .inner:hover { border-color: #313131; }
   .blocks .block.blockBookmark .inner:hover::after { opacity: 1; }
   .blocks .block.blockBookmark .side.right { border-radius: 0 8px 8px 0; overflow: hidden; }
+  body:has(#favicon:checked) .blocks a.has-favicon .name::before {
+    mask: none;
+    background: var(--favicon) center / contain no-repeat;
+  }
   article { min-width: 0; }
   a { color: #87bcff; text-decoration: none; }
   a:hover { text-decoration: underline; }
