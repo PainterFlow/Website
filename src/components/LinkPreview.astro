@@ -12,6 +12,13 @@ const url = new URL(Astro.props.path ?? Astro.url.pathname, Astro.site);
 const preview = new URL("/blob-face-preview.jpg", Astro.site);
 const image = new URL("/blob-face.jpg", Astro.site);
 const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
+const blobPreview = {
+  version: 1,
+  siteName: "PainterFlow11",
+  title,
+  description,
+  attachments: [{ type: "image", url: preview.pathname }],
+};
 const discordPreview = {
   component: {
     type: 17,
@@ -32,6 +39,8 @@ const discordPreview = {
 };
 ---
 
+<script is:inline type="application/json" data-blobui-embed
+  set:html={JSON.stringify(blobPreview).replaceAll("<", "\\u003c")} />
 <script is:inline id="discord:component-embed" type="application/json"
   set:html={JSON.stringify(discordPreview).replaceAll("<", "\\u003c")} />
 <meta name="description" content={description} />
