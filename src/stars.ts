@@ -274,6 +274,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let streams: ReturnType<typeof circleStream>[] = [];
   let positions = new Float32Array(0);
   const moving = new Set<number>();
+  const wave: { index: number; at: number; vx: number; vy: number }[] = [];
   const reach = 170;
   const cells = new Map<number, number[]>();
   let columns = 0;
@@ -329,6 +330,20 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
         star.y = height / 3 - top + t * (2 * top + tail);
       }
     };
+  }
+
+  function shockwave(x: number, y: number) {
+    const now = performance.now();
+    activeUntil = now + 750;
+    stars.forEach((star, index) => {
+      const dx = star.x + star.dx - x, dy = star.y + star.dy - y;
+      const distance = Math.hypot(dx, dy);
+      if (!distance || distance >= reach) return;
+      const speed = 180 * (1 - distance / reach) * (0.6 + star.sensitivity);
+      wave.push({ index, at: now + distance * 1.5, vx: speed * dx / distance, vy: speed * dy / distance });
+    });
+    // Apply each impulse once as the wave reaches the star.
+    wave.sort((a, b) => b.at - a.at);
   }
 
   function updateMotion(dt: number) {
@@ -404,6 +419,12 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       move(time, star);
       if (pushX || pushY) moving.add(i + 1);
     });
+    while (wave.length && wave[wave.length - 1].at <= now) {
+      const { index, vx, vy } = wave.pop()!;
+      stars[index].driftX += vx;
+      stars[index].driftY += vy;
+      moving.add(index);
+    }
     const changed = !motion.matches && (moving.size > 0 || pushX !== 0 || pushY !== 0)
       && updateMotion(Math.min(now - last, 100) / 1000);
     // WebGL keeps the original center in its fixed buffer.
@@ -466,6 +487,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       });
     }
     moving.clear();
+    wave.length = 0;
     positions = new Float32Array(stars.length * 2);
     columns = Math.ceil(width / reach);
     cells.clear();
@@ -485,6 +507,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let lastPointerX = Infinity, lastPointerY = Infinity;
   let touchPointer: number | null = null;
   let touchTravel = 0;
+  let down: PointerEvent | null = null;
+  let lastTap: PointerEvent | null = null;
 
   function movePointer(event: PointerEvent, tap = false) {
     if (motion.matches || burst !== null) return;
@@ -512,22 +536,44 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   }
 
   canvas.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+    if (!event.isPrimary || event.button !== 0) {
+      down = lastTap = null;
+      return;
+    }
+    down = event;
+    if (event.pointerType === "mouse") return;
     touchPointer = event.pointerId;
     touchTravel = 0;
     resetPointer();
     movePointer(event);
   });
   canvas.addEventListener("pointermove", event => {
+    if (down?.pointerId === event.pointerId &&
+        Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 10) {
+      down = lastTap = null;
+    }
     if (event.pointerType === "mouse" || event.pointerId === touchPointer) movePointer(event);
   });
   canvas.addEventListener("pointerup", event => {
+    let doubleTap = false;
+    if (down?.pointerId === event.pointerId && event.timeStamp - down.timeStamp < 350 &&
+        !motion.matches && burst === null) {
+      doubleTap = lastTap?.pointerType === event.pointerType && event.timeStamp - lastTap.timeStamp < 350 &&
+        Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 28;
+      if (doubleTap) {
+        const rect = canvas.getBoundingClientRect();
+        shockwave(event.clientX - rect.left, event.clientY - rect.top);
+      }
+      lastTap = doubleTap ? null : event;
+    }
+    down = null;
     if (event.pointerId !== touchPointer) return;
-    movePointer(event, true);
+    movePointer(event, !doubleTap);
     touchPointer = null;
     resetPointer();
   });
   canvas.addEventListener("pointercancel", event => {
+    down = lastTap = null;
     if (event.pointerId !== touchPointer) return;
     touchPointer = null;
     pushX = pushY = 0;
