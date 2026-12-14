@@ -8,10 +8,29 @@ const { home = false, post = false } = Astro.props;
     <a href={home ? "#top" : "/"}>PainterFlow11 {home && <Arrow direction="up" />}</a>
     {post && <a href="/posts/">All posts <Arrow direction="right" /></a>}
   </div>
-  <a href="https://github.com/PainterFlow">GitHub <Arrow direction="up-right" /></a>
+  <form action="/api/github" method="get" data-editor-session>
+    <button type="submit">Sign in</button>
+  </form>
+  <a href="https://github.com/PainterFlow/painterflow.github.io">GitHub <Arrow direction="up-right" /></a>
   <a href="/socials/">Socials</a>
   <a href="/contact/">Contact</a>
 </footer>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-editor-session]")!;
+  const button = form.querySelector("button")!;
+  async function updateSession() {
+    const response = await fetch("/api/session").catch(() => null);
+    if (!response?.ok) return;
+    const { signedIn } = await response.json();
+    form.method = signedIn ? "post" : "get";
+    button.textContent = signedIn ? "Sign out" : "Sign in";
+  }
+  updateSession();
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) updateSession();
+  });
+</script>
 
 <style>
   footer {
@@ -24,7 +43,8 @@ const { home = false, post = false } = Astro.props;
     border-top: 1px solid #333;
   }
 
-  a {
+  button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  a, button {
     display: inline-flex;
     align-items: center;
     gap: .25em;
@@ -32,7 +52,7 @@ const { home = false, post = false } = Astro.props;
     color: #bcbcbc;
     text-decoration: none;
   }
-  a:hover { color: white; }
+  a:hover, button:hover { color: white; }
   div { display: flex; align-items: center; flex-wrap: wrap; gap: inherit; margin-right: auto; }
 
   @media (width < 46rem) {

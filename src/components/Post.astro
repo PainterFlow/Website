@@ -22,8 +22,7 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   <a class="profile" href="/socials/" aria-label="PainterFlow11 on Socials"><Avatar /></a>
   <div>
     <header>
-      <strong>PainterFlow11</strong>
-      <span>@painterflow11</span>
+      <a class="author" href="/socials/">PainterFlow11</a>
       <span class="post-date">
         {date && <time datetime={date.toISOString()}>
           {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
@@ -79,7 +78,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
     font-size: .9rem;
   }
 
-  strong { color: #fafafa; font-size: 1rem; }
+  .author { color: #fafafa; font-size: 1rem; font-weight: bold; text-decoration: none; }
+  .author:is(:hover, :focus-visible) { text-decoration: underline; }
   h2 { margin: .45rem 0 .25rem; font-size: 1.15rem; }
   h2.detail { margin-bottom: .5rem; }
   p { margin: 0; }

@@ -42,8 +42,9 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
     headers: { Authorization: "Bearer " + access_token, "User-Agent": "website-editor" },
   });
   if (!response.ok) return denied();
-  const id = String((await response.json()).id);
-  if (!allowed(id)) return denied();
+  const account = await response.json();
+  const id = String(account.id);
+  if (account.login !== "PainterFlow" || !allowed(id)) return denied();
 
   const token = nonce();
   await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;

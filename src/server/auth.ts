@@ -7,7 +7,7 @@ export const cookie = { httpOnly: true, secure: origin.startsWith("https:"), sam
 export const nonce = () => randomBytes(32).toString("base64url");
 export const hash = (value: string) => createHash("sha256").update(value).digest("base64url");
 export const allowed = (id: string) => /^\d+$/.test(id) &&
-  process.env.EDITOR_GITHUB_IDS?.split(",").some(entry => entry.trim() === id);
+  process.env.EDITOR_GITHUB_IDS?.trim() === id;
 
 export async function editor(cookies: AstroCookies): Promise<string | undefined> {
   const token = cookies.get("editor")?.value;
