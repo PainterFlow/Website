@@ -1,3 +1,4 @@
+import { tagPattern } from "../markdown/tags";
 import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
@@ -32,17 +33,24 @@ export async function findPost(slug: string, privat: boolean, render = true): Pr
 
 type Preview = Pick<Row, "slug" | "title" | "date" | "summary"> & { body: string | null; media: Attachment[] };
 
-export async function listPosts(before?: string | null) {
+export async function listPosts(before?: string | null, query = "") {
   if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
   const sql = db();
   const pageSize = 12;
+  const filters = query.split(/\s+/).filter(Boolean).map(term => {
+    const tag = term.match(tagPattern)?.[0] === term;
+    const content = sql`concat_ws(' ', p.title, p.summary, p.body)`;
+    return tag
+      ? sql`AND ${content} ~* ${"(^|[^a-zA-Z0-9_#])" + term + "([^a-zA-Z0-9_]|$)"}`
+      : sql`AND strpos(lower(${content}), lower(${term})) > 0`;
+  });
   const rows = await sql<Preview[]>`
     SELECT p.slug, p.title, p.published_at AS date,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post THEN p.body END AS body,
       CASE WHEN NOT p.long_post THEN coalesce((SELECT json_agg(a ORDER BY a.name)
         FROM attachments a WHERE a.post_slug = p.slug), '[]') ELSE '[]' END AS media
-    FROM posts p WHERE NOT p.privat
+    FROM posts p WHERE NOT p.privat ${filters.length ? filters : sql``}
       ${before ? sql`AND (p.published_at, p.slug) < (
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
     ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;

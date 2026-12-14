@@ -2,6 +2,7 @@
 import { limited } from "../../server/limit";
 import { editor } from "../../server/auth";
 import Button from "../../components/Button.astro";
+import ExpandableSearch from "../../components/ExpandableSearch.astro";
 import Post from "../../components/Post.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -12,13 +13,16 @@ const blocked = limited(Astro.request, "read");
 if (blocked) return blocked;
 Astro.response.headers.set("Cache-Control", "no-store");
 const before = Astro.url.searchParams.get("before");
-const { posts, next } = await listPosts(before);
+const query = Astro.url.searchParams.get("q") || "";
+const { posts, next } = await listPosts(before, query);
+const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
 const canEdit = Boolean(process.env.DATABASE_URL && await editor(Astro.cookies));
 if (!process.env.DATABASE_URL) Astro.response.status = 503;
 ---
 
 <SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
   <StarHeader slot="intro" title="Posts" shape="bird">
+    <div class="search"><ExpandableSearch value={query} /></div>
     {canEdit && (
       <div class="actions">
         <Button href="/admin/posts/" variant="quiet" iconOnly aria-label="New post" title="New post">
@@ -29,22 +33,81 @@ if (!process.env.DATABASE_URL) Astro.response.status = 503;
       </div>
     )}
   </StarHeader>
-  {!posts.length && <p>{process.env.DATABASE_URL ? "No posts yet." : "Posts are temporarily unavailable."}</p>}
-  {posts.map(post => <Post {post} {canEdit} />)}
-  <nav aria-label="Post pages">
-    {before && <a href="/posts/">Latest posts</a>}
-    {next && <a href={`/posts/?before=${next}`}>Older posts</a>}
-  </nav>
+  <section id="results" aria-label="Posts" aria-live="polite">
+    {!posts.length && <p>{process.env.DATABASE_URL ? query ? "No matching posts." : "No posts yet." : "Posts are temporarily unavailable."}</p>}
+    {posts.map(post => <Post {post} {canEdit} />)}
+    <nav aria-label="Post pages">
+      {before && <a href={latest}>Latest posts</a>}
+      {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older posts</a>}
+    </nav>
+  </section>
   <SiteFooter />
 </SiteLayout>
 <style>
+  :global(html) { scrollbar-gutter: stable; }
+  .search {
+    position: absolute;
+    bottom: 1.15rem;
+    left: max(0px, 50% - 25rem);
+    width: calc(50% - 11.5rem);
+    max-width: 200px;
+  }
   .actions {
     position: absolute;
     right: max(0px, 50% - 19.5rem);
     bottom: .875rem;
   }
-  @media (max-width: 32rem) {
-    .actions { top: 0; bottom: auto; }
+  @media (max-width: 48rem) {
+
+    :global(.posts .heading) { position: static; }
+    :global(.posts .heading > :is(h1, nav)) { position: relative; }
+    .search { left: 1rem; top: 1.25rem; bottom: auto; width: calc(100% - 5rem); }
+    .actions { right: 1rem; top: 1rem; bottom: auto; }
   }
   nav { display: flex; justify-content: center; gap: 2rem; }
 </style>
+
+<script>
+  const search = document.querySelector<HTMLInputElement>("#post-search")!;
+  const results = document.querySelector<HTMLElement>("#results")!;
+  let timer: number;
+  let request: AbortController | undefined;
+
+  async function filter() {
+    const url = new URL("/posts/", location.origin);
+    if (search.value.trim()) url.searchParams.set("q", search.value.trim());
+    const controller = new AbortController();
+    request = controller;
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const next = page.getElementById("results");
+      if (!next) throw new Error();
+      results.replaceChildren(...next.childNodes);
+      history.replaceState(null, "", url);
+    } catch {
+      if (!controller.signal.aborted) results.textContent = "Search failed. Please try again.";
+    }
+  }
+
+  search.oninput = () => {
+    request?.abort();
+    clearTimeout(timer);
+    timer = window.setTimeout(filter, 250);
+  };
+  search.form!.onsubmit = event => {
+    event.preventDefault();
+    request?.abort();
+    clearTimeout(timer);
+    void filter();
+  };
+  results.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const tag = (event.target as Element).closest("a.post-tag");
+    if (!tag) return;
+    event.preventDefault();
+    search.value = tag.textContent!;
+    search.form!.querySelector("button")!.click();
+    search.form!.requestSubmit();
+  });
+</script>

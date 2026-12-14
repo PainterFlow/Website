@@ -6,6 +6,21 @@ import sanitize from "rehype-sanitize";
 import stringify from "rehype-stringify";
 import { transformPost } from "./site-markdown.mjs";
 
+import type { RootContent, ElementContent } from "hast";
+import { tagParts } from "./tags";
+
+function linkTags(node: { children: RootContent[] }) {
+  for (const child of node.children) {
+    if (child.type === "element" && !["a", "pre", "code", "button"].includes(child.tagName)) linkTags(child);
+  }
+  node.children = node.children.flatMap<RootContent>(child => {
+    if (child.type !== "text" || !child.value.includes("#")) return [child];
+    return tagParts(child.value).map<ElementContent>(({ text, href }) => href
+      ? { type: "element", tagName: "a", properties: { href, className: ["post-tag"] }, children: [{ type: "text", value: text }] }
+      : { type: "text", value: text });
+  });
+}
+
 export type Attachment = { id: string; name: string; alt: string; mime: string };
 export type MediaRegistry = [string, { type: "image" | "video"; src: string; label: string }][];
 
@@ -21,5 +36,6 @@ export function renderBody(body: string, media: Attachment[], shared: MediaRegis
   }
   const tree = markdown.runSync(markdown.parse(body));
   transformPost(tree, registry);
+  linkTags(tree);
   return markdown.stringify(tree);
 }

@@ -1,5 +1,6 @@
 ---
 import type { Post } from "../server/posts";
+import { tagParts } from "../markdown/tags";
 import Avatar from "./Avatar.astro";
 import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
@@ -36,12 +37,12 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
         )}
       </span>
     </header>
-    <h2 class:list={{ detail }}>{title}</h2>
+    <h2 class:list={{ detail }}>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</h2>
     {post.html !== null ? (
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
       <div class="continuation">
-        {summary && <p>{summary}</p>}
+        {summary && <p>{tagParts(summary).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</p>}
         <a class="more" href={href}>Read more</a>
       </div>
     )}
@@ -49,6 +50,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 </article>
 
 <style>
+  .post-tag { color: var(--accent); text-decoration: none; }
+  .post-tag:is(:hover, :focus-visible) { text-decoration: underline; }
   article {
     display: grid;
     grid-template-columns: clamp(2.25rem, 10vw, 3rem) minmax(0, 1fr);

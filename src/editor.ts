@@ -1,3 +1,4 @@
+import { tagParts } from "./markdown/tags";
 import { inBatches } from "./batches";
 import { put } from "@vercel/blob/client";
 import { renderBody, type Attachment, type MediaRegistry } from "./markdown/post-body";
@@ -57,6 +58,22 @@ export function initEditor(root: HTMLElement) {
   const picker = root.querySelector<HTMLInputElement>("#file")!;
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
   const resizeBody = autoGrow(body);
+  for (const textarea of root.querySelectorAll<HTMLTextAreaElement>("#title, #summary, #body")) {
+    const mirror = document.createElement("div");
+    mirror.className = "tag-mirror";
+    mirror.setAttribute("aria-hidden", "true");
+    textarea.after(mirror);
+    function highlight() {
+      mirror.replaceChildren(...tagParts(textarea.value).map(({ text, href }) => {
+        if (!href) return text;
+        const span = document.createElement("span");
+        span.textContent = text;
+        return span;
+      }));
+    }
+    textarea.addEventListener("input", highlight);
+    highlight();
+  }
   autoGrow(root.querySelector<HTMLTextAreaElement>("#title")!);
   autoGrow(root.querySelector<HTMLTextAreaElement>("#summary")!);
   const preview = root.querySelector<HTMLElement>("#preview")!;
@@ -122,7 +139,7 @@ export function initEditor(root: HTMLElement) {
       const start = body.selectionStart;
       const space = start && !/\s/.test(body.value[start - 1]) ? " " : "";
       body.setRangeText(space + button.textContent + " ", start, body.selectionEnd, "end");
-      resizeBody();
+      body.dispatchEvent(new Event("input"));
       body.focus();
     };
     const remove = button.cloneNode(false) as HTMLButtonElement;
