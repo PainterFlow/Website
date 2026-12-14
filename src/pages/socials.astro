@@ -10,7 +10,9 @@ import { profiles, socialsPreview } from "../socials";
 ---
 
 <SiteLayout {...socialsPreview}>
-  <StarHeader slot="intro" title="Socials" shape="circle" />
+  <StarHeader slot="intro" title="Socials" shape="circle">
+    <img slot="after-title" class="avatar" src="/avatar.png" width="48" height="48" alt="" />
+  </StarHeader>
   <div class="profile">
     <section>
       <h2>{frontmatter.title}</h2>
@@ -32,6 +34,22 @@ import { profiles, socialsPreview } from "../socials";
 </SiteLayout>
 
 <style>
+  .avatar {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-left: .25em;
+    vertical-align: middle;
+    border-radius: 25%;
+  }
+
+  @supports (corner-shape: squircle) {
+    .avatar {
+      border-radius: 50%;
+      corner-shape: squircle;
+    }
+  }
+
   :global(body) {
     background-image:
       radial-gradient(ellipse 52% 34% at 50% 10%, #0879db60, transparent),
