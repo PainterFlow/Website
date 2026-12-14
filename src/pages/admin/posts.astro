@@ -70,8 +70,8 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
               <span id="file-name" class="muted" aria-live="polite">No file selected</span>
               <input type="file" id="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm" />
             </div>
-            <label for="name">Mention name</label>
-            <input id="name" required placeholder="e.g. demo" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" />
+            <label for="attachment-mention">Mention name</label>
+            <input id="attachment-mention" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" required placeholder="e.g. demo" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" />
             <label for="alt">Alt text</label>
             <input id="alt" required placeholder="Describe the image or video" maxlength="500" autocomplete="off" />
             <output id="upload-status" aria-live="polite"></output>

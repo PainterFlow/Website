@@ -179,21 +179,21 @@ export function initEditor(root: HTMLElement) {
     fileName.textContent = file?.name || "No file selected";
     uploadButton.disabled = !file;
     uploadStatus.textContent = "";
-    if (!file || field("name").value) return;
+    if (!file || field("attachment-mention").value) return;
     const base = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-")
       .replace(/^[^a-zA-Z0-9]+/, "").slice(0, 60) || "media";
     let name = base;
     for (let suffix = 2; (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)); suffix++) {
       name = base.slice(0, 63 - String(suffix).length) + "-" + suffix;
     }
-    field("name").value = name;
+    field("attachment-mention").value = name;
   };
 
   upload.onsubmit = event => {
     event.preventDefault();
     const file = picker.files?.[0];
     if (!file || dialog.classList.contains("is-closing")) return;
-    const name = field("name").value;
+    const name = field("attachment-mention").value;
     const alt = field("alt").value.trim();
     if (!alt) { uploadStatus.textContent = "Enter alt text."; return; }
     if (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)) {
