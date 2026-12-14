@@ -1,5 +1,6 @@
 ---
 import type { Post } from "../server/posts";
+import Avatar from "./Avatar.astro";
 import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
 
@@ -17,7 +18,7 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 ---
 
 <article>
-  <img src="/avatar.png" width="48" height="48" alt="" />
+  <Avatar />
   <div>
     <header>
       <strong>PainterFlow11</strong>
@@ -59,7 +60,6 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
     overflow-wrap: anywhere;
   }
 
-  img { width: 100%; height: auto; border-radius: 50%; }
   .post-date { display: inline-flex; align-items: center; gap: .25rem; }
   .post-date :global(.site-button) {
     flex-basis: 1.5rem;
