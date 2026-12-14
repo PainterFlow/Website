@@ -6,6 +6,11 @@ import { db } from "../../server/db";
 export const prerender = false;
 const redirect = (location: string) => new Response(null, { status: 303, headers: { ...privateHeaders, location } });
 
+function destination(path: string) {
+  const url = path.startsWith("/") ? URL.parse(path, origin) : null;
+  return url?.origin === origin ? url.href : "/admin/posts/";
+}
+
 export const GET: APIRoute = async ({ cookies, url, request }) => {
   const blocked = limited(request, "login");
   if (blocked) return blocked;
@@ -15,17 +20,19 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
     return new Response("Check GitHub credentials and SITE_URL.", { status: 503 });
 
   const redirect_uri = origin + "/api/github";
-  if (!url.search) {
+  if (!url.search || [...url.searchParams.keys()].every(key => key === "returnTo")) {
     const state = nonce();
     const verifier = nonce();
-    cookies.set("oauth", state + "." + verifier, { ...cookie, maxAge: 600 });
+    const path = url.searchParams.get("returnTo") ?? "";
+    const returnTo = encodeURIComponent(path).length <= 3000 ? path : "";
+    cookies.set("oauth", [state, verifier, returnTo].join("."), { ...cookie, maxAge: 600 });
     const params = new URLSearchParams({
       client_id, redirect_uri, state, code_challenge: hash(verifier), code_challenge_method: "S256",
     });
     return redirect("https://github.com/login/oauth/authorize?" + params);
   }
 
-  const [state, code_verifier] = cookies.get("oauth")?.value.split(".") ?? [];
+  const [state, code_verifier, ...path] = cookies.get("oauth")?.value.split(".") ?? [];
   cookies.delete("oauth", { path: "/" });
   const code = url.searchParams.get("code");
   const denied = () => new Response("Access denied", { status: 403, headers: privateHeaders });
@@ -49,7 +56,7 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
   const token = nonce();
   await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;
   cookies.set("editor", token, { ...cookie, maxAge: 43200 });
-  return redirect("/admin/posts/");
+  return redirect(destination(path.join(".")));
 };
 
 export const POST: APIRoute = async ({ cookies, request }) => {

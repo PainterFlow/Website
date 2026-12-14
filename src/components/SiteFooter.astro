@@ -9,6 +9,7 @@ const { home = false, post = false } = Astro.props;
     {post && <a href="/posts/">All posts <Arrow direction="right" /></a>}
   </div>
   <form action="/api/github" method="get" data-editor-session>
+    <input type="hidden" name="returnTo" value={Astro.url.pathname} />
     <button type="submit">Sign in</button>
   </form>
   <a href="https://github.com/PainterFlow/painterflow.github.io">GitHub <Arrow direction="up-right" /></a>
@@ -19,6 +20,11 @@ const { home = false, post = false } = Astro.props;
 <script>
   const form = document.querySelector<HTMLFormElement>("[data-editor-session]")!;
   const button = form.querySelector("button")!;
+  form.addEventListener("formdata", event => {
+    if (form.method === "get") {
+      event.formData.set("returnTo", location.pathname + location.search + location.hash);
+    }
+  });
   async function updateSession() {
     const response = await fetch("/api/session").catch(() => null);
     if (!response?.ok) return;
@@ -35,6 +41,7 @@ const { home = false, post = false } = Astro.props;
 <style>
   footer {
     display: flex;
+    justify-content: center;
     align-items: center;
     flex-wrap: wrap;
     gap: 1rem clamp(.8rem, 3vw, 2rem);
@@ -43,6 +50,7 @@ const { home = false, post = false } = Astro.props;
     border-top: 1px solid #333;
   }
 
+  form { display: flex; margin: 0; }
   button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
   a, button {
     display: inline-flex;
@@ -53,7 +61,7 @@ const { home = false, post = false } = Astro.props;
     text-decoration: none;
   }
   a:hover, button:hover { color: white; }
-  div { display: flex; align-items: center; flex-wrap: wrap; gap: inherit; margin-right: auto; }
+  div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: inherit; }
 
   @media (width < 46rem) {
     div { width: 100%; }
