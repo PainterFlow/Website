@@ -8,10 +8,3 @@ images:
   vanilla-squared:
     src: /cdn/vanilla-squared.png
     alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
-  preview-elephant:
-    src: /cdn/elephant.jpg
-    alt: An elephant at sunset
-videos:
-  preview-flowers:
-    src: https://developer.mozilla.org/shared-assets/videos/flower.mp4
-    title: A bee on a flower
