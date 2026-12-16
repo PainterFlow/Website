@@ -74,13 +74,17 @@ export async function findPostRedirect(slug: string) {
 
 type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { body: string | null; media: Attachment[] };
 
+const lizardTag = "#fromTheLizardPPL";
+const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
+
 export async function listPosts(before?: string | null, query = "") {
   if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
   const sql = db();
   const pageSize = 12;
+  const content = sql`(p.title || ' ' || p.summary || ' ' || p.body)`;
+  const exactLizardSearch = query.trim().toLowerCase() === lizardTag.toLowerCase();
   const filters = query.split(/\s+/).filter(Boolean).map(term => {
     const tag = term.match(tagPattern)?.[0] === term;
-    const content = sql`(p.title || ' ' || p.summary || ' ' || p.body)`;
     const pattern = "%" + term.replace(/[!%_]/g, "!$&") + "%";
     return tag
       ? sql`AND ${content} ~* ${"(^|[^a-zA-Z0-9_#])" + term + "([^a-zA-Z0-9_]|$)"}`
@@ -91,7 +95,9 @@ export async function listPosts(before?: string | null, query = "") {
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post THEN p.body END AS body,
       CASE WHEN NOT p.long_post THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
-    FROM posts p WHERE NOT p.privat ${filters.length ? filters : sql``}
+    FROM posts p WHERE NOT p.privat
+      ${exactLizardSearch ? sql`` : sql`AND NOT (${content} ~* ${lizardTagPattern})`}
+      ${filters.length ? filters : sql``}
       ${before ? sql`AND (p.published_at, p.slug) < (
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
     ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;
