@@ -16,15 +16,15 @@ export function embeddedMedia(html: string) {
 
 type Row = {
   slug: string; title: string; summary: string; body: string; privat: boolean;
-  date: Date; revision: number; media: Attachment[];
+  created: string; date: Date; revision: number; media: Attachment[];
 };
 export type Post = Row & { html: string };
 
 // A revision covers the body and all attachments. Never cache authorization.
 const rendered = new Map<string, string>();
 let characters = 0;
-function render(row: Pick<Row, "slug" | "revision" | "media">, body: string) {
-  const key = row.slug + ":" + row.revision;
+function render(row: Pick<Row, "created" | "slug" | "revision" | "media">, body: string) {
+  const key = [row.slug, row.created, row.revision].join(":");
   const cached = rendered.get(key);
   if (cached !== undefined) return cached;
   const html = renderBody(body, row.media, postMedia);
@@ -42,7 +42,7 @@ export async function findPost(slug: string, privat: boolean | "editor", include
   if (!process.env.DATABASE_URL) return;
   const sql = db();
   const [row] = await sql<Row[]>`
-    SELECT p.slug, p.title, p.summary, p.body, p.privat, p.revision,
+    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
       coalesce((SELECT json_agg(a ORDER BY a.name) FROM attachments a
         WHERE a.post_slug = p.slug), '[]') AS media
@@ -50,7 +50,7 @@ export async function findPost(slug: string, privat: boolean | "editor", include
   if (row) return { ...row, html: includeHtml ? render(row, row.body) : "" };
 }
 
-type Preview = Pick<Row, "slug" | "title" | "date" | "summary" | "revision"> & { body: string | null; media: Attachment[] };
+type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { body: string | null; media: Attachment[] };
 
 export async function listPosts(before?: string | null, query = "") {
   if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
@@ -65,7 +65,7 @@ export async function listPosts(before?: string | null, query = "") {
       : sql`AND ${content} ILIKE ${pattern} ESCAPE '!'`;
   });
   const rows = await sql<Preview[]>`
-    SELECT p.slug, p.title, p.revision, p.published_at AS date,
+    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.published_at AS date,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post THEN p.body END AS body,
       CASE WHEN NOT p.long_post THEN coalesce((SELECT json_agg(a ORDER BY a.name)
