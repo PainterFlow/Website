@@ -51,8 +51,7 @@ let height = 0;
 let frame = 0;
 let lastRender = 0;
 let nextMeasure = 0;
-let lastScrollX = 0;
-let lastScrollY = 0;
+let scrollActiveUntil = 0;
 let started = false;
 let spoilerId = 0;
 let motion: MediaQueryList;
@@ -71,8 +70,8 @@ function measure(element: HTMLElement): Rect[] {
     boxes.push(...media.getClientRects());
   }
   const rects = boxes.filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
-    const x = rect.left - 2;
-    const y = rect.top - 2;
+    const x = rect.left + scrollX - 2;
+    const y = rect.top + scrollY - 2;
     const rectWidth = rect.width + 4;
     const rectHeight = rect.height + 4;
     return { x, y, width: rectWidth, height: rectHeight, area: rectWidth * rectHeight };
@@ -188,14 +187,16 @@ function targetPosition(particle: Particle): [number, number] {
   const rects = particle.owner.rects;
   if (!rects.length) return [-100, -100];
   const rect = rects[particle.rect % rects.length];
-  return [rect.x + particle.u * rect.width, rect.y + particle.v * rect.height];
+  return [rect.x - scrollX + particle.u * rect.width, rect.y - scrollY + particle.v * rect.height];
 }
 
 function prepareOutward(particle: Particle) {
   const [x, y] = targetPosition(particle);
   const area = bounds(particle.owner.rects);
-  let xDirection = x - area.x + (Math.random() - 0.5) * area.width * 0.24;
-  let yDirection = y - area.y + (Math.random() - 0.5) * Math.max(18, area.height) * 0.8;
+  const centerX = area.x - scrollX;
+  const centerY = area.y - scrollY;
+  let xDirection = x - centerX + (Math.random() - 0.5) * area.width * 0.24;
+  let yDirection = y - centerY + (Math.random() - 0.5) * Math.max(18, area.height) * 0.8;
   const length = Math.hypot(xDirection, yDirection);
   if (length < 0.01) {
     const angle = Math.random() * Math.PI * 2;
@@ -264,7 +265,10 @@ function ensureRenderer() {
     resizeCanvas();
     schedule();
   });
-  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("scroll", () => {
+    scrollActiveUntil = performance.now() + 160;
+    schedule();
+  }, { passive: true });
 }
 
 function focusable(content: HTMLElement | null) {
@@ -418,9 +422,11 @@ function writePositions(time: number, now: number) {
 }
 
 function particlesVisible() {
-  return particles.some(particle => particle.owner.rects.some(rect =>
-    rect.x + rect.width > -100 && rect.x < width + 100 && rect.y + rect.height > -100 && rect.y < height + 100
-  ));
+  return particles.some(particle => particle.owner.rects.some(rect => {
+    const x = rect.x - scrollX;
+    const y = rect.y - scrollY;
+    return x + rect.width > -100 && x < width + 100 && y + rect.height > -100 && y < height + 100;
+  }));
 }
 
 function render(now: number) {
@@ -435,13 +441,11 @@ function render(now: number) {
     return;
   }
 
-  const interval = motion.matches ? 100 : 32;
+  const interval = motion.matches ? 100 : now < scrollActiveUntil ? 0 : 32;
   if (!lastRender || now - lastRender >= interval) {
-    if (now >= nextMeasure || scrollX !== lastScrollX || scrollY !== lastScrollY) {
+    if (now >= nextMeasure) {
       measureAll();
       nextMeasure = now + 250;
-      lastScrollX = scrollX;
-      lastScrollY = scrollY;
     }
     finishTransitions(now);
     writePositions(motion.matches ? 0 : now / 1000, now);
