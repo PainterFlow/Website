@@ -44,7 +44,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
               </svg>
             </IconButton>
             {post && <IconButton id="delete-post" label={post.privat ? "Delete draft" : "Delete post"}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7" />
               </svg>
             </IconButton>}
@@ -134,7 +134,8 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   .actions { justify-content: space-between; margin-bottom: 1.15rem; }
   .save-actions { justify-content: flex-end; }
   .tools :global(#delete-post) { color: #ff6969; }
-  .tools :global(#delete-post:is(:hover, :focus-visible)) { color: #ffaaaa; background: #651e1e; }
+  .tools :global(#delete-post:hover) { color: #d9b8b8; background: #303030; }
+  .tools :global(#delete-post:focus-visible) { color: #d9b8b8; background: #444; }
   @media (max-width: 32rem) {
     .actions > .save-actions { width: 100%; }
     .actions > .save-actions :global(button) { flex: 1 1 max-content; }
