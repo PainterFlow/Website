@@ -4,7 +4,7 @@ import gfm from "remark-gfm";
 import rehype from "remark-rehype";
 import sanitize from "rehype-sanitize";
 import stringify from "rehype-stringify";
-import { transformPost } from "./site-markdown.mjs";
+import { markdownEditorBreaks, transformPost } from "./site-markdown.mjs";
 
 import type { RootContent, ElementContent } from "hast";
 import { tagParts } from "./tags";
@@ -35,7 +35,7 @@ export function renderBody(body: string, media: Attachment[], shared: MediaRegis
       src: "/cdn/posts/" + file.id, label: file.alt,
     });
   }
-  const tree = markdown.runSync(markdown.parse(body));
+  const tree = markdown.runSync(markdownEditorBreaks(markdown.parse(body)));
   transformPost(tree, registry);
   linkTags(tree);
   return markdown.stringify(tree);

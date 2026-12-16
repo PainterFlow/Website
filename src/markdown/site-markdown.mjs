@@ -23,6 +23,80 @@ const element = (tagName, properties, children = []) => ({
   type: "element", tagName, properties, children,
 });
 
+function classList(node) {
+  const value = node.properties?.className;
+  if (Array.isArray(value)) return value.filter((entry) => typeof entry === "string");
+  return typeof value === "string" ? value.split(/\s+/).filter(Boolean) : [];
+}
+
+function withClass(node, name) {
+  const classes = classList(node);
+  if (classes.includes(name)) return node;
+  return { ...node, properties: { ...node.properties, className: [...classes, name] } };
+}
+
+function compactNode(node) {
+  return node.type === "element"
+    && (/^h[123]$/.test(node.tagName) || classList(node).includes("md-footer"));
+}
+
+function compactSpacing(children) {
+  const blocks = children.filter((child) => child.type === "element" && child.tagName !== "br");
+  const replacements = new Map();
+  const mark = (node, name) => replacements.set(node, withClass(replacements.get(node) ?? node, name));
+
+  for (let index = 1; index < blocks.length; index += 1) {
+    const before = blocks[index - 1];
+    const after = blocks[index];
+    if (compactNode(after)) mark(before, "md-compact-before");
+    if (compactNode(before)) mark(after, "md-compact-after");
+  }
+
+  return children.map((child) => replacements.get(child) ?? child);
+}
+
+function blankLines(before, after) {
+  const end = before.position?.end?.line;
+  const start = after.position?.start?.line;
+  if (typeof end !== "number" || typeof start !== "number") return 0;
+  return Math.max(0, start - end - 1);
+}
+
+function compactMdastNode(node) {
+  if (node.type === "heading") return node.depth <= 3;
+  const first = node.type === "paragraph" && node.children[0];
+  return first?.type === "text" && /^-#[ \t]+/.test(first.value);
+}
+
+function markdownBreak() {
+  return {
+    type: "md-line-break",
+    children: [],
+    data: { hName: "br" },
+  };
+}
+
+export function markdownEditorBreaks(root) {
+  const breaks = new Map();
+
+  for (let index = 1; index < root.children.length; index += 1) {
+    const before = root.children[index - 1];
+    const after = root.children[index];
+    if (!compactMdastNode(before) && !compactMdastNode(after)) continue;
+    breaks.set(after, blankLines(before, after));
+  }
+
+  return {
+    ...root,
+    children: root.children.flatMap((child) => {
+      const output = [];
+      for (let count = breaks.get(child) ?? 0; count > 0; count -= 1) output.push(markdownBreak());
+      output.push(child);
+      return output;
+    }),
+  };
+}
+
 const arrows = {
   "->": ["Right arrow", "M4 12h16m-7-7 7 7-7 7"],
   "<->": ["Bidirectional arrow", "M2 12h20M8 6l-6 6 6 6m8-12 6 6-6 6"],
@@ -253,28 +327,49 @@ function transform(node, registry) {
   const first = node.children[0];
   if (node.tagName === "p" && first?.type === "text" && /^-#[ \t]+/.test(first.value)) {
     const children = [text(first.value.replace(/^-#[ \t]+/, "")), ...node.children.slice(1)];
-    return { ...node, children: [element("small", { className: ["md-muted"] }, transformChildren(children, registry))] };
+    const existing = node.properties?.className;
+    const className = [...(Array.isArray(existing) ? existing : existing ? [existing] : []), "md-footer"];
+    return {
+      ...node,
+      properties: { ...node.properties, className },
+      children: [element("small", { className: ["md-muted"] }, transformChildren(children, registry))],
+    };
   }
 
   return { ...node, children: transformChildren(node.children, registry) };
+}
+
+function transformRoot(root, registry) {
+  return {
+    ...root,
+    children: compactSpacing(root.children.map((node) => transform(node, registry))),
+  };
+}
+
+export function siteMarkdownBreaks() {
+  return {
+    name: "site-markdown-breaks",
+    version: 2,
+    options: { position: true },
+    before(root, context) {
+      context.replaceNode(root, markdownEditorBreaks(root));
+    },
+  };
 }
 
 export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 3,
+    version: 5,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {
-      for (const node of root.children) {
-        const replacement = transform(node, registry);
-        if (replacement !== node) context.replaceNode(node, replacement);
-      }
+      context.replaceNode(root, transformRoot(root, registry));
     },
   };
 }
 
 export function transformPost(root, registry) {
-  root.children = root.children.map(node => transform(node, registry));
+  root.children = transformRoot(root, registry).children;
 }
