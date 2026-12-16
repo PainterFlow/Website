@@ -17,14 +17,18 @@ const attachment = z.object({
   id: z.string().uuid(), alt: z.string().trim().min(1).max(500), mime,
 });
 const content = z.object({ body: z.string().max(250000), media: z.array(attachment).max(50) });
+const identity = z.object({
+  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),
+  revision: z.number().int().positive(),
+  created: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
+});
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("upload"), mime }),
+  identity.extend({ action: z.literal("delete") }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
     summary: z.string().max(2000), privat: z.boolean(),
-    slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/).optional(),
-    revision: z.number().int().positive().optional(),
-  }),
+  }).extend(identity.partial().shape),
 ]);
 
 export const POST: APIRoute = async ({ cookies, request }) => {
@@ -37,6 +41,18 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Check the post fields and attachment details." }, 400);
   const data = parsed.data;
+  if (data.action === "delete") {
+    const deleted = await db().begin(async tx => {
+      const [post] = await tx`SELECT slug FROM posts WHERE slug = ${data.slug}
+        AND revision = ${data.revision} AND extract(epoch FROM created_at) = ${data.created}::numeric
+        FOR UPDATE`;
+      if (!post) return false;
+      await tx`INSERT INTO pending_uploads (id) SELECT id FROM attachments WHERE post_slug = ${data.slug}`;
+      await tx`DELETE FROM posts WHERE slug = ${data.slug}`;
+      return true;
+    });
+    return deleted ? reply({ deleted }) : reply({ error: "This post changed or was deleted. Reload before trying again." }, 409);
+  }
   if (data.action === "upload") {
     const id = crypto.randomUUID();
     await db()`INSERT INTO pending_uploads (id) VALUES (${id})`;
@@ -82,7 +98,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         ? await tx`UPDATE posts SET title = ${data.title}, summary = ${data.summary}, body = ${data.body}, preview = ${preview},
             privat = ${data.privat}, updated_at = now(), revision = revision + 1,
             published_at = CASE WHEN ${data.privat} THEN published_at ELSE coalesce(published_at, now()) END
-            WHERE slug = ${slug} AND revision = ${data.revision ?? 0} RETURNING slug, revision`
+            WHERE slug = ${slug} AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric RETURNING slug, revision`
         : await tx`INSERT INTO posts (slug, author_id, title, summary, body, preview, privat, published_at)
             VALUES (${slug}, ${user}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
               CASE WHEN ${data.privat} THEN NULL ELSE now() END) RETURNING slug, revision`;
