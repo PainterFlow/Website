@@ -1,7 +1,7 @@
 import { mediaURL } from "./media-url.mjs";
 
 const symbols = new Map([
-  ["--", "-"],
+  ["--", "—"],
   ["...", "."],
 ]);
 
