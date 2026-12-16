@@ -2,7 +2,20 @@ import vercel from "@astrojs/vercel";
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
 import { mediaFile, readMedia } from "./src/markdown/media-registry.mjs";
-import { siteMarkdown, siteMarkdownBreaks } from "./src/markdown/site-markdown.mjs";
+import { markdownSmallText, siteMarkdown, siteMarkdownBreaks } from "./src/markdown/site-markdown.mjs";
+
+function withSmallText(processor) {
+  return {
+    ...processor,
+    async createRenderer(shared) {
+      const renderer = await processor.createRenderer(shared);
+      return {
+        ...renderer,
+        render: (content, options) => renderer.render(markdownSmallText(content), options),
+      };
+    },
+  };
+}
 
 export default defineConfig({
   adapter: vercel(),
@@ -38,10 +51,10 @@ export default defineConfig({
     },
   }],
   markdown: {
-    processor: satteri({
+    processor: withSmallText(satteri({
       features: { rawHtml: true, smartPunctuation: false },
       mdastPlugins: [siteMarkdownBreaks()],
       hastPlugins: [siteMarkdown(readMedia())],
-    }),
+    })),
   },
 });

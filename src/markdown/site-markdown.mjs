@@ -18,6 +18,29 @@ const literalElements = new Set([
 ]);
 const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[--]{2,}>|->|--|\.\.\./gu;
 
+const smallTextToken = "\uE000";
+const smallTextLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})-#[ \t]+/;
+const fenceLine = /^(?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
+
+export function markdownSmallText(source) {
+  let fence;
+  return source.split(/(\r\n|\n|\r)/).map((part, index) => {
+    if (index % 2) return part;
+    const fenceMatch = part.match(fenceLine);
+    if (fence) {
+      if (fenceMatch?.[1].startsWith(fence.char) && fenceMatch[1].length >= fence.length && !fenceMatch[2].trim()) {
+        fence = undefined;
+      }
+      return part;
+    }
+    if (fenceMatch && !(fenceMatch[1].startsWith("`") && fenceMatch[2].includes("`"))) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+      return part;
+    }
+    return part.replace(smallTextLine, `$1###### ${smallTextToken}`);
+  }).join("");
+}
+
 const text = (value) => ({ type: "text", value });
 const element = (tagName, properties, children = []) => ({
   type: "element", tagName, properties, children,
@@ -62,10 +85,20 @@ function blankLines(before, after) {
   return Math.max(0, start - end - 1);
 }
 
+function hasSmallTextMarker(children) {
+  const first = children[0];
+  return first?.type === "text" && first.value.startsWith(smallTextToken);
+}
+
+function smallTextChildren(children) {
+  const first = children[0];
+  const content = first.value.slice(smallTextToken.length);
+  return [...(content ? [{ ...first, value: content }] : []), ...children.slice(1)];
+}
+
 function compactMdastNode(node) {
-  if (node.type === "heading") return node.depth <= 3;
-  const first = node.type === "paragraph" && node.children[0];
-  return first?.type === "text" && /^-#[ \t]+/.test(first.value);
+  if (node.type === "heading") return node.depth <= 3 || (node.depth === 6 && hasSmallTextMarker(node.children));
+  return false;
 }
 
 function markdownBreak() {
@@ -324,16 +357,11 @@ function transform(node, registry) {
     if (callout) return callout;
   }
 
-  const first = node.children[0];
-  if (node.tagName === "p" && first?.type === "text" && /^-#[ \t]+/.test(first.value)) {
-    const children = [text(first.value.replace(/^-#[ \t]+/, "")), ...node.children.slice(1)];
-    const existing = node.properties?.className;
-    const className = [...(Array.isArray(existing) ? existing : existing ? [existing] : []), "md-footer"];
-    return {
-      ...node,
-      properties: { ...node.properties, className },
-      children: [element("small", { className: ["md-muted"] }, transformChildren(children, registry))],
-    };
+  if (node.tagName === "h6") {
+    if (!hasSmallTextMarker(node.children)) return { ...node, children: transformChildren(node.children, registry) };
+    return element("p", { className: ["md-footer"] }, [
+      element("small", { className: ["md-muted"] }, transformChildren(smallTextChildren(node.children), registry)),
+    ]);
   }
 
   return { ...node, children: transformChildren(node.children, registry) };
@@ -349,7 +377,7 @@ function transformRoot(root, registry) {
 export function siteMarkdownBreaks() {
   return {
     name: "site-markdown-breaks",
-    version: 2,
+    version: 3,
     options: { position: true },
     before(root, context) {
       context.replaceNode(root, markdownEditorBreaks(root));
@@ -361,7 +389,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 5,
+    version: 6,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {
