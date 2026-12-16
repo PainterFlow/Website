@@ -18,3 +18,11 @@ export async function hasLibrary() {
   }
   return libraryReady;
 }
+
+let redirectsReady = false;
+export async function hasPostRedirects() {
+  if (redirectsReady) return true;
+  const [row] = await db()`SELECT to_regclass('post_redirects') IS NOT NULL AS ready`;
+  redirectsReady = row.ready;
+  return redirectsReady;
+}

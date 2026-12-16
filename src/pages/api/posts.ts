@@ -4,10 +4,10 @@ import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../serv
 import { limited } from "../../server/limit";
 import { renderBody, type Attachment } from "../../markdown/post-body";
 import { excerpt } from "../../markdown/excerpt";
-import { postMedia } from "../../server/posts";
+import { deploymentKey, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { editor, origin, privateHeaders } from "../../server/auth";
-import { db, hasLibrary } from "../../server/db";
+import { db, hasLibrary, hasPostRedirects } from "../../server/db";
 
 export const prerender = false;
 
@@ -34,6 +34,11 @@ const input = z.discriminatedUnion("action", [
     summary: z.string().max(2000), privat: z.boolean(),
   }).extend(identity.partial().shape),
 ]);
+
+function slugForTitle(title: string) {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
+  return base && base !== "drafts" ? base : "post";
+}
 
 // Preview has no scheduled cleanup. A storage outage must not block new edits.
 async function cleanPreviewUploads() {
@@ -145,19 +150,44 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     const html = renderBody(data.body, media, postMedia, used);
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
     if (data.action === "preview") return reply({ html });
-    const base = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
-    const slug = data.slug ?? (base && base !== "drafts" ? base : "post");
+    const requestedSlug = slugForTitle(data.title);
+    const redirectsReady = await hasPostRedirects();
+    const deployment = deploymentKey();
     const preview = data.body.length > 500 ? excerpt(html) : "";
     const saved = await sql.begin(async tx => {
+      let current: { slug: string; title: string } | undefined;
+      if (data.slug) {
+        const [existing] = await tx<{ slug: string; title: string }[]>`
+          SELECT slug, title FROM posts WHERE slug = ${data.slug}
+            AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric
+          FOR UPDATE`;
+        if (!existing) return null;
+        current = existing;
+      }
+      const slug = current?.title === data.title ? current.slug : requestedSlug;
+      if (current && slug !== current.slug && !redirectsReady) return "redirectsMissing" as const;
+      if (redirectsReady && slug !== current?.slug) {
+        const [reserved] = await tx<{ target_slug: string }[]>`
+          SELECT target_slug FROM post_redirects
+          WHERE source_slug = ${slug} AND expires_at > now() AND deployment = ${deployment}`;
+        if (reserved && reserved.target_slug !== current?.slug) return "taken" as const;
+        await tx`DELETE FROM post_redirects WHERE source_slug = ${slug}`;
+      }
       const [row] = data.slug
-        ? await tx`UPDATE posts SET title = ${data.title}, summary = ${data.summary}, body = ${data.body}, preview = ${preview},
+        ? await tx`UPDATE posts SET slug = ${slug}, title = ${data.title}, summary = ${data.summary}, body = ${data.body}, preview = ${preview},
             privat = ${data.privat}, updated_at = now(), revision = revision + 1,
             published_at = CASE WHEN ${data.privat} THEN published_at ELSE coalesce(published_at, now()) END
-            WHERE slug = ${slug} AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric RETURNING slug, revision`
+            WHERE slug = ${current!.slug} AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric RETURNING slug, revision`
         : await tx`INSERT INTO posts (slug, author_id, title, summary, body, preview, privat, published_at)
             VALUES (${slug}, ${user}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
               CASE WHEN ${data.privat} THEN NULL ELSE now() END) RETURNING slug, revision`;
       if (!row) return null;
+      if (current && slug !== current.slug) {
+        await tx`INSERT INTO post_redirects (source_slug, target_slug, deployment, expires_at)
+          VALUES (${current.slug}, ${slug}, ${deployment}, now() + interval '7 days')
+          ON CONFLICT (source_slug) DO UPDATE SET target_slug = excluded.target_slug, deployment = excluded.deployment,
+            created_at = now(), expires_at = excluded.expires_at`;
+      }
       await tx`DELETE FROM post_media WHERE post_slug = ${slug}`;
       if (used.size) {
         const links = [...used].map(({ id, name }) => ({ id, name, post_slug: slug, embedded: true }));
@@ -165,6 +195,8 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       }
       return row;
     });
+    if (saved === "redirectsMissing") return reply({ error: "Apply database migration 005 before renaming posts." }, 503);
+    if (saved === "taken") return reply({ error: "That post URL is reserved by a redirect. Choose another." }, 409);
     return saved ? reply(saved) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);
   } catch (error) {
     if (error === expired) return reply({ error: "Upload expired. Reattach the file." }, 409);

@@ -1,6 +1,6 @@
 import { sharedLimits } from "../../server/limit";
 import type { APIRoute } from "astro";
-import { db } from "../../server/db";
+import { db, hasPostRedirects } from "../../server/db";
 import { cleanExpiredUploads } from "../../server/media";
 
 export const prerender = false;
@@ -12,6 +12,7 @@ export const GET: APIRoute = async ({ request }) => {
   const sql = db();
   await sql`DELETE FROM editor_sessions WHERE expires_at <= now()`;
   if (await sharedLimits()) await sql`DELETE FROM request_limits WHERE minute < floor(extract(epoch FROM now()) / 60) - 1`;
+  if (await hasPostRedirects()) await sql`DELETE FROM post_redirects WHERE expires_at <= now()`;
   await cleanExpiredUploads(500);
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 };

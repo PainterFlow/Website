@@ -3,7 +3,7 @@ import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
 import { renderBody, type Attachment, type MediaRegistry } from "../markdown/post-body";
-import { db, hasLibrary } from "./db";
+import { db, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
@@ -57,6 +57,19 @@ export async function findPost(slug: string, privat: boolean | "editor", include
       ${linkedFiles(await hasLibrary())} AS media
     FROM posts p WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
   if (row) return { ...row, html: includeHtml ? render(row, row.body) : "" };
+}
+
+export function deploymentKey() {
+  return process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_URL || "local";
+}
+
+export async function findPostRedirect(slug: string) {
+  if (!process.env.DATABASE_URL || !await hasPostRedirects()) return;
+  const sql = db();
+  const [row] = await sql<{ target_slug: string }[]>`
+    SELECT r.target_slug FROM post_redirects r JOIN posts p ON p.slug = r.target_slug
+    WHERE r.source_slug = ${slug} AND r.expires_at > now() AND r.deployment = ${deploymentKey()} AND NOT p.privat`;
+  return row?.target_slug;
 }
 
 type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { body: string | null; media: Attachment[] };
