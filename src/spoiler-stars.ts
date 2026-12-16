@@ -35,12 +35,16 @@ type Spoiler = {
   state: SpoilerState;
   particles: Particle[];
   rects: Rect[];
-  scale: number;
   startedAt: number;
   finishedAt: number;
 };
 
 const instances = new Map<HTMLElement, Spoiler>();
+const sizeObserver = new ResizeObserver(entries => {
+  if (!entries.some(entry => entry.target instanceof HTMLElement && instances.has(entry.target))) return;
+  measureAll();
+  schedule();
+});
 const particles: Particle[] = [];
 const stars: Star[] = [];
 let positions = new Float32Array(0);
@@ -48,13 +52,17 @@ let canvas: HTMLCanvasElement | undefined;
 let renderer: ReturnType<typeof createRenderer> | undefined;
 let width = 0;
 let height = 0;
+let originX = 0;
+let originY = 0;
 let frame = 0;
 let lastRender = 0;
 let nextMeasure = 0;
 let scrollActiveUntil = 0;
+let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
 let spoilerId = 0;
 let motion: MediaQueryList;
+const canvasMargin = 128;
 
 function measure(element: HTMLElement): Rect[] {
   const content = element.querySelector(":scope > .md-spoiler-content");
@@ -70,10 +78,10 @@ function measure(element: HTMLElement): Rect[] {
     boxes.push(...media.getClientRects());
   }
   const rects = boxes.filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
-    const x = rect.left + scrollX - 2;
-    const y = rect.top + scrollY - 2;
-    const rectWidth = rect.width + 4;
-    const rectHeight = rect.height + 4;
+    const x = Math.round(rect.left + scrollX - 2);
+    const y = Math.round(rect.top + scrollY - 2);
+    const rectWidth = Math.round(rect.width + 4);
+    const rectHeight = Math.round(rect.height + 4);
     return { x, y, width: rectWidth, height: rectHeight, area: rectWidth * rectHeight };
   });
   const contains = (outer: Rect, inner: Rect) =>
@@ -93,10 +101,6 @@ function measure(element: HTMLElement): Rect[] {
 
 function updateMeasurement(instance: Spoiler) {
   instance.rects = measure(instance.element);
-  const fontSize = Number.parseFloat(getComputedStyle(instance.element).fontSize) || 16;
-  const textScale = Math.min(2.5, Math.max(0.65, fontSize / 16));
-  const mediaScale = Math.min(1.5, Math.max(1, ...instance.rects.map(rect => rect.height / 120)));
-  instance.scale = Math.max(textScale, mediaScale);
 }
 
 function bounds(rects: Rect[]) {
@@ -107,18 +111,18 @@ function bounds(rects: Rect[]) {
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
 }
 
-function particleCount(rects: Rect[], scale: number) {
+function particleCount(rects: Rect[]) {
   const area = rects.reduce((total, rect) => total + rect.area, 0);
-  return Math.max(18, Math.min(3000, Math.round(area / (18 * scale * scale))));
+  return Math.max(18, Math.min(20000, Math.round(area / 18)));
 }
 
-function particleStar(scale: number): Star {
+function particleStar(): Star {
   const depth = 0.08 + Math.random() * 0.42;
   const tint = Math.random();
   return {
     image: tint < 0.58 ? starSprites[1] : tint < 0.82 ? starSprites[0] : tint < 0.94 ? starSprites[4] : starSprites[2],
     part: null,
-    radius: (1.25 + Math.random() * 1.9 + Math.random() ** 18 * 2.4) * scale,
+    radius: 1.25 + Math.random() * 1.9 + Math.random() ** 18 * 2.4,
     x: 0, y: 0, dx: 0, dy: 0,
     driftX: 0, driftY: 0,
     returnRate: 1.5,
@@ -159,7 +163,7 @@ function radicalInverse(index: number, base: number) {
 function makeParticle(owner: Spoiler, index: number, count: number): Particle {
   return {
     owner,
-    star: particleStar(owner.scale),
+    star: particleStar(),
     rect: chooseRect(owner.rects),
     u: (radicalInverse(index + 1, 2) + Math.random() / count) % 1,
     v: (radicalInverse(index + 1, 3) + Math.random() / count) % 1,
@@ -187,14 +191,14 @@ function targetPosition(particle: Particle): [number, number] {
   const rects = particle.owner.rects;
   if (!rects.length) return [-100, -100];
   const rect = rects[particle.rect % rects.length];
-  return [rect.x - scrollX + particle.u * rect.width, rect.y - scrollY + particle.v * rect.height];
+  return [rect.x - originX + particle.u * rect.width, rect.y - originY + particle.v * rect.height];
 }
 
 function prepareOutward(particle: Particle) {
   const [x, y] = targetPosition(particle);
   const area = bounds(particle.owner.rects);
-  const centerX = area.x - scrollX;
-  const centerY = area.y - scrollY;
+  const centerX = area.x - originX;
+  const centerY = area.y - originY;
   let xDirection = x - centerX + (Math.random() - 0.5) * area.width * 0.24;
   let yDirection = y - centerY + (Math.random() - 0.5) * Math.max(18, area.height) * 0.8;
   const length = Math.hypot(xDirection, yDirection);
@@ -218,7 +222,7 @@ function resetParticles(instance: Spoiler) {
     instance.particles = [];
     return;
   }
-  const count = particleCount(instance.rects, instance.scale);
+  const count = particleCount(instance.rects);
   instance.particles = Array.from({ length: count }, (_, index) => makeParticle(instance, index, count));
 }
 
@@ -233,18 +237,38 @@ function syncParticles() {
   renderer?.resize(stars, width, height);
 }
 
+function moveCanvas() {
+  if (!canvas) return false;
+  const x = scrollX - canvasMargin;
+  const y = scrollY - canvasMargin;
+  if (x === originX && y === originY) return false;
+  originX = x;
+  originY = y;
+  canvas.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  return true;
+}
+
 function resizeCanvas() {
   if (!canvas || !renderer) return;
-  width = Math.max(1, innerWidth);
-  height = Math.max(1, innerHeight);
+  width = Math.max(1, innerWidth + canvasMargin * 2);
+  height = Math.max(1, innerHeight + canvasMargin * 2);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
   const scale = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  for (const instance of instances.values()) {
-    updateMeasurement(instance);
-    if (instance.state === "hidden") resetParticles(instance);
-  }
-  syncParticles();
+  renderer.resize(stars, width, height);
+  moveCanvas();
+  measureAll();
+}
+
+function queueResize() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeTimer = undefined;
+    resizeCanvas();
+    schedule();
+  }, 180);
 }
 
 function ensureRenderer() {
@@ -252,7 +276,10 @@ function ensureRenderer() {
   canvas = document.createElement("canvas");
   canvas.className = "md-spoiler-stars";
   canvas.setAttribute("aria-hidden", "true");
-  document.body.append(canvas);
+  const layer = document.createElement("div");
+  layer.className = "md-spoiler-star-layer";
+  layer.append(canvas);
+  document.body.append(layer);
   renderer = createRenderer(canvas, starSprites, 4);
   canvas.addEventListener("webglcontextlost", event => event.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => {
@@ -261,10 +288,8 @@ function ensureRenderer() {
     schedule();
   });
   resizeCanvas();
-  addEventListener("resize", () => {
-    resizeCanvas();
-    schedule();
-  });
+  addEventListener("resize", queueResize);
+  visualViewport?.addEventListener("resize", queueResize);
   addEventListener("scroll", () => {
     scrollActiveUntil = performance.now() + 160;
     schedule();
@@ -305,9 +330,9 @@ function measureAll(force = false) {
   for (const instance of instances.values()) {
     updateMeasurement(instance);
     if (instance.state !== "hidden") continue;
-    const desired = particleCount(instance.rects, instance.scale);
+    const desired = particleCount(instance.rects);
     const current = instance.particles.length;
-    const rebuild = instance.rects.length > 0 && (force || desired > current + 8 || desired < current * 0.78);
+    const rebuild = instance.rects.length > 0 && (force || desired > current * 1.18 + 4 || desired < current * 0.78);
     if (rebuild) {
       resetParticles(instance);
       changed = true;
@@ -432,10 +457,12 @@ function writePositions(time: number, now: number) {
 }
 
 function particlesVisible() {
+  const viewportWidth = width - canvasMargin * 2;
+  const viewportHeight = height - canvasMargin * 2;
   return particles.some(particle => particle.owner.rects.some(rect => {
     const x = rect.x - scrollX;
     const y = rect.y - scrollY;
-    return x + rect.width > -100 && x < width + 100 && y + rect.height > -100 && y < height + 100;
+    return x + rect.width > -100 && x < viewportWidth + 100 && y + rect.height > -100 && y < viewportHeight + 100;
   }));
 }
 
@@ -445,6 +472,7 @@ function render(now: number) {
     lastRender = 0;
     return;
   }
+  if (moveCanvas()) scrollActiveUntil = now + 160;
   if (!particles.length || !particlesVisible()) {
     renderer.draw(0, 1, 0, new Float32Array(0), true);
     lastRender = 0;
@@ -479,11 +507,11 @@ function register(element: HTMLElement) {
     state: element.querySelector(":scope > .md-spoiler-toggle")?.getAttribute("aria-expanded") === "true" ? "shown" : "hidden",
     particles: [],
     rects: [],
-    scale: 1,
     startedAt: 0,
     finishedAt: 0,
   };
   instances.set(element, instance);
+  sizeObserver.observe(element);
   if (instance.content) {
     instance.content.id ||= `md-spoiler-content-${++spoilerId}`;
     element.querySelector(":scope > .md-spoiler-toggle")?.setAttribute("aria-controls", instance.content.id);
@@ -502,6 +530,7 @@ function unregisterDisconnected() {
   for (const [element, instance] of instances) {
     if (element.isConnected) continue;
     instance.particles = [];
+    sizeObserver.unobserve(element);
     instances.delete(element);
     changed = true;
   }
