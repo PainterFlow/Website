@@ -32,7 +32,7 @@ export function renderBody(body: string, media: Attachment[], shared: MediaRegis
     registry.set(file.name, {
       type: file.mime.startsWith("image/") ? "image" : file.mime.startsWith("video/") ? "video" : "file",
       onUse: () => used?.add(file),
-      src: "/api/media/" + file.id, label: file.alt,
+      src: "/cdn/posts/" + file.id, label: file.alt,
     });
   }
   const tree = markdown.runSync(markdown.parse(body));

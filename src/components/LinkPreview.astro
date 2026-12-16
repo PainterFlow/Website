@@ -11,9 +11,9 @@ interface Props {
 const { title, description, article, buttons = [] } = Astro.props;
 const url = new URL(Astro.props.path ?? Astro.url.pathname, Astro.site);
 const { attachment } = Astro.props;
-const media = attachment && new URL("/api/media/" + attachment.id, Astro.site);
+const media = attachment && new URL("/cdn/posts/" + attachment.id, Astro.site);
 const video = attachment?.mime.startsWith("video/") ? media : undefined;
-const cover = video ? attachment?.poster && new URL("/api/media/" + attachment.poster, Astro.site) : media;
+const cover = video ? attachment?.poster && new URL("/cdn/posts/" + attachment.poster, Astro.site) : media;
 const preview = cover || new URL("/blob-face-preview.jpg", Astro.site);
 const image = cover || new URL("/blob-face.jpg", Astro.site);
 const imageAlt = cover ? attachment!.alt : "A smiling face made of blue and white stars against a dark sky.";

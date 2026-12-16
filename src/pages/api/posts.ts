@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
-import { localUploads, mime, validUpload } from "../../server/media";
+import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../server/media";
 import { limited } from "../../server/limit";
 import { renderBody, type Attachment } from "../../markdown/post-body";
 import { excerpt } from "../../markdown/excerpt";
@@ -22,7 +22,7 @@ const identity = z.object({
   created: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
 });
 const input = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("upload"), mime }),
+  z.object({ action: z.literal("upload"), mime, size: z.number().int().min(1).max(100 * 1024 ** 2) }),
   attachment.extend({ action: z.literal("register"), id: z.string().uuid(), mime,
     filename: z.string().min(1).max(255), poster: z.string().uuid().optional() }),
   attachment.extend({ action: z.literal("editFile"), id: z.string().uuid() }),
@@ -34,6 +34,15 @@ const input = z.discriminatedUnion("action", [
     summary: z.string().max(2000), privat: z.boolean(),
   }).extend(identity.partial().shape),
 ]);
+
+// Preview has no scheduled cleanup. A storage outage must not block new edits.
+async function cleanPreviewUploads() {
+  try {
+    await cleanExpiredUploads(20);
+  } catch {
+    console.warn("Preview upload cleanup deferred.");
+  }
+}
 
 export const POST: APIRoute = async ({ cookies, request }) => {
   const reply = (data: object, status = 200) => Response.json(data, { status, headers: privateHeaders });
@@ -59,13 +68,22 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   }
   if (data.action === "upload") {
     const id = crypto.randomUUID();
+    let token: string | undefined;
+    if (!localUploads) {
+      if (!process.env.BLOB_READ_WRITE_TOKEN)
+        return reply({ error: "Private file storage is not connected to this deployment." }, 503);
+      try {
+        token = await generateClientTokenFromReadWriteToken({
+          pathname: "posts/" + id, allowedContentTypes: [data.mime], maximumSizeInBytes: data.size,
+          validUntil: Date.now() + 900000, addRandomSuffix: false, allowOverwrite: false,
+        });
+      } catch {
+        return reply({ error: "Storage could not authorize this upload. Check the Blob connection." }, 503);
+      }
+    }
     await db()`INSERT INTO pending_uploads (id) VALUES (${id})`;
-    if (localUploads) return reply({ id, local: true });
-    const token = await generateClientTokenFromReadWriteToken({
-      pathname: "posts/" + id, allowedContentTypes: [data.mime], maximumSizeInBytes: 100 * 1024 ** 2,
-      validUntil: Date.now() + 900000, addRandomSuffix: false, allowOverwrite: false,
-    });
-    return reply({ id, token });
+    if (process.env.VERCEL_ENV === "preview") await cleanPreviewUploads();
+    return reply(localUploads ? { id, local: true } : { id, token });
   }
 
   const sql = db();
@@ -79,6 +97,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         await tx`INSERT INTO pending_uploads ${tx(deleted, "id", "expires_at")}`;
         return true;
       });
+      if (removed && process.env.VERCEL_ENV === "preview") await cleanPreviewUploads();
       return removed ? reply({ removed }) : reply({ error: "File no longer exists." }, 404);
     }
     if (data.action === "register" || data.action === "editFile") {

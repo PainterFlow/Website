@@ -9,7 +9,7 @@ export const postMedia = readMedia(source) as MediaRegistry;
 
 export function embeddedMedia(html: string) {
   return parse(html).querySelectorAll("img, video").flatMap(node => {
-    const match = node.getAttribute("src")?.match(/^\/api\/media\/([0-9a-f-]{36})$/);
+    const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})$/);
     return match ? [match[1]] : [];
   });
 }

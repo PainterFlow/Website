@@ -1,7 +1,7 @@
 import { fileTypeFromBuffer } from "file-type";
-import { get } from "@vercel/blob";
+import { del, get } from "@vercel/blob";
 import { z } from "astro/zod";
-import { localEditor } from "./db";
+import { db, localEditor } from "./db";
 
 export const mime = z.enum(["image/jpeg","image/png","image/webp","image/gif","image/avif","video/mp4","video/webm","application/octet-stream"]);
 export const localUploads = localEditor ? new Map<string, Blob>() : undefined;
@@ -42,4 +42,16 @@ export async function validUpload(id: string, type: string) {
   }
   const detected = await fileTypeFromBuffer(bytes).catch(() => undefined);
   return detected?.mime === type;
+}
+
+export async function cleanExpiredUploads(limit: number) {
+  const sql = db();
+  // Only expired reservations are eligible. Leave rows for retry on storage failure.
+  const expired = await sql`SELECT id FROM pending_uploads
+    WHERE expires_at <= now() ORDER BY expires_at LIMIT ${limit}`;
+  const ids = expired.map(row => row.id);
+  if (!ids.length) return;
+  if (localUploads) ids.forEach(id => localUploads.delete(id));
+  else await del(ids.map(id => "posts/" + id), { abortSignal: AbortSignal.timeout(5000) });
+  await sql`DELETE FROM pending_uploads WHERE id IN ${sql(ids)}`;
 }

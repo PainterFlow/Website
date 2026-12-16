@@ -14,7 +14,7 @@ async function api(data: object) {
 const inlineTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "video/mp4", "video/webm"]);
 
 async function sendFile(file: Blob, mime: string) {
-  const { id, token, local } = await api({ action: "upload", mime });
+  const { id, token, local } = await api({ action: "upload", mime, size: file.size });
   if (import.meta.env.DEV && local) {
     const response = await fetch("/api/media/" + id, { method: "PUT", headers: { "Content-Type": mime }, body: file });
     if (!response.ok) throw new Error("Local upload failed.");
@@ -291,7 +291,10 @@ export function initEditor(root: HTMLElement) {
   };
   field("choose-file").onclick = () => picker.click();
   field("cancel-upload").onclick = showLibrary;
+  let uploadedId: string | undefined;
+  let uploadedPoster: string | undefined;
   picker.onchange = () => {
+    uploadedId = uploadedPoster = undefined;
     const file = picker.files?.[0];
     if (!file) return;
     const base = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-")
@@ -324,13 +327,17 @@ export function initEditor(root: HTMLElement) {
         return;
       }
       const file = picker.files?.[0];
-      if (!file || file.size > 100 * 1024 ** 2) throw new Error("Choose a file up to 100 MiB.");
+      if (!file?.size || file.size > 100 * 1024 ** 2) throw new Error("Choose a file up to 100 MiB.");
       uploadStatus.textContent = "Uploading...";
       const mime = inlineTypes.has(file.type) ? file.type : "application/octet-stream";
-      const cover = mime.startsWith("video/") ? await videoCover(file) : null;
-      const id = await sendFile(file, mime);
-      const poster = cover ? await sendFile(cover, "image/jpeg") : undefined;
-      await api({ action: "register", id, name, mime, alt, filename: file.name, poster });
+      // A handle conflict or a failed verification should not upload the same bytes twice.
+      uploadedId ??= await sendFile(file, mime);
+      if (mime.startsWith("video/") && !uploadedPoster) {
+        const cover = await videoCover(file);
+        if (cover) uploadedPoster = await sendFile(cover, "image/jpeg");
+      }
+      uploadStatus.textContent = "Verifying upload...";
+      await api({ action: "register", id: uploadedId, name, mime, alt, filename: file.name, poster: uploadedPoster });
       insert(name);
     });
   };
