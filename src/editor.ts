@@ -13,6 +13,29 @@ async function api(data: object) {
 
 const inlineTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "video/mp4", "video/webm"]);
 
+export async function prepareUpload(file: File) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return file;
+  let worker: Worker | undefined;
+  try {
+    worker = new Worker(new URL("./compress-image.worker.ts", import.meta.url), { type: "module" });
+    const encoder = worker;
+    return await new Promise<File>(resolve => {
+      const timeout = window.setTimeout(() => resolve(file), 15000);
+      function finish(result?: File) {
+        clearTimeout(timeout);
+        resolve(result && result.size < file.size ? result : file);
+      }
+      encoder.onmessage = event => finish(event.data);
+      encoder.onerror = () => finish();
+      encoder.postMessage(file);
+    });
+  } catch {
+    return file;
+  } finally {
+    worker?.terminate();
+  }
+}
+
 async function sendFile(file: Blob, mime: string) {
   const { id, token, local } = await api({ action: "upload", mime, size: file.size });
   if (import.meta.env.DEV && local) {
@@ -217,6 +240,7 @@ export function initEditor(root: HTMLElement) {
     dialog.scrollTop = 0;
     editing = undefined;
     upload.reset();
+    prepared = undefined;
     upload.hidden = true;
     library.hidden = false;
     uploadStatus.textContent = "";
@@ -291,9 +315,11 @@ export function initEditor(root: HTMLElement) {
   };
   field("choose-file").onclick = () => picker.click();
   field("cancel-upload").onclick = showLibrary;
+  let prepared: File | undefined;
   let uploadedId: string | undefined;
   let uploadedPoster: string | undefined;
   picker.onchange = () => {
+    prepared = undefined;
     uploadedId = uploadedPoster = undefined;
     const file = picker.files?.[0];
     if (!file) return;
@@ -328,16 +354,23 @@ export function initEditor(root: HTMLElement) {
       }
       const file = picker.files?.[0];
       if (!file?.size || file.size > 100 * 1024 ** 2) throw new Error("Choose a file up to 100 MiB.");
+      if (!prepared) {
+        if (file.type.startsWith("image/")) uploadStatus.textContent = "Optimizing image...";
+        prepared = await prepareUpload(file);
+      }
+      const payload = prepared;
       uploadStatus.textContent = "Uploading...";
-      const mime = inlineTypes.has(file.type) ? file.type : "application/octet-stream";
+      const mime = inlineTypes.has(payload.type) ? payload.type : "application/octet-stream";
       // A handle conflict or a failed verification should not upload the same bytes twice.
-      uploadedId ??= await sendFile(file, mime);
+      uploadedId ??= await sendFile(payload, mime);
       if (mime.startsWith("video/") && !uploadedPoster) {
         const cover = await videoCover(file);
         if (cover) uploadedPoster = await sendFile(cover, "image/jpeg");
       }
       uploadStatus.textContent = "Verifying upload...";
-      await api({ action: "register", id: uploadedId, name, mime, alt, filename: file.name, poster: uploadedPoster });
+      await api({ action: "register", id: uploadedId, name, mime, alt, filename: payload.name, poster: uploadedPoster });
+      prepared = undefined;
+      upload.reset();
       insert(name);
     });
   };
