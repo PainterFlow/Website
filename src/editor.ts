@@ -74,7 +74,8 @@ export function initEditor(root: HTMLElement) {
     textarea.addEventListener("input", highlight);
     highlight();
   }
-  autoGrow(root.querySelector<HTMLTextAreaElement>("#title")!);
+  const titleField = root.querySelector<HTMLTextAreaElement>("#title")!;
+  autoGrow(titleField);
   autoGrow(root.querySelector<HTMLTextAreaElement>("#summary")!);
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
@@ -89,7 +90,7 @@ export function initEditor(root: HTMLElement) {
   const media: Attachment[] = JSON.parse(root.dataset.media!);
   const registry: MediaRegistry = JSON.parse(root.dataset.registry!);
   const queued: { attachment: Attachment; file: File; url: string; uploaded?: Attachment }[] = [];
-  const { slug, revision } = root.dataset;
+  const { slug, revision, created } = root.dataset;
 
   async function run(status: string, task: () => Promise<void>) {
     const focused = document.activeElement;
@@ -277,6 +278,16 @@ export function initEditor(root: HTMLElement) {
     return [...media, ...queued.map(item => item.uploaded!)];
   }
 
+  const remove = root.querySelector<HTMLButtonElement>("#delete-post");
+  if (remove) remove.onclick = () => {
+    if (!confirm(`Permanently delete "${titleField.defaultValue}" and its attachments? This cannot be undone.`)) return;
+    run("Deleting...", async () => {
+      await api({ action: "delete", slug, created, revision: Number(revision) });
+      saved = true;
+      location.replace("/admin/posts/");
+    });
+  };
+
   function save(privat: boolean) {
     const title = field("title").value.replace(/\r?\n/g, " ").trim();
     if (!title) {
@@ -288,7 +299,7 @@ export function initEditor(root: HTMLElement) {
       const attachments = await uploadQueued();
       editorStatus.textContent = "Saving...";
       const result = await api({
-        action: "save", slug, revision: revision ? Number(revision) : undefined,
+        action: "save", slug, created, revision: revision ? Number(revision) : undefined,
         title, summary: field("summary").value, body: body.value, media: attachments, privat,
       });
       saved = true;
