@@ -35,6 +35,7 @@ type Spoiler = {
   state: SpoilerState;
   particles: Particle[];
   rects: Rect[];
+  scale: number;
   startedAt: number;
   finishedAt: number;
 };
@@ -57,13 +58,46 @@ let spoilerId = 0;
 let motion: MediaQueryList;
 
 function measure(element: HTMLElement): Rect[] {
-  return [...element.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
+  const content = element.querySelector(":scope > .md-spoiler-content");
+  let boxes: DOMRect[] = [];
+  if (content) {
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    boxes = [...range.getClientRects()];
+    range.detach();
+  }
+  if (!boxes.length) boxes = [...element.getClientRects()];
+  for (const media of element.querySelectorAll(":scope > .md-spoiler-content :is(img, video, iframe, .md-file, .video-player)")) {
+    boxes.push(...media.getClientRects());
+  }
+  const rects = boxes.filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
     const x = rect.left - 2;
     const y = rect.top - 2;
     const rectWidth = rect.width + 4;
     const rectHeight = rect.height + 4;
     return { x, y, width: rectWidth, height: rectHeight, area: rectWidth * rectHeight };
   });
+  const contains = (outer: Rect, inner: Rect) =>
+    outer.x <= inner.x + 0.5 && outer.y <= inner.y + 0.5 &&
+    outer.x + outer.width >= inner.x + inner.width - 0.5 &&
+    outer.y + outer.height >= inner.y + inner.height - 0.5;
+  const result: Rect[] = [];
+  for (const rect of rects) {
+    if (result.some(other => contains(other, rect))) continue;
+    for (let index = result.length - 1; index >= 0; index -= 1) {
+      if (contains(rect, result[index])) result.splice(index, 1);
+    }
+    result.push(rect);
+  }
+  return result;
+}
+
+function updateMeasurement(instance: Spoiler) {
+  instance.rects = measure(instance.element);
+  const fontSize = Number.parseFloat(getComputedStyle(instance.element).fontSize) || 16;
+  const textScale = Math.min(2.5, Math.max(0.65, fontSize / 16));
+  const mediaScale = Math.min(1.5, Math.max(1, ...instance.rects.map(rect => rect.height / 120)));
+  instance.scale = Math.max(textScale, mediaScale);
 }
 
 function bounds(rects: Rect[]) {
@@ -74,18 +108,18 @@ function bounds(rects: Rect[]) {
   return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
 }
 
-function particleCount(rects: Rect[]) {
+function particleCount(rects: Rect[], scale: number) {
   const area = rects.reduce((total, rect) => total + rect.area, 0);
-  return Math.max(18, Math.min(240, Math.round(area / 18)));
+  return Math.max(18, Math.min(800, Math.round(area / (18 * scale * scale))));
 }
 
-function particleStar(): Star {
+function particleStar(scale: number): Star {
   const depth = 0.08 + Math.random() * 0.42;
   const tint = Math.random();
   return {
     image: tint < 0.58 ? starSprites[1] : tint < 0.82 ? starSprites[0] : tint < 0.94 ? starSprites[4] : starSprites[2],
     part: null,
-    radius: 1.25 + Math.random() * 1.9 + Math.random() ** 18 * 2.4,
+    radius: (1.25 + Math.random() * 1.9 + Math.random() ** 18 * 2.4) * scale,
     x: 0, y: 0, dx: 0, dy: 0,
     driftX: 0, driftY: 0,
     returnRate: 1.5,
@@ -112,15 +146,24 @@ function chooseRect(rects: Rect[]) {
   return 0;
 }
 
+function radicalInverse(index: number, base: number) {
+  let result = 0;
+  let fraction = 1 / base;
+  while (index > 0) {
+    result += fraction * (index % base);
+    index = Math.floor(index / base);
+    fraction /= base;
+  }
+  return result;
+}
+
 function makeParticle(owner: Spoiler, index: number, count: number): Particle {
-  const golden = 0.6180339887498949;
-  const offset = Math.random();
   return {
     owner,
-    star: particleStar(),
+    star: particleStar(owner.scale),
     rect: chooseRect(owner.rects),
-    u: (index * golden + offset) % 1,
-    v: (index * golden * golden + offset * 1.71 + Math.random() / count) % 1,
+    u: (radicalInverse(index + 1, 2) + Math.random() / count) % 1,
+    v: (radicalInverse(index + 1, 3) + Math.random() / count) % 1,
     outX: 0,
     outY: 0,
     arcX: 0,
@@ -174,7 +217,7 @@ function resetParticles(instance: Spoiler) {
     instance.particles = [];
     return;
   }
-  const count = particleCount(instance.rects);
+  const count = particleCount(instance.rects, instance.scale);
   instance.particles = Array.from({ length: count }, (_, index) => makeParticle(instance, index, count));
 }
 
@@ -197,7 +240,7 @@ function resizeCanvas() {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   for (const instance of instances.values()) {
-    instance.rects = measure(instance.element);
+    updateMeasurement(instance);
     if (instance.state === "hidden") resetParticles(instance);
   }
   syncParticles();
@@ -256,9 +299,9 @@ function updateAccess(instance: Spoiler) {
 function measureAll(force = false) {
   let changed = false;
   for (const instance of instances.values()) {
-    instance.rects = measure(instance.element);
+    updateMeasurement(instance);
     if (instance.state !== "hidden") continue;
-    const desired = particleCount(instance.rects);
+    const desired = particleCount(instance.rects, instance.scale);
     const current = instance.particles.length;
     const rebuild = instance.rects.length > 0 && (force || desired > current + 8 || desired < current * 0.78);
     if (rebuild) {
@@ -270,7 +313,7 @@ function measureAll(force = false) {
 }
 
 function transition(instance: Spoiler, opening: boolean, now: number) {
-  if (!instance.rects.length) instance.rects = measure(instance.element);
+  if (!instance.rects.length) updateMeasurement(instance);
   if (!instance.particles.length) {
     resetParticles(instance);
     syncParticles();
@@ -305,7 +348,7 @@ function toggle(instance: Spoiler) {
       instance.particles = [];
     } else {
       instance.state = "hidden";
-      instance.rects = measure(instance.element);
+      updateMeasurement(instance);
       resetParticles(instance);
       for (const particle of instance.particles) {
         particle.currentX = particle.currentY = 0;
@@ -422,6 +465,7 @@ function register(element: HTMLElement) {
     state: element.querySelector(":scope > .md-spoiler-toggle")?.getAttribute("aria-expanded") === "true" ? "shown" : "hidden",
     particles: [],
     rects: [],
+    scale: 1,
     startedAt: 0,
     finishedAt: 0,
   };
@@ -430,7 +474,7 @@ function register(element: HTMLElement) {
     instance.content.id ||= `md-spoiler-content-${++spoilerId}`;
     element.querySelector(":scope > .md-spoiler-toggle")?.setAttribute("aria-controls", instance.content.id);
   }
-  instance.rects = measure(element);
+  updateMeasurement(instance);
   if (instance.state === "hidden") resetParticles(instance);
   updateAccess(instance);
   ensureRenderer();

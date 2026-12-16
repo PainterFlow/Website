@@ -141,8 +141,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  .md-spoiler:focus-within {
+  .md-spoiler:has(.md-spoiler-toggle:focus-visible) {
     outline: 1px solid #8bc6ff;
+  }
+
+  .md-spoiler:has(.md-spoiler-content > :is(img, video, iframe, .md-file, .video-player)) {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
   }
 
   .md-spoiler-toggle {
@@ -169,6 +175,7 @@
     opacity: 0;
     transition: opacity .32s ease .22s;
     user-select: none;
+    pointer-events: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
