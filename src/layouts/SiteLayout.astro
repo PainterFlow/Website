@@ -32,5 +32,10 @@ const { title, description, article = false, buttons } = Astro.props;
       </slot>
       {Astro.slots.has("default") && <div class="page-content"><slot /></div>}
     </main>
+    <script>
+      import { startVideoControls } from "../video-controls";
+
+      startVideoControls();
+    </script>
   </body>
 </html>

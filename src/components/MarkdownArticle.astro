@@ -3,17 +3,17 @@
 </article>
 
 <script>
-  document.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const button = event.target.closest<HTMLButtonElement>(".md-spoiler > button");
-    const content = button?.nextElementSibling;
-    if (!button || !(content instanceof HTMLElement)) return;
+  import { startSpoilers } from "../spoiler-stars";
 
-    content.hidden = !content.hidden;
-    button.setAttribute("aria-expanded", String(!content.hidden));
-    button.textContent = content.hidden ? "Show spoiler" : "Hide spoiler";
-  });
+  startSpoilers();
 </script>
+
+<noscript>
+  <style>
+    .md-spoiler-content { opacity: 1 !important; }
+    .md-spoiler-toggle { display: none !important; }
+  </style>
+</noscript>
 
 <style is:global>
   .markdown-article {
@@ -133,9 +133,58 @@
     color: #b6b6b6;
   }
 
-  .md-spoiler button {
-    font: inherit;
+  .md-spoiler {
+    position: relative;
+    border-radius: .25em;
     cursor: pointer;
+    outline-offset: .15em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .md-spoiler:focus-within {
+    outline: 1px solid #8bc6ff;
+  }
+
+  .md-spoiler-toggle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  .md-spoiler-content {
+    opacity: 1;
+  }
+
+  .md-spoiler.is-open .md-spoiler-content {
+    transition: opacity .42s ease .1s;
+  }
+
+  .md-spoiler:not(.is-open) .md-spoiler-content {
+    opacity: 0;
+    transition: opacity .32s ease .22s;
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .md-spoiler-content {
+      transition: none !important;
+    }
+  }
+
+  .md-spoiler-stars {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    z-index: 80;
   }
 
   .md-effect-glitch {

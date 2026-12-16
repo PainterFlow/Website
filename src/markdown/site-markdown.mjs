@@ -16,7 +16,7 @@ const alertLabels = new Map([
 const literalElements = new Set([
   "a", "button", "code", "kbd", "pre", "samp", "script", "style", "textarea",
 ]);
-const inlineSyntax = /\|\|([^|\n]+)\|\||\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[--]{2,}>|->|--|\.\.\./gu;
+const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[--]{2,}>|->|--|\.\.\./gu;
 
 const text = (value) => ({ type: "text", value });
 const element = (tagName, properties, children = []) => ({
@@ -45,15 +45,10 @@ function inlineNodes(value, registry) {
   let end = 0;
 
   for (const match of value.matchAll(inlineSyntax)) {
-    const [token, spoiler, effectText, effectName, underline, mediaId] = match;
+    const [token, effectText, effectName, underline, mediaId] = match;
     const media = registry.get(mediaId);
     if (match.index > end) nodes.push(text(value.slice(end, match.index)));
-    if (spoiler?.trim()) {
-      nodes.push(element("span", { className: ["md-spoiler"] }, [
-        element("button", { type: "button", ariaExpanded: "false" }, [text("Show spoiler")]),
-        element("span", { hidden: true }, [text(spoiler.trim())]),
-      ]));
-    } else if (effectName) {
+    if (effectName) {
       nodes.push(element("span", { className: [`md-effect-${effectName}`] }, [text(effectText)]));
     } else if (underline) {
       nodes.push(element("u", {}, [text(underline)]));
@@ -68,6 +63,105 @@ function inlineNodes(value, registry) {
 
   if (end < value.length) nodes.push(text(value.slice(end)));
   return nodes;
+}
+
+function findDelimiter(nodes, startIndex = 0, startOffset = 0) {
+  for (let index = startIndex; index < nodes.length; index += 1) {
+    const node = nodes[index];
+    if (node.type !== "text") continue;
+    const offset = node.value.indexOf("||", index === startIndex ? startOffset : 0);
+    if (offset >= 0) return { index, offset };
+  }
+}
+
+function splitText(node, parts) {
+  return parts.filter(Boolean).map(text);
+}
+
+function splitSpoiler(nodes, open, close) {
+  const before = [];
+  const inner = [];
+  const after = [];
+
+  nodes.forEach((node, index) => {
+    if (index < open.index) {
+      before.push(node);
+    } else if (index > close.index) {
+      after.push(node);
+    } else if (open.index === close.index) {
+      before.push(...splitText(node, [node.value.slice(0, open.offset)]));
+      inner.push(...splitText(node, [node.value.slice(open.offset + 2, close.offset)]));
+      after.push(...splitText(node, [node.value.slice(close.offset + 2)]));
+    } else if (index === open.index) {
+      before.push(...splitText(node, [node.value.slice(0, open.offset)]));
+      inner.push(...splitText(node, [node.value.slice(open.offset + 2)]));
+    } else if (index === close.index) {
+      inner.push(...splitText(node, [node.value.slice(0, close.offset)]));
+      after.push(...splitText(node, [node.value.slice(close.offset + 2)]));
+    } else {
+      inner.push(node);
+    }
+  });
+
+  return { before, inner, after };
+}
+
+function trimInline(nodes, start) {
+  const result = [...nodes];
+  while (result.length) {
+    const index = start ? 0 : result.length - 1;
+    const edge = result[index];
+    if (edge.type !== "text") break;
+    const value = start ? edge.value.replace(/^\s+/, "") : edge.value.replace(/\s+$/, "");
+    if (value) {
+      result[index] = { ...edge, value };
+      break;
+    }
+    result.splice(index, 1);
+  }
+  return result;
+}
+
+function hasInlineContent(nodes) {
+  return nodes.some(node => node.type !== "text" || node.value.trim());
+}
+
+function spoilerElement(children) {
+  return element("span", { className: ["md-spoiler"] }, [
+    element("button", {
+      type: "button",
+      className: ["md-spoiler-toggle"],
+      ariaExpanded: "false",
+      ariaLabel: "Show spoiler",
+    }),
+    element("span", { className: ["md-spoiler-content"] }, children),
+  ]);
+}
+
+function spoilerNodes(nodes) {
+  const output = [];
+  let remaining = nodes;
+
+  while (true) {
+    const open = findDelimiter(remaining);
+    if (!open) return [...output, ...remaining];
+    const close = findDelimiter(remaining, open.index, open.offset + 2);
+    if (!close) return [...output, ...remaining];
+
+    const parts = splitSpoiler(remaining, open, close);
+    const inner = trimInline(trimInline(parts.inner, true), false);
+    if (!hasInlineContent(inner)) {
+      output.push(...parts.before, text("||"));
+      remaining = [
+        ...splitText(remaining[open.index], [remaining[open.index].value.slice(open.offset + 2)]),
+        ...remaining.slice(open.index + 1),
+      ];
+      continue;
+    }
+
+    output.push(...parts.before, spoilerElement(inner));
+    remaining = parts.after;
+  }
 }
 
 function mediaMention(link) {
@@ -128,7 +222,7 @@ function transformChildren(children, registry) {
       result.push(...inlineNodes(node.value, registry));
     }
   }
-  return result;
+  return spoilerNodes(result);
 }
 
 function alert(node, registry) {

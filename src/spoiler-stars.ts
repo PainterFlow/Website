@@ -1,0 +1,498 @@
+import { createRenderer } from "./star-renderer";
+import { starSprites, type Star } from "./stars";
+
+type SpoilerState = "hidden" | "revealing" | "shown" | "hiding";
+type Rect = { x: number; y: number; width: number; height: number; area: number };
+
+type Particle = {
+  owner: Spoiler;
+  star: Star;
+  rect: number;
+  u: number;
+  v: number;
+  outX: number;
+  outY: number;
+  arcX: number;
+  arcY: number;
+  arc: number;
+  distance: number;
+  delay: number;
+  duration: number;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  fromAlpha: number;
+  toAlpha: number;
+  currentX: number;
+  currentY: number;
+  currentAlpha: number;
+};
+
+type Spoiler = {
+  element: HTMLElement;
+  content: HTMLElement | null;
+  state: SpoilerState;
+  particles: Particle[];
+  rects: Rect[];
+  startedAt: number;
+  finishedAt: number;
+};
+
+const instances = new Map<HTMLElement, Spoiler>();
+const particles: Particle[] = [];
+const stars: Star[] = [];
+let positions = new Float32Array(0);
+let canvas: HTMLCanvasElement | undefined;
+let renderer: ReturnType<typeof createRenderer> | undefined;
+let width = 0;
+let height = 0;
+let frame = 0;
+let lastRender = 0;
+let nextMeasure = 0;
+let lastScrollX = 0;
+let lastScrollY = 0;
+let started = false;
+let spoilerId = 0;
+let motion: MediaQueryList;
+
+function measure(element: HTMLElement): Rect[] {
+  return [...element.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
+    const x = rect.left - 2;
+    const y = rect.top - 2;
+    const rectWidth = rect.width + 4;
+    const rectHeight = rect.height + 4;
+    return { x, y, width: rectWidth, height: rectHeight, area: rectWidth * rectHeight };
+  });
+}
+
+function bounds(rects: Rect[]) {
+  const left = Math.min(...rects.map(rect => rect.x));
+  const right = Math.max(...rects.map(rect => rect.x + rect.width));
+  const top = Math.min(...rects.map(rect => rect.y));
+  const bottom = Math.max(...rects.map(rect => rect.y + rect.height));
+  return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+}
+
+function particleCount(rects: Rect[]) {
+  const area = rects.reduce((total, rect) => total + rect.area, 0);
+  return Math.max(18, Math.min(240, Math.round(area / 18)));
+}
+
+function particleStar(): Star {
+  const depth = 0.08 + Math.random() * 0.42;
+  const tint = Math.random();
+  return {
+    image: tint < 0.58 ? starSprites[1] : tint < 0.82 ? starSprites[0] : tint < 0.94 ? starSprites[4] : starSprites[2],
+    part: null,
+    radius: 1.25 + Math.random() * 1.9 + Math.random() ** 18 * 2.4,
+    x: 0, y: 0, dx: 0, dy: 0,
+    driftX: 0, driftY: 0,
+    returnRate: 1.5,
+    decayRate: 3,
+    travelScale: 1,
+    frequency: 0.22 + depth * 0.28,
+    drift: 2 + depth * 5,
+    delay: 0,
+    sensitivity: 0,
+    vx: 0,
+    vy: 0,
+    phase: Math.random() * Math.PI * 2,
+    depth,
+    brightness: 0.66 + Math.random() * 0.34,
+  };
+}
+
+function chooseRect(rects: Rect[]) {
+  let choice = Math.random() * rects.reduce((total, rect) => total + rect.area, 0);
+  for (let index = 0; index < rects.length; index += 1) {
+    choice -= rects[index].area;
+    if (choice <= 0) return index;
+  }
+  return 0;
+}
+
+function makeParticle(owner: Spoiler, index: number, count: number): Particle {
+  const golden = 0.6180339887498949;
+  const offset = Math.random();
+  return {
+    owner,
+    star: particleStar(),
+    rect: chooseRect(owner.rects),
+    u: (index * golden + offset) % 1,
+    v: (index * golden * golden + offset * 1.71 + Math.random() / count) % 1,
+    outX: 0,
+    outY: 0,
+    arcX: 0,
+    arcY: 0,
+    arc: 5 + Math.random() * 13,
+    distance: 0,
+    delay: 0,
+    duration: 0,
+    fromX: 0,
+    fromY: 0,
+    toX: 0,
+    toY: 0,
+    fromAlpha: 1,
+    toAlpha: 1,
+    currentX: 0,
+    currentY: 0,
+    currentAlpha: 1,
+  };
+}
+
+function targetPosition(particle: Particle): [number, number] {
+  const rects = particle.owner.rects;
+  if (!rects.length) return [-100, -100];
+  const rect = rects[particle.rect % rects.length];
+  return [rect.x + particle.u * rect.width, rect.y + particle.v * rect.height];
+}
+
+function prepareOutward(particle: Particle) {
+  const [x, y] = targetPosition(particle);
+  const area = bounds(particle.owner.rects);
+  let xDirection = x - area.x + (Math.random() - 0.5) * area.width * 0.24;
+  let yDirection = y - area.y + (Math.random() - 0.5) * Math.max(18, area.height) * 0.8;
+  const length = Math.hypot(xDirection, yDirection);
+  if (length < 0.01) {
+    const angle = Math.random() * Math.PI * 2;
+    xDirection = Math.cos(angle);
+    yDirection = Math.sin(angle);
+  } else {
+    xDirection /= length;
+    yDirection /= length;
+  }
+  particle.outX = xDirection;
+  particle.outY = yDirection;
+  particle.arcX = -yDirection;
+  particle.arcY = xDirection;
+  particle.distance = 22 + Math.random() * 42 + Math.min(30, area.width * 0.06);
+}
+
+function resetParticles(instance: Spoiler) {
+  if (!instance.rects.length) {
+    instance.particles = [];
+    return;
+  }
+  const count = particleCount(instance.rects);
+  instance.particles = Array.from({ length: count }, (_, index) => makeParticle(instance, index, count));
+}
+
+function syncParticles() {
+  particles.length = 0;
+  stars.length = 0;
+  for (const instance of instances.values()) {
+    particles.push(...instance.particles);
+    for (const particle of instance.particles) stars.push(particle.star);
+  }
+  positions = new Float32Array(particles.length * 4);
+  renderer?.resize(stars, width, height);
+}
+
+function resizeCanvas() {
+  if (!canvas || !renderer) return;
+  width = Math.max(1, innerWidth);
+  height = Math.max(1, innerHeight);
+  const scale = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  for (const instance of instances.values()) {
+    instance.rects = measure(instance.element);
+    if (instance.state === "hidden") resetParticles(instance);
+  }
+  syncParticles();
+}
+
+function ensureRenderer() {
+  if (renderer) return;
+  canvas = document.createElement("canvas");
+  canvas.className = "md-spoiler-stars";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.append(canvas);
+  renderer = createRenderer(canvas, starSprites, 4);
+  canvas.addEventListener("webglcontextlost", event => event.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => {
+    renderer = createRenderer(canvas!, starSprites, 4);
+    resizeCanvas();
+    schedule();
+  });
+  resizeCanvas();
+  addEventListener("resize", () => {
+    resizeCanvas();
+    schedule();
+  });
+  addEventListener("scroll", schedule, { passive: true });
+}
+
+function focusable(content: HTMLElement | null) {
+  if (!content) return [];
+  return [...content.querySelectorAll<HTMLElement>(
+    "a[href], button, input, select, textarea, iframe, audio[controls], video[controls], [tabindex]"
+  )];
+}
+
+function updateAccess(instance: Spoiler) {
+  const open = instance.state === "shown" || instance.state === "revealing";
+  const toggle = instance.element.querySelector(":scope > .md-spoiler-toggle");
+  instance.element.classList.toggle("is-open", open);
+  toggle?.setAttribute("aria-expanded", String(open));
+  toggle?.setAttribute("aria-label", open ? "Hide spoiler" : "Show spoiler");
+  instance.content?.setAttribute("aria-hidden", String(!open));
+  for (const element of focusable(instance.content)) {
+    if (!open) {
+      if (!element.hasAttribute("data-spoiler-tabindex")) {
+        element.setAttribute("data-spoiler-tabindex", element.getAttribute("tabindex") ?? "");
+      }
+      element.tabIndex = -1;
+    } else if (element.hasAttribute("data-spoiler-tabindex")) {
+      const previous = element.getAttribute("data-spoiler-tabindex");
+      if (previous) element.setAttribute("tabindex", previous);
+      else element.removeAttribute("tabindex");
+      element.removeAttribute("data-spoiler-tabindex");
+    }
+  }
+}
+
+function measureAll(force = false) {
+  let changed = false;
+  for (const instance of instances.values()) {
+    instance.rects = measure(instance.element);
+    if (instance.state !== "hidden") continue;
+    const desired = particleCount(instance.rects);
+    const current = instance.particles.length;
+    const rebuild = instance.rects.length > 0 && (force || desired > current + 8 || desired < current * 0.78);
+    if (rebuild) {
+      resetParticles(instance);
+      changed = true;
+    }
+  }
+  if (changed) syncParticles();
+}
+
+function transition(instance: Spoiler, opening: boolean, now: number) {
+  if (!instance.rects.length) instance.rects = measure(instance.element);
+  if (!instance.particles.length) {
+    resetParticles(instance);
+    syncParticles();
+  }
+
+  for (const particle of instance.particles) {
+    prepareOutward(particle);
+    const hasCurrent = instance.state === "revealing" || instance.state === "hiding";
+    particle.fromX = hasCurrent ? particle.currentX : opening ? 0 : particle.outX * particle.distance;
+    particle.fromY = hasCurrent ? particle.currentY : opening ? 0 : particle.outY * particle.distance;
+    particle.toX = opening ? particle.outX * particle.distance : 0;
+    particle.toY = opening ? particle.outY * particle.distance : 0;
+    particle.fromAlpha = hasCurrent ? particle.currentAlpha : opening ? 1 : 0;
+    particle.toAlpha = opening ? 0 : 1;
+    particle.delay = Math.random() * (opening ? 130 : 80);
+    particle.duration = opening ? 650 + Math.random() * 220 : 500 + Math.random() * 160;
+  }
+
+  instance.state = opening ? "revealing" : "hiding";
+  instance.startedAt = now;
+  instance.finishedAt = now + (opening ? 1050 : 760);
+  updateAccess(instance);
+  schedule();
+}
+
+function toggle(instance: Spoiler) {
+  const now = performance.now();
+  if (motion.matches) {
+    const opening = instance.state === "hidden" || instance.state === "hiding";
+    if (opening) {
+      instance.state = "shown";
+      instance.particles = [];
+    } else {
+      instance.state = "hidden";
+      instance.rects = measure(instance.element);
+      resetParticles(instance);
+      for (const particle of instance.particles) {
+        particle.currentX = particle.currentY = 0;
+        particle.currentAlpha = 1;
+      }
+    }
+    updateAccess(instance);
+    syncParticles();
+    schedule();
+    return;
+  }
+  transition(instance, instance.state === "hidden" || instance.state === "hiding", now);
+}
+
+function finishTransitions(now: number) {
+  let changed = false;
+  for (const instance of instances.values()) {
+    if ((instance.state !== "revealing" && instance.state !== "hiding") || now < instance.finishedAt) continue;
+    if (instance.state === "revealing") {
+      instance.state = "shown";
+      instance.particles = [];
+    } else {
+      instance.state = "hidden";
+      for (const particle of instance.particles) {
+        particle.currentX = particle.currentY = 0;
+        particle.currentAlpha = 1;
+      }
+    }
+    changed = true;
+  }
+  if (changed) syncParticles();
+}
+
+function writePositions(time: number, now: number) {
+  for (let index = 0; index < particles.length; index += 1) {
+    const particle = particles[index];
+    const owner = particle.owner;
+    const [targetX, targetY] = targetPosition(particle);
+    let x = targetX;
+    let y = targetY;
+    let alpha = owner.state === "hidden" ? 1 : 0;
+
+    if (owner.state === "revealing" || owner.state === "hiding") {
+      const elapsed = now - owner.startedAt - particle.delay;
+      const amount = Math.min(1, Math.max(0, elapsed / particle.duration));
+      const ease = amount < 0.5 ? 4 * amount ** 3 : 1 - ((-2 * amount + 2) ** 3) / 2;
+      const arc = Math.sin(amount * Math.PI) * particle.arc;
+      const offsetX = particle.fromX + (particle.toX - particle.fromX) * ease;
+      const offsetY = particle.fromY + (particle.toY - particle.fromY) * ease;
+      x = targetX + offsetX + particle.arcX * arc;
+      y = targetY + offsetY + particle.arcY * arc;
+      alpha = particle.fromAlpha + (particle.toAlpha - particle.fromAlpha) * ease;
+      particle.currentX = offsetX + particle.arcX * arc;
+      particle.currentY = offsetY + particle.arcY * arc;
+      particle.currentAlpha = alpha;
+    } else if (owner.state === "hidden") {
+      particle.currentX = particle.currentY = 0;
+      particle.currentAlpha = 1;
+    }
+
+    const offset = index * 4;
+    positions[offset] = x;
+    positions[offset + 1] = y;
+    positions[offset + 2] = 0;
+    positions[offset + 3] = alpha;
+  }
+}
+
+function particlesVisible() {
+  return particles.some(particle => particle.owner.rects.some(rect =>
+    rect.x + rect.width > -100 && rect.x < width + 100 && rect.y + rect.height > -100 && rect.y < height + 100
+  ));
+}
+
+function render(now: number) {
+  frame = 0;
+  if (!renderer) {
+    lastRender = 0;
+    return;
+  }
+  if (!particles.length || !particlesVisible()) {
+    renderer.draw(0, 1, 0, new Float32Array(0), true);
+    lastRender = 0;
+    return;
+  }
+
+  const interval = motion.matches ? 100 : 32;
+  if (!lastRender || now - lastRender >= interval) {
+    if (now >= nextMeasure || scrollX !== lastScrollX || scrollY !== lastScrollY) {
+      measureAll();
+      nextMeasure = now + 250;
+      lastScrollX = scrollX;
+      lastScrollY = scrollY;
+    }
+    finishTransitions(now);
+    writePositions(motion.matches ? 0 : now / 1000, now);
+    renderer.draw(motion.matches ? 0 : now / 1000, 1, 0, positions, true);
+    lastRender = now;
+  }
+
+  if (particles.length && !motion.matches) frame = requestAnimationFrame(render);
+  else lastRender = 0;
+}
+
+function schedule() {
+  if (!frame && renderer && particles.length) frame = requestAnimationFrame(render);
+}
+
+function register(element: HTMLElement) {
+  if (instances.has(element)) return;
+  const instance: Spoiler = {
+    element,
+    content: element.querySelector<HTMLElement>(":scope > .md-spoiler-content"),
+    state: element.querySelector(":scope > .md-spoiler-toggle")?.getAttribute("aria-expanded") === "true" ? "shown" : "hidden",
+    particles: [],
+    rects: [],
+    startedAt: 0,
+    finishedAt: 0,
+  };
+  instances.set(element, instance);
+  if (instance.content) {
+    instance.content.id ||= `md-spoiler-content-${++spoilerId}`;
+    element.querySelector(":scope > .md-spoiler-toggle")?.setAttribute("aria-controls", instance.content.id);
+  }
+  instance.rects = measure(element);
+  if (instance.state === "hidden") resetParticles(instance);
+  updateAccess(instance);
+  ensureRenderer();
+  syncParticles();
+  measureAll();
+  schedule();
+}
+
+function unregisterDisconnected() {
+  let changed = false;
+  for (const [element, instance] of instances) {
+    if (element.isConnected) continue;
+    instance.particles = [];
+    instances.delete(element);
+    changed = true;
+  }
+  if (changed) syncParticles();
+}
+
+function scan(root: ParentNode) {
+  if (root instanceof HTMLElement && root.matches(".md-spoiler")) register(root);
+  for (const element of root.querySelectorAll<HTMLElement>(".md-spoiler")) register(element);
+}
+
+function interactive(target: Element, spoiler: HTMLElement) {
+  const control = target.closest("a[href], button, input, select, textarea, audio, video, iframe");
+  return Boolean(control && control !== spoiler && spoiler.contains(control));
+}
+
+export function startSpoilers() {
+  if (started) return;
+  started = true;
+  motion = matchMedia("(prefers-reduced-motion: reduce)");
+  scan(document);
+  document.addEventListener("click", event => {
+    if (!(event.target instanceof Element)) return;
+    const element = event.target.closest<HTMLElement>(".md-spoiler");
+    if (!element) return;
+    const instance = instances.get(element);
+    if (!instance) return;
+    const toggleButton = event.target.closest(".md-spoiler-toggle");
+    if (!toggleButton && (instance.state === "shown" || instance.state === "revealing") && interactive(event.target, element)) return;
+    event.preventDefault();
+    toggle(instance);
+  });
+  new MutationObserver(records => {
+    unregisterDisconnected();
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement || node instanceof DocumentFragment) scan(node);
+      }
+    }
+    for (const instance of instances.values()) updateAccess(instance);
+    measureAll();
+    schedule();
+  }).observe(document.body, { childList: true, subtree: true });
+  motion.addEventListener("change", () => {
+    measureAll(true);
+    schedule();
+  });
+  document.fonts?.ready.then(() => {
+    measureAll(true);
+    schedule();
+  });
+}

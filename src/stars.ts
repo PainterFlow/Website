@@ -57,6 +57,7 @@ const beacon = sprite("#d5eeff", "#70b9ff", 6);
 const pearl = sprite("#f8f9ff", "#ccdfff", 4);
 const glint = sprite("#f8fcff", "#93caff", 4, 0.075);
 const gold = sprite("#fff1e7", "#ffb989", 8);
+export const starSprites = [ice, white, amber, beacon, pearl, gold, glint];
 
 // Keep the brightest stars spread across both eyes and the smile.
 const highlights = [
@@ -254,7 +255,7 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
 export type Star = ReturnType<typeof makeStar>;
 
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
-  const sprites = [ice, white, amber, beacon, pearl, gold, glint];
+  const sprites = [...starSprites];
   const homeFace = shape === "face" && !canvas.dataset.shape;
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
