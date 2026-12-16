@@ -5,6 +5,7 @@ import LinkPreview from "../components/LinkPreview.astro";
 interface Props {
   title: string;
   description?: string;
+  attachment?: import("../markdown/post-body").Attachment;
   article?: boolean;
   buttons?: { label: string; href: string }[];
 }
@@ -20,7 +21,7 @@ const { title, description, article = false, buttons } = Astro.props;
     <meta name="theme-color" content="#171717" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>{title}</title>
-    {description && <LinkPreview {title} {description} {article} {buttons} />}
+    {description && <LinkPreview attachment={Astro.props.attachment} {title} {description} {article} {buttons} />}
   </head>
   <body>
     <main>

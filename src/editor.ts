@@ -1,7 +1,6 @@
 import { tagParts } from "./markdown/tags";
-import { inBatches } from "./batches";
 import { put } from "@vercel/blob/client";
-import { renderBody, type Attachment, type MediaRegistry } from "./markdown/post-body";
+import type { Attachment } from "./markdown/post-body";
 
 async function api(data: object) {
   const response = await fetch("/api/posts", {
@@ -10,6 +9,43 @@ async function api(data: object) {
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) throw new Error(result?.error || "Request failed. Your edits are still here.");
   return result;
+}
+
+const inlineTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "video/mp4", "video/webm"]);
+
+async function sendFile(file: Blob, mime: string) {
+  const { id, token, local } = await api({ action: "upload", mime });
+  if (import.meta.env.DEV && local) {
+    const response = await fetch("/api/media/" + id, { method: "PUT", headers: { "Content-Type": mime }, body: file });
+    if (!response.ok) throw new Error("Local upload failed.");
+  } else {
+    await put("posts/" + id, file, { access: "private", token, contentType: mime });
+  }
+  return id;
+}
+
+async function videoCover(file: File) {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.src = URL.createObjectURL(file);
+  try {
+    return await new Promise<Blob | null>(resolve => {
+      const timer = setTimeout(() => resolve(null), 8000);
+      video.onerror = () => { clearTimeout(timer); resolve(null); };
+      video.onloadeddata = () => {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 1200 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => { clearTimeout(timer); resolve(blob); }, "image/jpeg", .84);
+      };
+    });
+  } finally {
+    URL.revokeObjectURL(video.src);
+    video.removeAttribute("src");
+    video.load();
+  }
 }
 
 function autoGrow(field: HTMLTextAreaElement) {
@@ -43,7 +79,7 @@ function animatedClose(dialog: HTMLDialogElement) {
 
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    void close();
+    if (!dialog.inert) void close();
   });
   dialog.addEventListener("submit", event => {
     if (!(event.target instanceof HTMLFormElement) || event.target.method !== "dialog") return;
@@ -85,11 +121,7 @@ export function initEditor(root: HTMLElement) {
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
   const fileName = root.querySelector<HTMLElement>("#file-name")!;
   const uploadButton = root.querySelector<HTMLButtonElement>("#submit-upload")!;
-  const mentions = root.querySelector<HTMLElement>("#mentions")!;
-  const mentionTemplate = root.querySelector<HTMLTemplateElement>("#mention-template")!;
-  const media: Attachment[] = JSON.parse(root.dataset.media!);
-  const registry: MediaRegistry = JSON.parse(root.dataset.registry!);
-  const queued: { attachment: Attachment; file: File; url: string; uploaded?: Attachment }[] = [];
+  let media: Attachment[] = [];
   const { slug, revision, created } = root.dataset;
 
   async function run(status: string, task: () => Promise<void>) {
@@ -115,15 +147,19 @@ export function initEditor(root: HTMLElement) {
     field("toggle").setAttribute("aria-pressed", "false");
   }
 
-  field("toggle").onclick = () => {
+  field("toggle").onclick = async () => {
     if (!preview.hidden) return showEditor();
     const article = preview.querySelector(".markdown-article")!;
     const contents = document.createElement("template");
-    contents.innerHTML = renderBody(body.value, [...media, ...queued.map(item => item.attachment)], registry);
-    const localURLs = new Map(queued.map(item => ["/api/media/" + item.attachment.id, item.url]));
-    for (const element of contents.content.querySelectorAll<HTMLImageElement | HTMLVideoElement>("img[src], video[src]")) {
-      const url = localURLs.get(element.getAttribute("src")!);
-      if (url) element.src = url;
+    try {
+      const source = body.value;
+      const result = await api({ action: "preview", slug, body: source });
+      if (body.value !== source) return;
+      editorStatus.textContent = "";
+      contents.innerHTML = result.html;
+    } catch (error) {
+      editorStatus.textContent = (error as Error).message;
+      return;
     }
     article.replaceChildren(contents.content);
     body.hidden = true;
@@ -131,85 +167,161 @@ export function initEditor(root: HTMLElement) {
     field("toggle").setAttribute("aria-pressed", "true");
   };
 
-  function mention(file: Attachment) {
-    const button = mentionTemplate.content.querySelector("button")!.cloneNode(true) as HTMLButtonElement;
-    button.textContent = "@" + file.name;
-    button.title = file.alt;
-    button.onclick = () => {
-      showEditor();
-      const start = body.selectionStart;
-      const space = start && !/\s/.test(body.value[start - 1]) ? " " : "";
-      body.setRangeText(space + button.textContent + " ", start, body.selectionEnd, "end");
-      body.dispatchEvent(new Event("input"));
-      body.focus();
-    };
-    const remove = button.cloneNode(false) as HTMLButtonElement;
-    remove.textContent = "×";
-    remove.title = "Remove @" + file.name;
-    remove.setAttribute("aria-label", remove.title);
-    remove.onclick = () => {
-      if (!confirm("Remove @" + file.name + " on save? Mentions in the text will remain.")) return;
-      const index = media.indexOf(file);
-      if (index >= 0) media.splice(index, 1);
-      else {
-        const [item] = queued.splice(queued.findIndex(item => item.attachment === file), 1);
-        URL.revokeObjectURL(item.url);
-      }
-      group.remove();
-      mentions.hidden = !mentions.childElementCount;
-      showEditor();
-    };
-    const group = document.createElement("span");
-    group.append(button, remove);
-    mentions.append(group);
-    mentions.hidden = false;
+  const library = root.querySelector<HTMLElement>("#library")!;
+  const files = root.querySelector<HTMLElement>("#files")!;
+  const template = root.querySelector<HTMLTemplateElement>("#file-template")!;
+  const filter = field("filter-files");
+  let editing: Attachment | undefined;
+  const moreFiles = root.querySelector<HTMLButtonElement>("#more-files")!;
+  let requestId = 0;
+  async function loadLibrary(append = false) {
+    const current = ++requestId;
+    moreFiles.hidden = true;
+    if (!append) files.textContent = "Loading files...";
+    try {
+      const params = new URLSearchParams({ q: filter.value, offset: String(append ? media.length : 0) });
+      const response = await fetch("/api/library?" + params);
+      if (response.status === 503) throw new Error("Apply database migration 004 before uploading files.");
+      if (!response.ok) throw new Error("Could not load attachments. Check your session and try again.");
+      const page = await response.json();
+      if (current !== requestId) return;
+      media = append ? [...media, ...page.files] : page.files;
+      renderFiles();
+      moreFiles.hidden = !page.more;
+    } catch (error) {
+      if (current === requestId) files.textContent = (error as Error).message;
+    }
   }
-  const originalCount = media.length;
-  media.forEach(mention);
-  field("attach").onclick = () => dialog.showModal();
-  field("choose-file").onclick = () => picker.click();
-  field("cancel-upload").onclick = closeAttachment;
-  dialog.addEventListener("close", () => {
+
+  function insert(name: string) {
+    showEditor();
+    const start = body.selectionStart;
+    const space = start && !/\s/.test(body.value[start - 1]) ? " " : "";
+    body.setRangeText(space + "@" + name + " ", start, body.selectionEnd, "end");
+    body.dispatchEvent(new Event("input"));
+    void closeAttachment().then(() => body.focus());
+  }
+
+  function showLibrary() {
+    editing = undefined;
     upload.reset();
-    fileName.textContent = "No file selected";
+    upload.hidden = true;
+    library.hidden = false;
     uploadStatus.textContent = "";
-    uploadButton.disabled = true;
-  });
+    void loadLibrary();
+    filter.focus();
+  }
+
+  function details(name: string, alt: string, label: string) {
+    library.hidden = true;
+    upload.hidden = false;
+    field("attachment-mention").value = name;
+    field("alt").value = alt;
+    fileName.textContent = label;
+    uploadStatus.textContent = "";
+    uploadButton.textContent = editing ? "Save changes" : "Upload and insert";
+    field("attachment-mention").focus();
+  }
+
+  async function manage(task: () => Promise<void>) {
+    if (dialog.inert || dialog.classList.contains("is-closing")) return;
+    dialog.inert = true;
+    uploadStatus.textContent = "";
+    try {
+      await task();
+    } catch (error) {
+      uploadStatus.textContent = (error as Error).message;
+    } finally {
+      dialog.inert = false;
+    }
+  }
+
+  function renderFiles() {
+    const rows = document.createDocumentFragment();
+    for (const item of media) {
+      const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const handle = "@" + item.name;
+      row.querySelector("strong")!.textContent = handle;
+      row.querySelector("small")!.textContent = item.alt;
+      const button = (name: string) => row.querySelector<HTMLButtonElement>("." + name + "-file")!;
+      button("insert").title = "Insert " + handle;
+      button("insert").onclick = () => insert(item.name);
+      button("copy").onclick = () => manage(async () => {
+        await navigator.clipboard.writeText(handle);
+        button("copy").textContent = "Copied";
+      });
+      button("edit").onclick = () => {
+        editing = item;
+        details(item.name, item.alt, "Changes apply across posts. Existing mentions keep their old handles.");
+      };
+      button("delete").onclick = () => {
+        if (!confirm("Delete " + handle + " from the shared library?")) return;
+        void manage(async () => {
+          await api({ action: "deleteFile", id: item.id });
+          media = media.filter(file => file !== item);
+          renderFiles();
+        });
+      };
+      rows.append(row);
+    }
+    files.replaceChildren(rows.childElementCount ? rows : filter.value ? "No matching files." : "No files yet.");
+  }
+  let searchTimer: number;
+  filter.oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(loadLibrary, 200);
+  };
+  moreFiles.onclick = () => loadLibrary(true);
+  field("attach").onclick = () => {
+    filter.value = "";
+    showLibrary();
+    dialog.showModal();
+    filter.focus();
+  };
+  field("choose-file").onclick = () => picker.click();
+  field("cancel-upload").onclick = showLibrary;
   picker.onchange = () => {
     const file = picker.files?.[0];
-    fileName.textContent = file?.name || "No file selected";
-    uploadButton.disabled = !file;
-    uploadStatus.textContent = "";
-    if (!file || field("attachment-mention").value) return;
+    if (!file) return;
     const base = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^[^a-zA-Z0-9]+/, "").slice(0, 60) || "media";
+      .replace(/^[^a-zA-Z0-9]+/, "").slice(0, 56) || "file";
     let name = base;
-    for (let suffix = 2; (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)); suffix++) {
-      name = base.slice(0, 63 - String(suffix).length) + "-" + suffix;
-    }
-    field("attachment-mention").value = name;
+    for (let i = 2; media.some(item => item.name === name); i++)
+      name = base + "-" + i;
+    details(name, inlineTypes.has(file.type) ? "" : file.name, file.name);
   };
-
   upload.onsubmit = event => {
     event.preventDefault();
-    const file = picker.files?.[0];
-    if (!file || dialog.classList.contains("is-closing")) return;
     const name = field("attachment-mention").value;
     const alt = field("alt").value.trim();
-    if (!alt) { uploadStatus.textContent = "Enter alt text."; return; }
-    if (media.some(item => item.name === name) || queued.some(item => item.attachment.name === name)) {
-      uploadStatus.textContent = "Choose a unique name."; return;
+    if (!alt) { uploadStatus.textContent = "Enter a description."; return; }
+    if (media.some(item => item.id !== editing?.id && item.name === name)) {
+      uploadStatus.textContent = "Choose a unique handle."; return;
     }
-    if (media.length + queued.length >= 50) { uploadStatus.textContent = "A post can have up to 50 attachments."; return; }
-    if (!picker.accept.split(",").includes(file.type)) { uploadStatus.textContent = "Choose a supported image or video."; return; }
-    if (file.size > 100 * 1024 ** 2) { uploadStatus.textContent = "Choose a file under 100 MiB."; return; }
-
-    const attachment = { id: crypto.randomUUID(), name, alt, mime: file.type };
-    queued.push({ attachment, file, url: URL.createObjectURL(file) });
-    mention(attachment);
-    void closeAttachment();
-    showEditor();
-    editorStatus.textContent = "Attachment added. Select @" + name + " to insert it.";
+    void manage(async () => {
+      if (editing) {
+        await api({ action: "editFile", id: editing.id, name, alt });
+        if (editing.name !== name) {
+          const previous = new RegExp("(?<![\\p{L}\\p{N}_.@/+-])@" + editing.name + "(?![\\p{L}\\p{N}_-])", "gu");
+          if (previous.test(body.value) && confirm("Update @" + editing.name + " in this editor, including code examples?")) {
+            body.value = body.value.replace(previous, "@" + name);
+            body.dispatchEvent(new Event("input"));
+          }
+        }
+        showEditor();
+        showLibrary();
+        return;
+      }
+      const file = picker.files?.[0];
+      if (!file || file.size > 100 * 1024 ** 2) throw new Error("Choose a file up to 100 MiB.");
+      uploadStatus.textContent = "Uploading...";
+      const mime = inlineTypes.has(file.type) ? file.type : "application/octet-stream";
+      const cover = mime.startsWith("video/") ? await videoCover(file) : null;
+      const id = await sendFile(file, mime);
+      const poster = cover ? await sendFile(cover, "image/jpeg") : undefined;
+      await api({ action: "register", id, name, mime, alt, filename: file.name, poster });
+      insert(name);
+    });
   };
 
   const draftsDialog = root.querySelector<HTMLDialogElement>("#drafts-dialog")!;
@@ -256,31 +368,16 @@ export function initEditor(root: HTMLElement) {
   let saved = false;
   window.addEventListener("beforeunload", event => {
     if (saved) return;
-    if (media.length !== originalCount || queued.length || [field("title").value, field("summary").value, body.value]
+    if ([field("title").value, field("summary").value, body.value]
       .some((value, index) => value !== original[index])) {
       event.preventDefault();
       event.returnValue = true;
     }
   });
 
-  async function uploadQueued() {
-    await inBatches(queued, async item => {
-      if (item.uploaded) return;
-      const { id, token, local } = await api({ action: "upload", mime: item.file.type });
-      if (import.meta.env.DEV && local) {
-        const response = await fetch("/api/media/" + id, { method: "PUT", body: item.file });
-        if (!response.ok) throw new Error("Local upload failed.");
-      } else {
-        await put("posts/" + id, item.file, { access: "private", token, contentType: item.file.type });
-      }
-      item.uploaded = { ...item.attachment, id };
-    });
-    return [...media, ...queued.map(item => item.uploaded!)];
-  }
-
   const remove = root.querySelector<HTMLButtonElement>("#delete-post");
   if (remove) remove.onclick = () => {
-    if (!confirm(`Permanently delete "${titleField.defaultValue}" and its attachments? This cannot be undone.`)) return;
+    if (!confirm(`Permanently delete "${titleField.defaultValue}"? This cannot be undone.`)) return;
     run("Deleting...", async () => {
       await api({ action: "delete", slug, created, revision: Number(revision) });
       saved = true;
@@ -295,12 +392,10 @@ export function initEditor(root: HTMLElement) {
       editorStatus.textContent = "Enter a title.";
       return;
     }
-    run(queued.length ? "Uploading attachments..." : "Saving...", async () => {
-      const attachments = await uploadQueued();
-      editorStatus.textContent = "Saving...";
+    run("Saving...", async () => {
       const result = await api({
         action: "save", slug, created, revision: revision ? Number(revision) : undefined,
-        title, summary: field("summary").value, body: body.value, media: attachments, privat,
+        title, summary: field("summary").value, body: body.value, privat,
       });
       saved = true;
       location.replace("/posts/" + (privat ? "drafts/" : "") + result.slug + "/");

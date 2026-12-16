@@ -4,7 +4,7 @@ import type { APIRoute } from "astro";
 import { get } from "@vercel/blob";
 import { localUploads, mime } from "../../../server/media";
 import { editor, origin, privateHeaders } from "../../../server/auth";
-import { db } from "../../../server/db";
+import { db, hasLibrary } from "../../../server/db";
 
 export const prerender = false;
 export const GET: APIRoute = async ({ params, cookies, request }) => {
@@ -12,23 +12,31 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   if (blocked) return blocked;
   const missing = () => new Response(null, { status: 404, headers: privateHeaders });
   if (!params.id?.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)) return missing();
-  const [post] = await db()`SELECT privat, embedded, slug FROM attachments JOIN posts ON post_slug = slug
-    WHERE attachments.id = ${params.id}`;
-  if (!post) return missing();
-  let visible = !post.privat && post.embedded;
-  if (!post.privat && post.embedded === null) {
-    const legacy = await findPost(post.slug, false);
-    if (!legacy) return missing();
-    const ids = embeddedMedia(legacy.html);
-    visible = ids.includes(params.id);
-    await db()`UPDATE attachments a SET embedded = (a.id = ANY(${ids}::uuid[]))
-      FROM posts p WHERE p.slug = a.post_slug AND p.slug = ${legacy.slug}
-      AND p.revision = ${legacy.revision} AND a.embedded IS NULL`;
+  const [fileInfo] = await hasLibrary() ? await db()`SELECT f.id, f.filename, f.mime, f.poster = ${params.id} AS poster_request,
+    EXISTS (SELECT 1 FROM post_media a JOIN posts p ON p.slug = a.post_slug
+      WHERE a.id = f.id AND a.embedded AND NOT p.privat) AS visible,
+    (SELECT post_slug FROM post_media WHERE id = f.id AND embedded IS NULL LIMIT 1) AS legacy
+    FROM media_files f WHERE f.id = ${params.id} OR f.poster = ${params.id}`
+    : await db()`SELECT id, mime, NOT privat AND embedded AS visible,
+        CASE WHEN embedded IS NULL THEN post_slug END AS legacy
+      FROM attachments JOIN posts ON post_slug = slug WHERE id = ${params.id}`;
+  if (!fileInfo) return missing();
+  let visible = fileInfo.visible;
+  if (!visible && fileInfo.legacy) {
+    const legacy = await findPost(fileInfo.legacy, false);
+    if (legacy) visible = embeddedMedia(legacy.html).includes(fileInfo.id);
   }
   if (!visible && !await editor(cookies)) return missing();
   const headers = new Headers(privateHeaders);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+  const type = fileInfo.poster_request ? "image/jpeg" : fileInfo.mime;
+  if (!mime.safeParse(type).success) return missing();
+  headers.set("Content-Type", type);
+  if (type === "application/octet-stream") {
+    const name = fileInfo.filename.replace(/[\\/\x00-\x1f\x7f]/g, "_");
+    headers.set("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(name).replaceAll("'", "%27"));
+  }
   if (visible) {
     // IDs are immutable. Recheck visibility before every browser cache hit.
     const tag = '"' + params.id + '"';
@@ -45,9 +53,10 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   const file = await get("posts/" + params.id, {
     access: "private", useCache: true, headers: range ? { Range: range } : {},
   });
-  if (!file?.stream || !/^(image\/(jpeg|png|gif|webp|avif)|video\/(mp4|webm))$/.test(file.blob.contentType))
+  if (!file?.stream || file.blob.contentType !== type) {
+    await file?.stream?.cancel();
     return missing();
-  headers.set("Content-Type", file.blob.contentType);
+  }
   for (const key of ["content-range", "content-length", "accept-ranges"]) {
     const value = file.headers.get(key);
     if (value) headers.set(key, value);

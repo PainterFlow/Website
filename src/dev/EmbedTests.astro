@@ -117,7 +117,16 @@ const paths = [
       }
     }
     if (!expected.length) {
-      check(component.components.length === 2, "Expected no buttons");
+      if (row?.type === 12) {
+        check(component.components.length === 3 && row.items.length === 1, "Expected a single attachment");
+        const src = local(row.items[0].media.url);
+        const video = doc.querySelector<HTMLMetaElement>('meta[property="og:video"]');
+        const media = document.createElement(video ? "video" : "img");
+        if (media instanceof HTMLVideoElement) media.controls = true;
+        media.src = src;
+        media.style.maxWidth = "100%";
+        card.append(media);
+      } else check(component.components.length === 2, "Expected no buttons");
       return;
     }
     check(component.components.length === 3 && row?.type === 1 && row.components.length === expected.length,
@@ -150,7 +159,7 @@ const paths = [
     check(get("image:alt")?.trim(), "Missing image description");
     image.src = local(get("image"));
     await image.decode();
-    if (!x) check(image.naturalWidth === Number(get("image:width")) &&
+    if (!x && get("image:width")) check(image.naturalWidth === Number(get("image:width")) &&
       image.naturalHeight === Number(get("image:height")), "Incorrect image dimensions");
     const title = document.createElement("strong");
     title.textContent = get("title");

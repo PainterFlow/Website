@@ -1,22 +1,21 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { localUploads, mime, validUpload } from "../../server/media";
-import { inBatches } from "../../batches";
 import { limited } from "../../server/limit";
-import { renderBody } from "../../markdown/post-body";
+import { renderBody, type Attachment } from "../../markdown/post-body";
 import { excerpt } from "../../markdown/excerpt";
-import { embeddedMedia, postMedia } from "../../server/posts";
+import { postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { editor, origin, privateHeaders } from "../../server/auth";
-import { db } from "../../server/db";
+import { db, hasLibrary } from "../../server/db";
 
 export const prerender = false;
 
 const attachment = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
-  id: z.string().uuid(), alt: z.string().trim().min(1).max(500), mime,
+  alt: z.string().trim().min(1).max(500),
 });
-const content = z.object({ body: z.string().max(250000), media: z.array(attachment).max(50) });
+const content = z.object({ body: z.string().max(250000) });
 const identity = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),
   revision: z.number().int().positive(),
@@ -24,7 +23,12 @@ const identity = z.object({
 });
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("upload"), mime }),
+  attachment.extend({ action: z.literal("register"), id: z.string().uuid(), mime,
+    filename: z.string().min(1).max(255), poster: z.string().uuid().optional() }),
+  attachment.extend({ action: z.literal("editFile"), id: z.string().uuid() }),
+  z.object({ action: z.literal("deleteFile"), id: z.string().uuid() }),
   identity.extend({ action: z.literal("delete") }),
+  content.extend({ action: z.literal("preview"), slug: identity.shape.slug.optional() }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
     summary: z.string().max(2000), privat: z.boolean(),
@@ -40,6 +44,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   if (!user) return reply({ error: "Sign in again in another tab, then retry." }, 401);
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Check the post fields and attachment details." }, 400);
+  if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
   const data = parsed.data;
   if (data.action === "delete") {
     const deleted = await db().begin(async tx => {
@@ -47,7 +52,6 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         AND revision = ${data.revision} AND extract(epoch FROM created_at) = ${data.created}::numeric
         FOR UPDATE`;
       if (!post) return false;
-      await tx`INSERT INTO pending_uploads (id) SELECT id FROM attachments WHERE post_slug = ${data.slug}`;
       await tx`DELETE FROM posts WHERE slug = ${data.slug}`;
       return true;
     });
@@ -64,35 +68,67 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     return reply({ id, token });
   }
 
-  const base = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
-  const slug = data.slug ?? (base && base !== "drafts" ? base : "post");
   const sql = db();
-  const existing = data.slug ? await sql`SELECT id, name, mime, alt FROM attachments WHERE post_slug = ${slug}` : [];
-  for (const file of data.media) {
-    const saved = existing.find(row => row.id === file.id);
-    if (saved && (saved.name !== file.name || saved.mime !== file.mime || saved.alt !== file.alt))
-      return reply({ error: "Remove and reattach the file to change its details." }, 400);
-  }
-  const added = data.media.filter(file => !existing.some(row => row.id === file.id));
-  if (new Set(data.media.map(file => file.id)).size !== data.media.length)
-    return reply({ error: "Duplicate attachment." }, 400);
-  if (added.length) {
-    const pending = await sql`SELECT id FROM pending_uploads
-      WHERE id IN ${sql(added.map(file => file.id))} AND expires_at > now()`;
-    if (pending.length !== added.length)
-      return reply({ error: "Upload expired. Remove the attachment and upload it again." }, 400);
-    let invalid = false;
-    await inBatches(added, async file => {
-      if (!await validUpload(file.id, file.mime)) invalid = true;
-    });
-    if (invalid) return reply({ error: "Check that each file matches its media type." }, 400);
-  }
-  const html = renderBody(data.body, data.media, postMedia);
-  const preview = data.body.length > 500 ? excerpt(html) : "";
-  const embedded = data.media.length ? embeddedMedia(html) : [];
   const expired = new Error("Upload expired");
-
   try {
+    if (data.action === "deleteFile") {
+      const removed = await sql.begin(async tx => {
+        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} RETURNING id, poster`;
+        if (!file) return false;
+        const deleted = [file.id, file.poster].filter(Boolean).map(id => ({ id, expires_at: new Date(0) }));
+        await tx`INSERT INTO pending_uploads ${tx(deleted, "id", "expires_at")}`;
+        return true;
+      });
+      return removed ? reply({ removed }) : reply({ error: "File no longer exists." }, 404);
+    }
+    if (data.action === "register" || data.action === "editFile") {
+      if (postMedia.some(([key]) => key === data.name))
+        return reply({ error: "That handle belongs to the Markdown registry." }, 409);
+      const [alias] = await sql`SELECT 1 FROM post_media WHERE name = ${data.name} AND id <> ${data.id} LIMIT 1`;
+      if (alias && data.action === "register") return reply({ error: "A saved post uses this handle for another file." }, 409);
+      if (data.action === "editFile") {
+        if (alias) {
+          const [current] = await sql`SELECT name FROM media_files WHERE id = ${data.id}`;
+          if (current?.name !== data.name) return reply({ error: "That handle is in use." }, 409);
+        }
+        const [file] = await sql`UPDATE media_files SET name = ${data.name}, alt = ${data.alt}
+          WHERE id = ${data.id} RETURNING id`;
+        return file ? reply(file) : reply({ error: "File no longer exists." }, 404);
+      }
+      const ids = data.poster ? [data.id, data.poster] : [data.id];
+      const pending = await sql`SELECT id FROM pending_uploads WHERE id IN ${sql(ids)} AND expires_at > now()`;
+      if (pending.length !== ids.length) throw expired;
+      try {
+        if (!await validUpload(data.id, data.mime) ||
+            (data.poster && (!data.mime.startsWith("video/") || !await validUpload(data.poster, "image/jpeg"))))
+          return reply({ error: "The uploaded file does not match its type." }, 400);
+      } catch {
+        return reply({ error: "Could not verify the upload with storage. Please retry." }, 502);
+      }
+      await sql.begin(async tx => {
+        const claimed = await tx`DELETE FROM pending_uploads WHERE id IN ${tx(ids)}
+          AND expires_at > clock_timestamp() RETURNING id`;
+        if (claimed.length !== ids.length) throw expired;
+        await tx`INSERT INTO media_files (id, name, alt, mime, filename, poster)
+          VALUES (${data.id}, ${data.name}, ${data.alt}, ${data.mime}, ${data.filename}, ${data.poster ?? null})`;
+      });
+      return reply({ id: data.id });
+    }
+    const names = [...new Set(Array.from(data.body.matchAll(/@([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
+    if (names.length > 1000) return reply({ error: "Too many attachment handles." }, 400);
+    // Existing post aliases take priority over new library names.
+    const media = names.length ? await sql<Attachment[]>`
+      SELECT id, name, alt, mime, false AS linked FROM media_files WHERE name IN ${sql(names)}
+      UNION ALL
+      SELECT id, a.name, f.alt, f.mime, true AS linked FROM post_media a JOIN media_files f USING (id)
+        WHERE a.post_slug = ${data.slug ?? ""} AND a.name IN ${sql(names)} ORDER BY linked` : [];
+    const used = new Set<Attachment>();
+    const html = renderBody(data.body, media, postMedia, used);
+    if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
+    if (data.action === "preview") return reply({ html });
+    const base = data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
+    const slug = data.slug ?? (base && base !== "drafts" ? base : "post");
+    const preview = data.body.length > 500 ? excerpt(html) : "";
     const saved = await sql.begin(async tx => {
       const [row] = data.slug
         ? await tx`UPDATE posts SET title = ${data.title}, summary = ${data.summary}, body = ${data.body}, preview = ${preview},
@@ -103,27 +139,18 @@ export const POST: APIRoute = async ({ cookies, request }) => {
             VALUES (${slug}, ${user}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
               CASE WHEN ${data.privat} THEN NULL ELSE now() END) RETURNING slug, revision`;
       if (!row) return null;
-      const removed = existing.filter(row => !data.media.some(file => file.id === row.id));
-      if (removed.length) {
-        await tx`DELETE FROM attachments WHERE post_slug = ${slug} AND id IN ${tx(removed.map(row => row.id))}`;
-        await tx`INSERT INTO pending_uploads ${tx(removed, "id")}`;
-      }
-      if (added.length) {
-        const claimed = await tx`DELETE FROM pending_uploads
-          WHERE id IN ${tx(added.map(file => file.id))} AND expires_at > clock_timestamp() RETURNING id`;
-        if (claimed.length !== added.length) throw expired;
-        const files = added.map(file => ({ ...file, post_slug: slug }));
-        await tx`INSERT INTO attachments ${tx(files, "id", "post_slug", "name", "alt", "mime")}`;
-      }
-      if (data.media.length) {
-        await tx`UPDATE attachments SET embedded = (id = ANY(${embedded}::uuid[]))
-          WHERE post_slug = ${slug} AND embedded IS DISTINCT FROM (id = ANY(${embedded}::uuid[]))`;
+      await tx`DELETE FROM post_media WHERE post_slug = ${slug}`;
+      if (used.size) {
+        const links = [...used].map(({ id, name }) => ({ id, name, post_slug: slug, embedded: true }));
+        await tx`INSERT INTO post_media ${tx(links, "id", "name", "post_slug", "embedded")}`;
       }
       return row;
     });
     return saved ? reply(saved) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);
   } catch (error) {
     if (error === expired) return reply({ error: "Upload expired. Reattach the file." }, 409);
+    if (error instanceof Error && "code" in error && error.code === "23503")
+      return reply({ error: "A post or draft still references this file, or the file was removed. Reload and retry." }, 409);
     if (!(error instanceof Error) || !("code" in error) || error.code !== "23505") throw error;
     return reply({ error: "That post URL or attachment name is taken. Choose another." }, 409);
   }

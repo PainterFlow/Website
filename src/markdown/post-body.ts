@@ -21,16 +21,17 @@ function linkTags(node: { children: RootContent[] }) {
   });
 }
 
-export type Attachment = { id: string; name: string; alt: string; mime: string };
-export type MediaRegistry = [string, { type: "image" | "video"; src: string; label: string }][];
+export type Attachment = { id: string; name: string; alt: string; mime: string; poster?: string | null };
+export type MediaRegistry = [string, { type: "image" | "video" | "file"; src: string; label: string; onUse?: () => void }][];
 
 const markdown = unified().use(parse).use(gfm).use(rehype).use(sanitize).use(stringify);
 
-export function renderBody(body: string, media: Attachment[], shared: MediaRegistry) {
+export function renderBody(body: string, media: Attachment[], shared: MediaRegistry, used?: Set<Attachment>) {
   const registry = new Map(shared);
   for (const file of media) {
     registry.set(file.name, {
-      type: file.mime.startsWith("image/") ? "image" : "video",
+      type: file.mime.startsWith("image/") ? "image" : file.mime.startsWith("video/") ? "video" : "file",
+      onUse: () => used?.add(file),
       src: "/api/media/" + file.id, label: file.alt,
     });
   }

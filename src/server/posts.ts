@@ -3,7 +3,7 @@ import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
 import { renderBody, type Attachment, type MediaRegistry } from "../markdown/post-body";
-import { db } from "./db";
+import { db, hasLibrary } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
@@ -20,11 +20,11 @@ type Row = {
 };
 export type Post = Row & { html: string };
 
-// A revision covers the body and all attachments. Never cache authorization.
+// Library metadata can change independently of the post revision. Never cache authorization.
 const rendered = new Map<string, string>();
 let characters = 0;
 function render(row: Pick<Row, "created" | "slug" | "revision" | "media">, body: string) {
-  const key = [row.slug, row.created, row.revision].join(":");
+  const key = [row.slug, row.created, row.revision, JSON.stringify(row.media)].join(":");
   const cached = rendered.get(key);
   if (cached !== undefined) return cached;
   const html = renderBody(body, row.media, postMedia);
@@ -38,14 +38,23 @@ function render(row: Pick<Row, "created" | "slug" | "revision" | "media">, body:
   return html;
 }
 
+function linkedFiles(ready: boolean) {
+  const sql = db();
+  // Public reads continue working during rollout of migration 004.
+  if (!ready) return sql`coalesce((SELECT json_agg(a ORDER BY a.name)
+    FROM attachments a WHERE a.post_slug = p.slug), '[]')`;
+  return sql`coalesce((SELECT json_agg(json_build_object('id', a.id, 'name', a.name, 'mime', f.mime,
+    'alt', f.alt, 'poster', f.poster) ORDER BY a.name) FROM post_media a JOIN media_files f USING (id)
+    WHERE a.post_slug = p.slug), '[]')`;
+}
+
 export async function findPost(slug: string, privat: boolean | "editor", includeHtml = true): Promise<Post | undefined> {
   if (!process.env.DATABASE_URL) return;
   const sql = db();
   const [row] = await sql<Row[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
-      coalesce((SELECT json_agg(a ORDER BY a.name) FROM attachments a
-        WHERE a.post_slug = p.slug), '[]') AS media
+      ${linkedFiles(await hasLibrary())} AS media
     FROM posts p WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
   if (row) return { ...row, html: includeHtml ? render(row, row.body) : "" };
 }
@@ -68,8 +77,7 @@ export async function listPosts(before?: string | null, query = "") {
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.published_at AS date,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post THEN p.body END AS body,
-      CASE WHEN NOT p.long_post THEN coalesce((SELECT json_agg(a ORDER BY a.name)
-        FROM attachments a WHERE a.post_slug = p.slug), '[]') ELSE '[]' END AS media
+      CASE WHEN NOT p.long_post THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
     FROM posts p WHERE NOT p.privat ${filters.length ? filters : sql``}
       ${before ? sql`AND (p.published_at, p.slug) < (
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}

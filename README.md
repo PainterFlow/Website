@@ -25,7 +25,7 @@ Run `npm run dev:editor` and open [the local editor](http://localhost:3001/admin
 Vercel runs the Astro server routes. GitHub Pages can only host static files.
 Use a separate database and private Blob store for development. Keep production credentials out of untrusted previews.
 
-1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql), [002](db/002-post-maintenance.sql) and [003](db/003-search-and-limits.sql) in order in the database SQL console. Apply only missing migrations. Migration 003 requires pg_trgm and enables indexed substring searches and shared request limits. Until then the site uses per-instance limits. Set DATABASE_URL to the pooled connection string with TLS enabled.
+1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql), [002](db/002-post-maintenance.sql), [003](db/003-search-and-limits.sql) and [004](db/004-attachment-library.sql) in order in the database SQL console. Apply only missing migrations. Pause editor writes during migration 004. It copies existing uploads into the shared library and preserves handles in saved posts. Older public pages work before migration 004, but the new editor requires it. Migration 003 requires pg_trgm and enables indexed substring searches and shared request limits. Until then the site uses per-instance limits. Set DATABASE_URL to the pooled connection string with TLS enabled.
 2. Connect a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Use a dedicated store for this site.
 3. Set SITE_URL to the exact site origin, without a path. Create a GitHub OAuth app with that origin followed by /api/github as its callback URL. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
 4. Set EDITOR_GITHUB_IDS to the numeric id at https://api.github.com/users/PainterFlow. Sign-in requires the PainterFlow account and this single ID. An empty value or a list denies access.
@@ -40,7 +40,11 @@ The feed shows 12 posts per page. Posts longer than 500 characters use a summary
 
 Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publish to /posts/SLUG/. The first save sets the URL using the title. Choose a post below the editor to edit it. Moving a public post to drafts removes public access. It cannot revoke copies or old deployments.
 
-Upload an image or video, enter its name and alt text, then click its @name to insert it. Uploads are limited to 100 MiB each. Save the post to link the files to it. Only files embedded in published posts are public. Removing a mention and saving hides the file from visitors. Use the remove button beside a mention and save to detach the file. Detached files and unfinished uploads expire after 24 hours. Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
+Open the paperclip to search the shared library. Click a handle to insert it or copy it to the clipboard. Uploads up to 100 MiB enter the library immediately. You can rename a handle or change its description across posts. Saved posts keep their old handles. Every post can reference up to 50 files.
+
+Only files used in published posts are public. Removing the last public mention makes the file private. Deleting a post leaves the file in the library. Remove all saved references before deleting a file. The cleanup job removes deleted files and abandoned uploads. Posts render supported images and videos inline and offer other files as downloads. The first inline attachment supplies the social preview. For videos, the editor tries to capture a JPEG for image cards.
+
+Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
 
 Projects still use Markdown files with a title in YAML frontmatter under src/md-files/projects/. Setting privat to true hides a project from listings but anyone with its link can read it.
 
@@ -80,7 +84,16 @@ videos:
     title: BlobUI settings tour
 ```
 
-Write `@blobui-settings` or `@blobui-tour` in a post or project to embed the corresponding file. IDs are case-sensitive and can contain letters, digits, hyphens and underscores. Each ID must start with a letter or digit and be unique across both sections. Unknown mentions stay as text. Use `alt: ""` for a decorative image.
+For a download, add a files section to the same registry. Use a same-origin path for the browser download attribute.
+
+```yaml
+files:
+  sample:
+    src: /cdn/sample.zip
+    title: Sample project.zip
+```
+
+Write `@sample` to display a download link. Write `@blobui-settings` or `@blobui-tour` in a post or project to embed the corresponding file. IDs are case-sensitive and can contain letters, digits, hyphens and underscores. Each ID must start with a letter or digit and be unique across all sections. Unknown mentions stay as text. Use `alt: ""` for a decorative image.
 
 Start a blockquote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to create a GitHub-style alert.
 

@@ -58,6 +58,7 @@ function inlineNodes(value, registry) {
     } else if (underline) {
       nodes.push(element("u", {}, [text(underline)]));
     } else if (media) {
+      media.onUse?.();
       nodes.push(mediaElement(media) ?? text(token));
     } else {
       nodes.push(token.endsWith(">") ? arrowIcon(token) : text(symbols.get(token) ?? token));
@@ -78,6 +79,12 @@ function mediaMention(link) {
 function mediaElement({ src, label, type }, link) {
   const url = mediaURL(src);
   if (!url) return;
+  if (type === "file") {
+    return element("a", { href: src, download: true, className: ["md-file"] }, [
+      element("span", {}, [text(label)]),
+      element("span", { className: ["md-download"] }, [text("Download")]),
+    ]);
+  }
   if (type === "image" || (!type && /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname))) {
     return element("img", { src, alt: label, loading: "lazy" });
   }
@@ -99,7 +106,7 @@ function mediaElement({ src, label, type }, link) {
 
   if (type === "video" || /\.(?:mp4|webm|ogv)$/i.test(url.pathname)) {
     const fallback = link ?? element("a", { href: src }, [text(label)]);
-    return element("video", { src, controls: true, preload: "metadata", ariaLabel: label }, [fallback]);
+    return element("video", { src, controls: true, preload: "none", ariaLabel: label }, [fallback]);
   }
 }
 
@@ -162,7 +169,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 2,
+    version: 3,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {

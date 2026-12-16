@@ -4,20 +4,25 @@ interface Props {
   title: string;
   description: string;
   article: boolean;
+  attachment?: import("../markdown/post-body").Attachment;
   buttons?: { label: string; href: string }[];
 }
 
 const { title, description, article, buttons = [] } = Astro.props;
 const url = new URL(Astro.props.path ?? Astro.url.pathname, Astro.site);
-const preview = new URL("/blob-face-preview.jpg", Astro.site);
-const image = new URL("/blob-face.jpg", Astro.site);
-const imageAlt = "A smiling face made of blue and white stars against a dark sky.";
+const { attachment } = Astro.props;
+const media = attachment && new URL("/api/media/" + attachment.id, Astro.site);
+const video = attachment?.mime.startsWith("video/") ? media : undefined;
+const cover = video ? attachment?.poster && new URL("/api/media/" + attachment.poster, Astro.site) : media;
+const preview = cover || new URL("/blob-face-preview.jpg", Astro.site);
+const image = cover || new URL("/blob-face.jpg", Astro.site);
+const imageAlt = cover ? attachment!.alt : "A smiling face made of blue and white stars against a dark sky.";
 const blobPreview = {
   version: 1,
   siteName: "PainterFlow11",
   title,
   description,
-  attachments: [{ type: "image", url: preview.pathname }],
+  attachments: [{ type: "image", url: "/blob-face-preview.jpg" }],
 };
 const discordPreview = {
   component: {
@@ -25,6 +30,7 @@ const discordPreview = {
     components: [
       { type: 10, content: `## [${title}](${url})` },
       { type: 10, content: description },
+      ...(media ? [{ type: 12, items: [{ media: { url: media.href }, description: attachment!.alt }] }] : []),
       ...(buttons.length ? [{
         type: 1,
         components: buttons.map(({ label, href }) => ({
@@ -49,9 +55,15 @@ const discordPreview = {
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={preview} />
-<meta property="og:image:type" content="image/jpeg" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content={cover && !video ? attachment!.mime : "image/jpeg"} />
+{video && <>
+  <meta property="og:video" content={video} />
+  <meta property="og:video:type" content={attachment!.mime} />
+</>}
+{!cover && <>
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+</>}
 <meta property="og:image:alt" content={imageAlt} />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />

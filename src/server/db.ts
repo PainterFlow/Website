@@ -9,3 +9,12 @@ export function db() {
 }
 
 export const localEditor = import.meta.env.DEV && process.env.LOCAL_EDITOR === "1";
+
+let libraryReady = false;
+export async function hasLibrary() {
+  if (!libraryReady) {
+    const [row] = await db()`SELECT to_regclass('media_files') IS NOT NULL AS ready`;
+    libraryReady = row.ready;
+  }
+  return libraryReady;
+}

@@ -10,12 +10,12 @@ function isMapping(value) {
 
 export function readMedia(source = readFileSync(mediaFile, "utf8")) {
   const registry = parse(source) ?? {};
-  if (!isMapping(registry) || Object.keys(registry).some((key) => key !== "images" && key !== "videos")) {
-    throw new Error("md-media.yml expects images and videos mappings.");
+  if (!isMapping(registry) || Object.keys(registry).some((key) => key !== "images" && key !== "videos" && key !== "files")) {
+    throw new Error("md-media.yml expects images, videos and files mappings.");
   }
 
   const entries = new Map();
-  for (const [section, type, labelKey] of [["images", "image", "alt"], ["videos", "video", "title"]]) {
+  for (const [section, type, labelKey] of [["images", "image", "alt"], ["videos", "video", "title"], ["files", "file", "title"]]) {
     const group = registry[section] ?? {};
     if (!isMapping(group)) throw new Error(`md-media.yml: ${section} must be a mapping.`);
 
