@@ -69,11 +69,12 @@ function autoGrow(field: HTMLTextAreaElement) {
 }
 
 function animatedClose(dialog: HTMLDialogElement) {
-  async function close() {
+  async function close(value = "") {
     if (!dialog.open || dialog.classList.contains("is-closing")) return;
     dialog.classList.add("is-closing");
     await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
-    dialog.close();
+    dialog.close(value);
+    dialog.scrollTop = 0;
     dialog.classList.remove("is-closing");
   }
 
@@ -84,7 +85,7 @@ function animatedClose(dialog: HTMLDialogElement) {
   dialog.addEventListener("submit", event => {
     if (!(event.target instanceof HTMLFormElement) || event.target.method !== "dialog") return;
     event.preventDefault();
-    void close();
+    void close(event.submitter instanceof HTMLButtonElement ? event.submitter.value : "");
   });
   return close;
 }
@@ -117,6 +118,16 @@ export function initEditor(root: HTMLElement) {
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
   const dialog = root.querySelector<HTMLDialogElement>("#attachment-dialog")!;
   const closeAttachment = animatedClose(dialog);
+  const confirmation = root.querySelector<HTMLDialogElement>("#confirm-dialog")!;
+  animatedClose(confirmation);
+  function confirmChange(message: string, action: string) {
+    root.querySelector("#confirm-message")!.textContent = message;
+    field("confirm-action").textContent = action;
+    return new Promise<boolean>(resolve => {
+      confirmation.addEventListener("close", () => resolve(confirmation.returnValue === "accept"), { once: true });
+      confirmation.showModal();
+    });
+  }
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
   const fileName = root.querySelector<HTMLElement>("#file-name")!;
@@ -203,16 +214,17 @@ export function initEditor(root: HTMLElement) {
   }
 
   function showLibrary() {
+    dialog.scrollTop = 0;
     editing = undefined;
     upload.reset();
     upload.hidden = true;
     library.hidden = false;
     uploadStatus.textContent = "";
     void loadLibrary();
-    filter.focus();
   }
 
   function details(name: string, alt: string, label: string) {
+    dialog.scrollTop = 0;
     library.hidden = true;
     upload.hidden = false;
     field("attachment-mention").value = name;
@@ -254,8 +266,8 @@ export function initEditor(root: HTMLElement) {
         editing = item;
         details(item.name, item.alt, "Changes apply across posts. Existing mentions keep their old handles.");
       };
-      button("delete").onclick = () => {
-        if (!confirm("Delete " + handle + " from the shared library?")) return;
+      button("delete").onclick = async () => {
+        if (!await confirmChange("Delete " + handle + " from the shared library?", "Delete file")) return;
         void manage(async () => {
           await api({ action: "deleteFile", id: item.id });
           media = media.filter(file => file !== item);
@@ -276,7 +288,6 @@ export function initEditor(root: HTMLElement) {
     filter.value = "";
     showLibrary();
     dialog.showModal();
-    filter.focus();
   };
   field("choose-file").onclick = () => picker.click();
   field("cancel-upload").onclick = showLibrary;
@@ -303,7 +314,7 @@ export function initEditor(root: HTMLElement) {
         await api({ action: "editFile", id: editing.id, name, alt });
         if (editing.name !== name) {
           const previous = new RegExp("(?<![\\p{L}\\p{N}_.@/+-])@" + editing.name + "(?![\\p{L}\\p{N}_-])", "gu");
-          if (previous.test(body.value) && confirm("Update @" + editing.name + " in this editor, including code examples?")) {
+          if (previous.test(body.value) && await confirmChange("Update @" + editing.name + " in this editor, including code examples?", "Update mentions")) {
             body.value = body.value.replace(previous, "@" + name);
             body.dispatchEvent(new Event("input"));
           }
@@ -326,6 +337,7 @@ export function initEditor(root: HTMLElement) {
 
   const draftsDialog = root.querySelector<HTMLDialogElement>("#drafts-dialog")!;
   animatedClose(draftsDialog);
+  const draftTemplate = draftsDialog.querySelector<HTMLTemplateElement>("#draft-template")!;
   const list = draftsDialog.querySelector("nav")!;
   const more = draftsDialog.querySelector<HTMLButtonElement>("#more-posts")!;
   async function loadPosts() {
@@ -343,7 +355,7 @@ export function initEditor(root: HTMLElement) {
           heading.textContent = "Published posts";
           list.append(heading);
         }
-        const link = document.createElement("a");
+        const link = draftTemplate.content.querySelector("a")!.cloneNode(true) as HTMLAnchorElement;
         link.href = "/admin/posts/?edit=" + encodeURIComponent(post.slug);
         link.textContent = post.title;
         if (post.slug === slug) link.setAttribute("aria-current", "page");
@@ -376,8 +388,8 @@ export function initEditor(root: HTMLElement) {
   });
 
   const remove = root.querySelector<HTMLButtonElement>("#delete-post");
-  if (remove) remove.onclick = () => {
-    if (!confirm(`Permanently delete "${titleField.defaultValue}"? This cannot be undone.`)) return;
+  if (remove) remove.onclick = async () => {
+    if (!await confirmChange(`Permanently delete "${titleField.defaultValue}"? This cannot be undone.`, "Delete post")) return;
     run("Deleting...", async () => {
       await api({ action: "delete", slug, created, revision: Number(revision) });
       saved = true;

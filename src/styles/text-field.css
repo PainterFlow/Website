@@ -1,0 +1,30 @@
+.text-field {
+  --field-background: #1e1e1e;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 16px;
+  corner-shape: round;
+  overflow: clip;
+  color: #e1e1e1;
+  background: var(--field-background);
+  font: 14px/22px "Inter", "Segoe UI", sans-serif;
+  letter-spacing: -.12px;
+}
+
+.text-field input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.text-field input::placeholder { color: #a3a3a3; }

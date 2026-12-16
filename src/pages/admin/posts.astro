@@ -6,6 +6,8 @@ import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import Button from "../../components/Button.astro";
+import ExpandableSearch from "../../components/ExpandableSearch.astro";
+import EditorDialog from "../../components/EditorDialog.astro";
 import IconButton from "../../components/IconButton.astro";
 import { editor, privateHeaders } from "../../server/auth";
 import { localEditor } from "../../server/db";
@@ -61,45 +63,49 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
           <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea></div>
           <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
         </div>
-        <dialog id="attachment-dialog" aria-labelledby="attachment-title">
-          <h2 id="attachment-title">Attachments</h2>
+        <EditorDialog id="attachment-dialog" title="Attachments" wide>
           <div id="library">
             <div class="file-row">
-              <input maxlength="255" id="filter-files" type="search" placeholder="Search files" aria-label="Search files" />
+              <ExpandableSearch id="filter-files" label="Search files" target="files" local />
               <Button id="choose-file" variant="primary">Upload file</Button>
             </div>
             <div id="files" class="draft-list" aria-live="polite"></div>
             <Button id="more-files" variant="quiet" hidden>Load more</Button>
             <template id="file-template">
               <div class="file-entry">
-                <button type="button" class="insert-file"><strong></strong><small></small></button>
+                <Button variant="quiet" class="insert-file"><strong></strong><small></small></Button>
                 <Button variant="quiet" class="copy-file">Copy handle</Button>
                 <Button variant="quiet" class="edit-file">Edit</Button>
                 <Button variant="quiet" class="delete-file">Delete</Button>
               </div>
             </template>
-            <form method="dialog" class="save-actions"><Button type="submit" variant="quiet">Close</Button></form>
           </div>
           <form id="upload" hidden>
             <input type="file" id="file" hidden />
             <div id="file-name" class="muted"></div>
-            <label for="attachment-mention">Handle without @</label>
-            <input id="attachment-mention" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" />
+            <label for="attachment-mention">Handle</label>
+            <div class="text-field"><span aria-hidden="true">@</span><input id="attachment-mention" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" /></div>
             <label for="alt">Description or download label</label>
-            <input id="alt" required maxlength="500" autocomplete="off" />
+            <div class="text-field"><input id="alt" required maxlength="500" autocomplete="off" /></div>
             <div class="save-actions">
               <Button id="cancel-upload" variant="quiet">Cancel</Button>
               <Button id="submit-upload" type="submit" variant="primary">Upload and insert</Button>
             </div>
           </form>
           <output id="upload-status" aria-live="polite"></output>
-        </dialog>
-        <dialog id="drafts-dialog" aria-labelledby="drafts-title">
-          <h2 id="drafts-title">Drafts</h2>
+        </EditorDialog>
+        <EditorDialog id="drafts-dialog" title="Drafts">
+          <template id="draft-template"><Button href="/admin/posts/" variant="quiet" /></template>
           <nav class="draft-list" aria-label="Your drafts and posts" aria-live="polite"></nav>
-          <button type="button" id="more-posts" hidden>Load more</button>
-          <form method="dialog" class="save-actions"><Button type="submit" variant="quiet">Close</Button></form>
-        </dialog>
+          <Button id="more-posts" variant="quiet" hidden>Load more</Button>
+        </EditorDialog>
+        <EditorDialog id="confirm-dialog" title="Confirm changes">
+          <p id="confirm-message"></p>
+          <form method="dialog" class="save-actions">
+            <Button type="submit" variant="quiet" autofocus>Cancel</Button>
+            <Button type="submit" id="confirm-action" value="accept" variant="primary">Confirm</Button>
+          </form>
+        </EditorDialog>
       </div>
     </>}
   </section>
@@ -117,10 +123,10 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
   .editor-footer { margin-top: clamp(2rem, 6vw, 4rem); }
   .muted, #summary + :global(.tag-mirror) { color: #bcbcbc; }
   p.muted { font-size: .9rem; }
-  input, textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
-  input:focus, textarea:focus, #preview:focus { outline: none; }
-  input:focus::placeholder, textarea:focus::placeholder { color: #bcbcbc; }
-  input::placeholder, textarea::placeholder { color: #999; opacity: 1; }
+  textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
+  textarea:focus, #preview:focus { outline: none; }
+  textarea:focus::placeholder { color: #bcbcbc; }
+  textarea::placeholder { color: #999; opacity: 1; }
   #title, #summary, #title + :global(.tag-mirror), #summary + :global(.tag-mirror) { padding: .35rem 0; min-width: 0; overflow-wrap: anywhere; }
   #title, #title + :global(.tag-mirror) { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
   #title, #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
@@ -153,57 +159,38 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
     .actions > .save-actions :global(button) { flex: 1 1 max-content; }
     .tools :global(button) { min-height: 44px; flex-basis: 44px; }
   }
-  #attachment-dialog { width: min(37rem, calc(100% - 2rem)); }
-  #filter-files { flex: 1; min-width: 8rem; }
   #files { margin-top: .85rem; }
   .file-entry { display: flex; align-items: center; flex-wrap: wrap; padding: .5rem 0; border-top: 1px solid #333; }
-  .insert-file { flex: 1; min-width: 9rem; text-align: left; background: none; color: inherit; font: inherit; border: 0; padding: .45rem; cursor: pointer; overflow-wrap: anywhere; }
-  .insert-file:hover strong { text-decoration: underline; }
-  .insert-file small { display: block; color: #bcbcbc; }
-  .file-entry :global(.site-button) { font-size: .88rem; padding-inline: .55rem; }
+  .file-entry :global(.insert-file) {
+    display: block; flex: 1; min-width: 9rem; text-align: left;
+    color: inherit; overflow-wrap: anywhere;
+  }
+  .file-entry small { display: block; color: #bcbcbc; }
+  .file-entry :global(.site-button:not(.insert-file)) { font-size: .88rem; padding-inline: .55rem; }
   .file-entry :global(.delete-file) { color: #ff9a94; }
-  @media (max-width: 34rem) { .insert-file { flex-basis: 100%; } }
+  @media (max-width: 34rem) { .file-entry :global(.insert-file) { flex-basis: 100%; } }
   output { display: block; color: #ffb1a9; overflow-wrap: anywhere; }
   output:not(:empty) { padding-top: .65rem; }
   .post-manager { margin-bottom: .5rem; overflow-wrap: anywhere; }
   .post-manager form { margin-left: auto; }
-  #more-posts { margin-top: .75rem; background: transparent; color: inherit; border: 0; cursor: pointer; }
-  .draft-list { max-height: min(50dvh, 23rem); overflow: auto; overscroll-behavior: contain; }
+  :global(#more-posts), :global(#more-files) { margin-top: .75rem; }
+  :global(#editor button[hidden]) { display: none; }
   .draft-list :global(a) {
-    display: flex; align-items: center; gap: .75rem;
-    padding: .7rem .85rem; border-radius: .65rem;
-    color: inherit; line-height: 1.4; overflow-wrap: anywhere; text-decoration: none;
+    width: 100%; justify-content: flex-start; color: inherit; line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .draft-list :global(a + a) { margin-top: .25rem; }
-  .draft-list :global(a)[aria-current] { background: #303030; }
-  .draft-list :global(a)[aria-current]::after {
-    content: ""; margin-left: auto; flex: none; width: .4rem; height: .75rem;
-    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
-  .draft-list :global(a):is(:hover, :focus-visible) { background: #383838; }
-  .draft-list :global(a):focus-visible { outline: 2px solid #bcbcbc; outline-offset: -2px; }
+  .draft-list :global(a[aria-current]) { text-decoration: underline; text-underline-offset: .35em; }
   .draft-list :global(h3) { margin: 1rem .85rem .35rem; font-size: .95rem; color: #bcbcbc; }
-  dialog {
-    width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 2rem);
-    padding: clamp(1rem, 5vw, 1.6rem);
-    background: #202020; color: inherit; border: 0; border-radius: .85rem;
+  #upload label { display: block; margin: 1rem 0 .35rem; font-size: .9rem; color: #bcbcbc; }
+  .file-row { justify-content: space-between; }
+  #upload .text-field {
+    padding-inline: .8rem; gap: .25rem; --field-background: #171717;
   }
-  dialog::backdrop { background: #000a; }
-  @media (prefers-reduced-motion: no-preference) {
-    dialog[open], dialog[open]::backdrop { animation: editor-fade-in 150ms ease-out both; }
-    dialog[open].is-closing, dialog[open].is-closing::backdrop {
-      animation: editor-fade-out 150ms ease-in both;
-      pointer-events: none;
-    }
-  }
-  @keyframes editor-fade-in { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes editor-fade-out { from { opacity: 1; } to { opacity: 0; } }
-  dialog h2 { margin: 0 0 1rem; font-size: 1.5rem; }
-  dialog label { display: block; margin-top: .85rem; font-size: .9rem; color: #d3d3d3; }
-  dialog input:not([type="file"]) { margin-top: .25rem; padding: .45rem .6rem; background: #171717; border-radius: .4rem; }
-  dialog input:focus { outline: 1px solid #aaa; }
-  dialog label:has(+ input:focus) { color: #fff; }
-  dialog .save-actions { margin-top: 1.1rem; }
+  #upload .text-field:focus-within { background: #303030; }
+  #upload .text-field span { color: #a3a3a3; }
+  #confirm-message { margin: 0; color: #d3d3d3; }
+  #upload .save-actions, #confirm-message + .save-actions { margin-top: 1.1rem; }
   #file-name { flex: 1; min-width: 8ch; overflow-wrap: anywhere; font-size: .9rem; }
   [hidden] { display: none; }
 </style>

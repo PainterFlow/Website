@@ -1,0 +1,66 @@
+---
+import IconButton from "./IconButton.astro";
+
+interface Props {
+  id: string;
+  title: string;
+  wide?: boolean;
+}
+const { id, title, wide } = Astro.props;
+const heading = id + "-title";
+---
+<dialog {id} aria-labelledby={heading} class:list={{ wide }}>
+  <header>
+    <h2 id={heading}>{title}</h2>
+    <form method="dialog">
+      <IconButton type="submit" label="Close">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 4l12 12M16 4 4 16" />
+        </svg>
+      </IconButton>
+    </form>
+  </header>
+  <slot />
+</dialog>
+
+<style>
+  :global(html:has(dialog[open])) { overflow: hidden; }
+  dialog {
+    --pad: clamp(1rem, 4vw, 1.5rem);
+    width: min(26rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: 0 var(--pad) var(--pad);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 4.5rem;
+    overflow-wrap: anywhere;
+    background: #202020;
+    color: inherit;
+    border: 0;
+    border-radius: .85rem;
+  }
+  dialog.wide { width: min(37rem, calc(100% - 2rem)); }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .85rem 0;
+    margin-right: -.55rem;
+    background: inherit;
+  }
+  h2 { margin: 0; font-size: 1.4rem; }
+  dialog::backdrop { background: #000a; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open], dialog[open]::backdrop { animation: editor-fade-in 150ms ease-out both; }
+    dialog[open].is-closing, dialog[open].is-closing::backdrop {
+      animation: editor-fade-out 150ms ease-in both;
+      pointer-events: none;
+    }
+  }
+  @keyframes editor-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes editor-fade-out { from { opacity: 1; } to { opacity: 0; } }
+</style>

@@ -1,14 +1,15 @@
 ---
-const id = crypto.randomUUID();
-const { value = "", target = "results" } = Astro.props;
+import "../styles/text-field.css";
+
+const { id = crypto.randomUUID(), value = "", target = "results", label = "Search posts", local = false } = Astro.props;
 const expanded = String(Boolean(value));
 ---
-<form role="search" action="/posts/" data-results={target} data-expanded={expanded}>
-  <button type="button" aria-label="Search posts" aria-controls={id} aria-expanded={expanded}>
+<form class="text-field" role="search" action={local ? undefined : "/posts/"} data-local={local || undefined} data-results={target} data-expanded={expanded}>
+  <button type="button" aria-label={label} aria-controls={id} aria-expanded={expanded}>
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M8.5 2.5C11.8137 2.5 14.5 5.18629 14.5 8.5C14.5 9.79977 14.0852 11.0019 13.3828 11.9844L17.2227 15.8242C17.6132 16.2147 17.6132 16.8478 17.2227 17.2383C16.8321 17.6288 16.1991 17.6288 15.8086 17.2383L11.9658 13.3955C10.9869 14.0899 9.79171 14.5 8.5 14.5C5.18629 14.5 2.5 11.8137 2.5 8.5C2.5 5.18629 5.18629 2.5 8.5 2.5ZM8.5 4C6.01472 4 4 6.01472 4 8.5C4 10.9853 6.01472 13 8.5 13C10.9853 13 13 10.9853 13 8.5C13 6.01472 10.9853 4 8.5 4Z" fill="currentColor" /></svg>
   </button>
   <div class="field">
-    <input {id} maxlength="200" name="q" type="search" placeholder="Search posts" aria-label="Search posts" {value} />
+    <input {id} maxlength={local ? 255 : 200} name="q" type="search" placeholder={label} aria-label={label} {value} />
     <div class="mirror" aria-hidden="true"></div>
   </div>
 </form>
@@ -52,7 +53,7 @@ const expanded = String(Boolean(value));
     function openSearch() {
       expand(true);
       input.focus();
-      highlight();
+      if (!form.hasAttribute("data-local")) highlight();
     }
     button.onclick = openSearch;
     document.addEventListener("pointerdown", event => {
@@ -61,8 +62,7 @@ const expanded = String(Boolean(value));
     form.onfocusout = event => {
       if (!form.contains(event.relatedTarget as Node)) expand(false);
     };
-    input.addEventListener("input", highlight);
-    input.addEventListener("scroll", syncScroll);
+
     input.onkeydown = event => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -71,6 +71,16 @@ const expanded = String(Boolean(value));
       expand(false);
       button.focus();
     };
+    if (form.hasAttribute("data-local")) {
+      form.onsubmit = event => event.preventDefault();
+      form.closest("dialog")?.addEventListener("close", () => {
+        input.value = "";
+        expand(false);
+      });
+      continue;
+    }
+    input.addEventListener("input", highlight);
+    input.addEventListener("scroll", syncScroll);
     highlight();
 
     let timer: number;
@@ -118,20 +128,13 @@ const expanded = String(Boolean(value));
 </script>
 
 <style>
-  form, button, input { corner-shape: round; }
+  button { corner-shape: round; }
   form {
-    display: flex;
-    align-items: center;
     width: 32px;
-    height: 32px;
-    border-radius: 16px;
-    overflow: clip;
-    color: #e1e1e1;
-    font: 14px/22px "Inter", "Segoe UI", sans-serif;
-    letter-spacing: -.12px;
+    background: transparent;
     transition: width 200ms ease, background-color 160ms ease;
   }
-  form[data-expanded="true"] { width: min(200px, 100%); background: #1e1e1e; }
+  form[data-expanded="true"] { width: min(200px, 100%); background: var(--field-background); }
   button {
     display: inline-flex;
     align-items: center;
@@ -152,25 +155,13 @@ const expanded = String(Boolean(value));
   button:focus-visible { outline-offset: -3px; }
   .field {
     position: relative;
+    height: 100%;
     flex: 1;
     min-width: 0;
     transition: opacity 140ms ease;
   }
   form[data-expanded="false"] .field { visibility: hidden; opacity: 0; }
-  input {
-    display: block;
-    width: 100%;
-    height: 32px;
-    padding: 0 10px 0 0;
-    border: 0;
-    border-radius: 0;
-    outline: none;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-  }
-  input::placeholder { color: #a3a3a3; }
+  input { padding: 0 10px 0 0; }
   input.tagged { color: transparent; caret-color: #e1e1e1; }
   input::-webkit-search-cancel-button { width: 14px; height: 14px; margin: 0 0 0 4px; }
   @supports selector(input::-webkit-search-cancel-button) {
