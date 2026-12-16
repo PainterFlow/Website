@@ -174,9 +174,9 @@ function mediaElement({ src, label, type }, link) {
   const url = mediaURL(src);
   if (!url) return;
   if (type === "file") {
-    return element("a", { href: src, download: true, className: ["md-file"] }, [
+    return element("span", { className: ["md-file"] }, [
       element("span", {}, [text(label)]),
-      element("span", { className: ["md-download"] }, [text("Download")]),
+      element("a", { href: src, download: true, className: ["md-download"] }, [text("Download")]),
     ]);
   }
   if (type === "image" || (!type && /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname))) {
@@ -200,7 +200,7 @@ function mediaElement({ src, label, type }, link) {
 
   if (type === "video" || /\.(?:mp4|webm|ogv)$/i.test(url.pathname)) {
     const fallback = link ?? element("a", { href: src }, [text(label)]);
-    return element("video", { src, controls: true, preload: "none", ariaLabel: label }, [fallback]);
+    return element("video", { src, controls: true, preload: "metadata", ariaLabel: label }, [fallback]);
   }
 }
 

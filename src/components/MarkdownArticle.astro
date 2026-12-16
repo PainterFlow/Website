@@ -31,7 +31,7 @@
     text-underline-offset: 2px;
   }
 
-  .markdown-article a.md-file {
+  .markdown-article .md-file {
     display: flex;
     align-items: center;
     gap: .85rem;
@@ -58,10 +58,12 @@
     background: #353535;
     border-radius: .45rem;
     padding: .35rem .65rem;
+    color: inherit;
     font-size: .9rem;
+    text-decoration: none;
     flex: none;
   }
-  .md-file:is(:hover, :focus-visible) .md-download { background: #484848; }
+  .md-file:hover .md-download, .md-download:focus-visible { background: #484848; }
 
   .markdown-article :is(img, video, iframe) {
     max-width: 100%;
@@ -176,6 +178,10 @@
     transition: opacity .32s ease .22s;
     user-select: none;
     pointer-events: none;
+  }
+
+  .md-spoiler:not(.is-open) .md-spoiler-content * {
+    user-select: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

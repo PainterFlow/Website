@@ -109,7 +109,7 @@ function bounds(rects: Rect[]) {
 
 function particleCount(rects: Rect[], scale: number) {
   const area = rects.reduce((total, rect) => total + rect.area, 0);
-  return Math.max(18, Math.min(800, Math.round(area / (18 * scale * scale))));
+  return Math.max(18, Math.min(3000, Math.round(area / (18 * scale * scale))));
 }
 
 function particleStar(scale: number): Star {
@@ -343,10 +343,20 @@ function transition(instance: Spoiler, opening: boolean, now: number) {
   schedule();
 }
 
+function clearSelection(instance: Spoiler) {
+  const selection = getSelection();
+  if (!selection || !instance.content) return;
+  for (let index = selection.rangeCount - 1; index >= 0; index -= 1) {
+    const range = selection.getRangeAt(index);
+    if (range.intersectsNode(instance.content)) selection.removeRange(range);
+  }
+}
+
 function toggle(instance: Spoiler) {
   const now = performance.now();
+  const opening = instance.state === "hidden" || instance.state === "hiding";
+  if (!opening) clearSelection(instance);
   if (motion.matches) {
-    const opening = instance.state === "hidden" || instance.state === "hiding";
     if (opening) {
       instance.state = "shown";
       instance.particles = [];
