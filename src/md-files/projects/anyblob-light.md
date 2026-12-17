@@ -3,7 +3,7 @@ title: Anyblob Light
 github: https://github.com/PainterFlow/anyblob-light
 stars_shape: anytype
 order: 1
-preview: 
+preview: blobui
 description: Anyblob light is the new version of BlobUI. It is only a custom theme for Anytype, but it still includes all the appearance settings you need for your Anytype.
 ---
 
