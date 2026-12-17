@@ -5,8 +5,8 @@ import registry from "../md-files/md-media.yml?raw";
 
 const media = new Map(readMedia(registry));
 
-export async function getProjects() {
-  return (await getCollection("projects", ({ data }) => !data.privat)).sort((a, b) =>
+export async function getProjects({ homepageOnly = false } = {}) {
+  return (await getCollection("projects", ({ data }) => !data.privat && (!homepageOnly || data.homepage))).sort((a, b) =>
     (a.data.maintained ? 0 : 1) - (b.data.maintained ? 0 : 1) ||
     (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || a.id.localeCompare(b.id)
   ).map(({ id, data: { title, shortTitle, description, maintained, preview } }) => {

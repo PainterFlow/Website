@@ -9,6 +9,7 @@ const projects = defineCollection({
     shortTitle: z.string().optional(),
     github: z.string().url().regex(/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/i).optional(),
     privat: z.boolean().default(false),
+    homepage: z.boolean().default(false),
     description: z.string().optional(),
     stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "vsq", "anytype"]).default("eleven"),
     order: z.number().optional(),

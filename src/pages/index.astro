@@ -6,7 +6,7 @@ import ProjectPreview from "../components/ProjectPreview.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { getProjects } from "../markdown/projects";
 
-const projects = await getProjects();
+const projects = await getProjects({ homepageOnly: true });
 ---
 
 <SiteLayout title="PainterFlow11" description="I sometimes do cool things ;)" buttons={[

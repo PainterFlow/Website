@@ -3,6 +3,7 @@ title: BlobUI
 github: https://github.com/PainterFlow/Anytype-BlobUI
 stars_shape: anytype
 order: 1
+homepage: true
 preview: blobui
 maintained: false
 description: BlobUI is a App to add Notion features to Anytype, add integrations for other platforms and customize Anytype.
