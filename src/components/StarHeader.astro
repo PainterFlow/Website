@@ -4,14 +4,16 @@ import MainNav from "./MainNav.astro";
 interface Props {
   title: string;
   shape: "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
+  maintained?: boolean;
 }
 
-const { title, shape: name } = Astro.props;
+const { title, shape: name, maintained = true } = Astro.props;
 const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "horizon" : name;
 ---
 
-<header class:list={{ posts: shape === "bird" }}>
-  <div class="sky" class:list={{ circle: shape === "circle", horizon: shape === "horizon" }}><canvas data-shape={shape} aria-hidden="true"></canvas></div>
+<header class:list={{ posts: shape === "bird", unmaintained: !maintained }}>
+  {!maintained && <p class="maintenance-banner">This project is no longer maintained.</p>}
+  <div class="sky" class:list={{ circle: shape === "circle", horizon: shape === "horizon" }}><canvas data-shape={shape} data-maintained={maintained ? "true" : "false"} aria-hidden="true"></canvas></div>
   <div class="heading">
     <h1>{title}</h1>
     <MainNav>
@@ -51,6 +53,25 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
   }
 
   header { position: relative; }
+
+  .maintenance-banner {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 0.65rem 1rem;
+    color: #ffd873;
+    background: rgb(111 83 0 / 42%);
+    font-size: 0.95rem;
+    line-height: 1.3;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  @media (max-width: 48rem) {
+    .unmaintained .heading :global(.controls) { top: 3.5rem; }
+  }
 
   .posts .sky {
     container-type: size;

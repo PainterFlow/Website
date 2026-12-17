@@ -260,11 +260,15 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
   if (galaxy) sprites.push(galaxy);
-  // Give both renderers the same red textures without filtering the composited canvas.
+  // Give both renderers the same recolored textures without filtering the composited canvas.
   const red = canvas.dataset.shape === "red blobface";
-  const palette = red ? sprites.map(image => {
+  const monochrome = canvas.dataset.maintained === "false";
+  const palette = monochrome || red ? sprites.map(image => {
     const rays = image === gold ? 8 : image === beacon ? 6 : image === pearl || image === glint ? 4 : 0;
-    return sprite("#ff3030", "#ef1010", rays, image === glint ? 0.075 : 0.06, "#ff4848");
+    const core = image === glint ? 0.075 : 0.06;
+    return monochrome
+      ? sprite("#d8d8d8", "#858585", rays, core, "#ffffff")
+      : sprite("#ff3030", "#ef1010", rays, core, "#ff4848");
   }) : sprites;
   let renderer = createRenderer(canvas, palette);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -488,7 +492,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     columns = Math.ceil(width / reach);
     cells.clear();
     stars.forEach((star, i) => {
-      if (red) star.image = palette[sprites.indexOf(star.image)];
+      if (monochrome || red) star.image = palette[sprites.indexOf(star.image)];
       if (i < tipAnchors.length) return;
       if ((shape === "circle" || shape === "horizon") && i > 0 && i < count) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
