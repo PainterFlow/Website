@@ -4,13 +4,15 @@ github: https://github.com/PainterFlow/Anytype-BlobUI
 stars_shape: anytype
 order: 1
 preview: blobui
+maintained: false
 description: BlobUI is a App to add Notion features to Anytype, add integrations for other platforms and customize Anytype.
 ---
 
 BlobUI runs on Rust + ReactJS, it is supposed to improve Anytype through the use of a API key and custom css.
 However it will soon be feature complete as I have implemented almost everything I wanted to implement.
 BlobUI was supposed to show me how app development works and how to do good UI design.
-I might eventually return to it, but for now it's good as is.
+
+# [Use Anyblob light instead](../anyblob-light)
 
 ## Features
 
