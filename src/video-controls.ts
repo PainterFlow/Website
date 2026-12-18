@@ -197,25 +197,60 @@ function enhance(video: HTMLVideoElement) {
 }
 
 const manualPause = new WeakSet<HTMLVideoElement>();
+const visible = new Map<HTMLVideoElement, number>();
+let activeLoop: HTMLVideoElement | undefined;
+
+function updateLoops() {
+  let best: HTMLVideoElement | undefined;
+  for (const [video, ratio] of visible) {
+    if (video.loop && !manualPause.has(video) && (!best || ratio > visible.get(best)!)) best = video;
+  }
+  if (best === activeLoop) return;
+  activeLoop?.pause();
+  activeLoop = best;
+  if (best) void best.play().catch(() => {});
+}
+
 const loops = new IntersectionObserver(entries => {
   for (const entry of entries) {
     const video = entry.target as HTMLVideoElement;
-    if (!entry.isIntersecting) video.pause();
-    else if (!manualPause.has(video)) void video.play().catch(() => {});
+    if (entry.isIntersecting && video.isConnected) {
+      // Show a first frame even if another clip occupies more of the screen.
+      if (video.loop && video.preload === "none") video.preload = "metadata";
+      visible.set(video, entry.intersectionRatio);
+    } else {
+      visible.delete(video);
+      video.pause();
+    }
   }
-});
+  updateLoops();
+}, { threshold: [0, .1, .25, .5, .75, .9, 1] });
 
-function setupLoop(video: HTMLVideoElement) {
+function setupClip(video: HTMLVideoElement) {
+  loops.observe(video);
   if (video.dataset.ready) return;
   video.dataset.ready = "true";
-  video.muted = true;
-  video.autoplay = false; // Let the observer manage playback while on screen.
+  if (video.loop) video.muted = true;
+  const feedback = video.parentElement!.querySelector<HTMLElement>(".clip-feedback");
+  function flash(icon: string) {
+    if (!feedback) return;
+    feedback.innerHTML = icon;
+    feedback.getAnimations().forEach(animation => animation.cancel());
+    const scale = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 1.55;
+    feedback.animate([{ opacity: 1, transform: "scale(1)" },
+      { opacity: 0, transform: "scale(" + scale + ")" }], { duration: 460, easing: "ease-out" });
+  }
   const toggle = () => {
     if (video.paused) {
       manualPause.delete(video);
-      void video.play().catch(() => {});
+      if (video.loop) {
+        activeLoop?.pause();
+        activeLoop = video;
+      }
+      void video.play().then(() => flash(icons.play)).catch(() => {});
     } else {
       manualPause.add(video);
+      flash(icons.pause);
       video.pause();
     }
   };
@@ -227,13 +262,12 @@ function setupLoop(video: HTMLVideoElement) {
   });
   video.addEventListener("play", () => video.setAttribute("aria-pressed", "true"));
   video.addEventListener("pause", () => video.setAttribute("aria-pressed", "false"));
-  loops.observe(video);
 }
 
 function scan(root: ParentNode) {
-  if (root instanceof HTMLVideoElement && root.matches(".loop-video")) setupLoop(root);
+  if (root instanceof HTMLVideoElement && root.matches(".loop-video, .post-video")) setupClip(root);
   else if (root instanceof HTMLVideoElement && root.controls) enhance(root);
-  for (const video of root.querySelectorAll<HTMLVideoElement>("video.loop-video")) setupLoop(video);
+  for (const video of root.querySelectorAll<HTMLVideoElement>("video.loop-video, .post-video")) setupClip(video);
   for (const video of root.querySelectorAll<HTMLVideoElement>("video[controls]")) enhance(video);
 }
 
@@ -252,8 +286,14 @@ export function startVideoControls() {
       if (record.target instanceof HTMLVideoElement && record.target.controls) enhance(record.target);
       for (const node of record.removedNodes) {
         if (!(node instanceof HTMLElement)) continue;
-        if (node.matches("video.loop-video")) loops.unobserve(node);
-        for (const video of node.querySelectorAll("video.loop-video")) loops.unobserve(video);
+        if (node.isConnected) continue;
+        const clips = node.querySelectorAll<HTMLVideoElement>("video.loop-video, .post-video");
+        for (const video of node instanceof HTMLVideoElement ? [node] : clips) {
+          loops.unobserve(video);
+          visible.delete(video);
+          video.pause();
+        }
+        if (clips.length || node instanceof HTMLVideoElement) updateLoops();
       }
       for (const node of record.addedNodes) {
         if (node instanceof HTMLElement || node instanceof DocumentFragment) scan(node);

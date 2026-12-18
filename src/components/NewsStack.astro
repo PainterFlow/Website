@@ -20,10 +20,14 @@
       if (!response.ok) return;
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
+      if (!cards.length) return;
+      let current = 0;
       function select(selected: number) {
+        current = (selected + cards.length) % cards.length;
         cards.forEach((card, index) => {
-          const offset = (index - selected + cards.length) % cards.length;
-          card.dataset.side = offset === 0 ? "front" : offset === 1 ? "left" : offset === cards.length - 1 ? "right" : "hidden";
+          const offset = (index - current + cards.length) % cards.length;
+          card.dataset.side = offset === 0 ? "front" : offset === 1 ? "right" : offset === cards.length - 1 ? "left" : "hidden";
+          card.inert = card.dataset.side === "hidden";
           const link = card.querySelector("a")!;
           link.inert = offset !== 0;
           const template = card.querySelector("template");
@@ -33,10 +37,48 @@
           }
         });
       }
-      select(0);
+      if (cards.length < 2) return select(0);
+      const nav = document.createElement("div");
+      nav.className = "news-nav";
+      const counter = document.createElement("span");
+      const move = (step: number) => {
+        select(current + step);
+        counter.textContent = (current + 1) + " / " + cards.length;
+      };
+      for (const step of [-1, 1]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", step < 0 ? "Previous post" : "Next post");
+        button.innerHTML = step < 0 ? "&#8592;" : "&#8594;";
+        button.onclick = () => move(step);
+        nav.append(button);
+      }
+      nav.firstElementChild!.after(counter);
+      this.append(nav);
+      move(0);
+      this.addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+        cards[current].querySelector("a")!.focus({ preventScroll: true });
+      });
+      let start: Touch | undefined;
+      this.addEventListener("touchstart", event => {
+        start = event.touches.length === 1 ? event.touches[0] : undefined;
+      }, { passive: true });
+      this.addEventListener("touchend", event => {
+        if (!start) return;
+        const end = event.changedTouches[0];
+        const dx = end.clientX - start.clientX;
+        if (Math.abs(dx) > Math.max(40, Math.abs(end.clientY - start.clientY) * 1.5)) {
+          event.preventDefault();
+          move(dx < 0 ? 1 : -1);
+        }
+        start = undefined;
+      });
       cards.forEach((card, index) => {
         card.querySelector("button")!.addEventListener("click", () => {
-          select(index);
+          move(index - current);
           card.querySelector("a")!.focus({ preventScroll: true });
         });
       });
@@ -51,52 +93,72 @@
     place-items: center;
     isolation: isolate;
     margin: 3rem auto 6rem;
-    max-width: 62rem;
+    width: min(100%, 55rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    touch-action: pan-y pinch-zoom;
   }
   news-stack article {
     grid-area: 1 / 1;
-    width: 73%;
+    width: 76%;
+    height: clamp(19rem, 48vw, 26rem);
     position: relative;
-    align-self: stretch;
-    min-width: 0;
     border-radius: 1.25rem;
-    background: #202020;
-    border: 1px solid #ffffff20;
+    background: #242424;
+    border: 1px solid #ffffff24;
     overflow: hidden;
-    box-shadow: 0 1rem 2rem #0005;
+    box-shadow: 0 .65rem 1.4rem #0004;
+    transform: translateX(0) scale(.86);
+    opacity: 0;
+    pointer-events: none;
   }
-  news-stack [data-side="front"] { z-index: 1; background: #292929; }
-  news-stack [data-side="left"] { transform: translateX(-22%) scale(.91) rotate(-4deg); }
-  news-stack [data-side="right"] { transform: translateX(22%) scale(.91) rotate(4deg); }
-  news-stack [data-side="hidden"], news-stack [data-side="front"] button { display: none; }
-  news-stack [data-side="left"] button { right: 80%; }
-  news-stack [data-side="right"] button { left: 80%; }
+  @media (prefers-reduced-motion: no-preference) {
+    news-stack article {
+      transition: transform 390ms cubic-bezier(.22,.75,.22,1), opacity 260ms ease;
+    }
+  }
+  news-stack :is([data-side="left"], [data-side="right"]) { pointer-events: auto; opacity: .68; z-index: 1; }
+  news-stack [data-side="front"] { pointer-events: auto; transform: none; opacity: 1; z-index: 2; }
+  news-stack [data-side="left"] { transform: translateX(-19%) scale(.91) rotate(-2deg); }
+  news-stack [data-side="right"] { transform: translateX(19%) scale(.91) rotate(2deg); }
+  news-stack [data-side="front"] button { display: none; }
   news-stack button {
-    position: absolute;
-    inset: 0;
     border: 0;
     background: transparent;
+    color: inherit;
     cursor: pointer;
   }
-  news-stack button:hover { background: #0001; }
+  news-stack article button { position: absolute; inset: 0; width: 100%; }
+  news-stack .news-nav { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+  news-stack .news-nav button { font: 1.5rem system-ui; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+  news-stack .news-nav button:hover { background: #ffffff10; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -4px; }
-  news-stack a {
-    display: block;
-    box-sizing: border-box;
+  news-stack a { color: inherit; }
+  news-stack article a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     height: 100%;
-    padding: clamp(1.1rem, 4vw, 2.5rem);
-    color: inherit;
+    padding: clamp(1rem, 3vw, 2rem);
     text-decoration: none;
     overflow-wrap: anywhere;
   }
-  news-stack h3 { margin: 0; font-size: clamp(1.4rem, 3vw, 2.2rem); font-weight: 400; }
-  news-stack p { color: #ccc; line-height: 1.5; margin: .8rem 0 0; }
+  news-stack :is(h3, p) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    flex: none;
+  }
+  news-stack h3 { margin: 0; font-size: clamp(1.3rem, 3vw, 2rem); line-height: 1.15; font-weight: 400; }
+  news-stack p { color: #ccc; line-height: 1.4; margin: .6rem 0 0; }
+  news-stack a:not(:has(img,video)) p { -webkit-line-clamp: 6; }
   news-stack :is(img, video) {
-    display: block;
     width: 100%;
-    max-height: 18rem;
+    flex: 1;
+    min-height: 0;
     object-fit: contain;
-    margin-top: 1.25rem;
+    margin-top: 1rem;
     border-radius: .65rem;
   }
 </style>

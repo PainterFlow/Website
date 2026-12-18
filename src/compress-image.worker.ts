@@ -23,7 +23,20 @@ async function compress(file: File) {
   if (!await canEncode(file)) return;
   const original = await createImageBitmap(file);
   const { width, height } = original;
-  if (width * height > 12_000_000) return;
+  // Bound display resolution before allocating a second full-size pixel buffer.
+  const scale = Math.min(1, 2560 / Math.max(width, height));
+  if (scale < 1) {
+    const preview = new OffscreenCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    const painter = preview.getContext("2d");
+    if (!painter) return;
+    painter.imageSmoothingQuality = "high";
+    painter.drawImage(original, 0, 0, preview.width, preview.height);
+    original.close();
+    const blob = await preview.convertToBlob({ type: "image/webp", quality: .92 });
+    if (blob.type === "image/webp" && blob.size && blob.size < file.size)
+      return new File([blob], file.name.replace(/\.[^.]*$/, "") + ".webp", { type: blob.type });
+    return;
+  }
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return;

@@ -92,7 +92,27 @@ body {
   background-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.loop-video {
+.inline-clip { width: fit-content; overflow: hidden; }
+
+.clip-feedback {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  color: white;
+  background: #000a;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.clip-feedback svg { width: 60%; height: 60%; }
+.inline-clip video:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+
+.inline-clip video {
   display: block;
   max-width: 100%;
   height: auto;

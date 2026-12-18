@@ -277,7 +277,7 @@ function mediaMention(link) {
   return mediaElement({ src: link.properties.href, label }, link);
 }
 
-function mediaElement({ src, label, type, autoplay }, link) {
+function mediaElement({ src, label, type, autoplay, poster, width, height }, link) {
   const url = mediaURL(src);
   if (!url) return;
   if (type === "file") {
@@ -306,14 +306,15 @@ function mediaElement({ src, label, type, autoplay }, link) {
   }
 
   if (type === "video" || /\.(?:mp4|webm|ogv)$/i.test(url.pathname)) {
-    if (autoplay) {
-      return element("video", {
-        src, autoPlay: true, muted: true, loop: true, playsInline: true, preload: "metadata",
-        className: ["loop-video"], role: "button", tabIndex: 0, ariaLabel: label,
-      }, []);
-    }
-    const fallback = link ?? element("a", { href: src }, [text(label)]);
-    return element("video", { src, controls: true, preload: "metadata", ariaLabel: label }, [fallback]);
+    const video = element("video", {
+      src, width, height, poster, muted: autoplay, loop: autoplay, playsInline: true,
+      preload: autoplay || poster ? "none" : "metadata", loading: "lazy",
+      className: [autoplay ? "loop-video" : "post-video"], role: "button", tabIndex: 0,
+      ariaLabel: label || "Play or pause video",
+    }, [link ?? element("a", { href: src }, [text(label)])]);
+    return element("span", { className: ["video-player", "inline-clip"] }, [
+      video, element("span", { className: ["clip-feedback"], ariaHidden: "true" }, []),
+    ]);
   }
 }
 
@@ -399,7 +400,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 8,
+    version: 9,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {

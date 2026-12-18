@@ -57,11 +57,11 @@ async function videoCover(file: File) {
       video.onerror = () => { clearTimeout(timer); resolve(null); };
       video.onloadeddata = () => {
         const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 1200 / Math.max(video.videoWidth, video.videoHeight));
+        const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
         canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(blob => { clearTimeout(timer); resolve(blob); }, "image/jpeg", .84);
+        canvas.toBlob(blob => { clearTimeout(timer); resolve(blob); }, "image/jpeg", .78);
       };
     });
   } finally {

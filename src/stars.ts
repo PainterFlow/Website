@@ -198,7 +198,7 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
   let y = Math.random() * height;
   if (shape === "circle" || shape === "horizon") {
     x = width / 2;
-    y = height / 3 - size / 2;
+    y = (shape === "circle" ? height * .57 : height / 3) - size / 2;
   } else if (shape && shape !== "face") {
     const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
     const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
@@ -346,10 +346,10 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const t = (phase + time * rate) % 1;
       if (rim) {
         star.x = width / 2 + side * radius * Math.sin(t * Math.PI);
-        star.y = height / 3 - radius * Math.cos(t * Math.PI);
+        star.y = height * .57 - radius * Math.cos(t * Math.PI);
       } else {
         star.x = width / 2 + radius * Math.cos(angle);
-        star.y = height / 3 - top + t * (2 * top + tail);
+        star.y = height * .57 - top + t * (2 * top + tail);
       }
     };
   }
@@ -451,7 +451,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     streams.forEach((_, i) => {
       const star = stars[i + 1];
       positions[2 * i + 2] = star.x - width / 2 + star.dx;
-      positions[2 * i + 3] = star.y - height / 3 + size / 2 + star.dy;
+      positions[2 * i + 3] = star.y - stars[0].y + star.dy;
     });
     renderer.draw(time, reveal, progress, positions, changed || streams.length > 0);
     last = now;
@@ -485,7 +485,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
-    if (compact) {
+    if (compact && shape !== "circle") {
       for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
     }
     tipAnchors.length = 0;
