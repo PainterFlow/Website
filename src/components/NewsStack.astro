@@ -12,10 +12,18 @@ import "../styles/markdown.css";
     // Include unused card space without stretching the gap above the attachment.
     private sizes = new ResizeObserver(entries => {
       for (const { target } of entries) {
-        const area = target.closest(".news-content")!.querySelector<HTMLElement>(".news-text")!;
+        const area = target.closest("article")!.querySelector<HTMLElement>(".news-text")!;
         const body = area.querySelector<HTMLElement>(".news-body");
         const content = area.parentElement!;
         const title = content.querySelector("h3")!;
+        const attachment = content.querySelector<HTMLElement>(".attachment-slot");
+        if (attachment) {
+          // Reserve one summary line and the link even when the heading wraps.
+          const room = content.parentElement!.clientHeight - title.offsetTop - title.offsetHeight
+            - parseFloat(getComputedStyle(content).paddingBottom)
+            - 2 * parseFloat(getComputedStyle(area).lineHeight);
+          attachment.style.setProperty("--media-room", room + "px");
+        }
         const available = area.clientHeight + content.parentElement!.clientHeight - content.clientHeight;
         const fits = body && title.scrollHeight <= title.clientHeight + 1 &&
           body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth;
@@ -23,7 +31,7 @@ import "../styles/markdown.css";
         area.classList.add("measured");
         if (!fits) {
           const link = area.querySelector<HTMLElement>(".read-more")!;
-          const height = available - link.offsetHeight - parseFloat(getComputedStyle(link).marginTop);
+          const height = Math.max(0, available - link.offsetHeight - parseFloat(getComputedStyle(link).marginTop));
           const lines = Math.floor(height / parseFloat(getComputedStyle(area).lineHeight));
           area.style.setProperty("--summary-height", height + "px");
           area.style.setProperty("--lines", String(Math.max(1, lines)));
@@ -48,7 +56,7 @@ import "../styles/markdown.css";
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
       if (!cards.length) return;
-      for (const element of this.querySelectorAll(".news-text, .news-body, .news-content")) {
+      for (const element of this.querySelectorAll("article, .news-text, .news-body, .news-content")) {
         this.sizes.observe(element);
       }
       let current = 0;
@@ -72,7 +80,33 @@ import "../styles/markdown.css";
       select(0);
       startSpoilers();
       if (cards.length < 2) return;
-      const move = (step: number) => select(current + step);
+      const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+      let cycle: Animation[] = [];
+      const move = (step: number) => {
+        const outgoing = cards[current];
+        const next = cards[(current + step + cards.length) % cards.length];
+        if (next === outgoing) return;
+        for (const animation of cycle) animation.cancel();
+        const direction = next.dataset.side === "left" ? 1 : -1;
+        const start = getComputedStyle(next).transform;
+        select(current + step);
+        if (!motion.matches) return;
+
+        // Change layers while the departing card is invisible at the end of its arc.
+        const arc = `translate(${direction * 18}%, -2%) rotate(${direction * 3}deg)`;
+        const depart = outgoing.animate([
+          { transform: "none", opacity: 1, zIndex: 3, easing: "ease-in" },
+          { transform: arc, opacity: 0, zIndex: 3, offset: .48 },
+          { transform: arc, opacity: 0, zIndex: 1, offset: .49, easing: "ease-out" },
+          { opacity: 1, zIndex: 1 },
+        ], 420);
+        const shade = outgoing.querySelector(":scope > button")!.animate([
+          { opacity: 0 }, { opacity: 0, offset: .48 }, { opacity: 1, offset: .49 },
+        ], 420);
+        const arrive = next.animate([{ transform: start }, { transform: "none" }],
+          { duration: 420, easing: "cubic-bezier(.32, 0, .18, 1)" });
+        cycle = [depart, shade, arrive];
+      };
       this.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
@@ -110,6 +144,8 @@ import "../styles/markdown.css";
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     isolation: isolate;
+    overflow-x: clip;
+    overflow-clip-margin: 1rem;
     margin-block: 2rem 3rem;
     position: relative;
     margin-inline: calc(50% - min(50% + .25rem, 21rem));
@@ -151,8 +187,12 @@ import "../styles/markdown.css";
   news-stack :is([data-side="left"], [data-side="right"]) > button {
     background: linear-gradient(var(--fade-direction), #17171722, #171717 var(--shift));
   }
-  @media (prefers-reduced-motion: no-preference) {
-    news-stack article { transition: transform 280ms ease-out; }
+  @media (max-width: 32rem) {
+    news-stack { --news-height: 21.5rem; }
+    news-stack .attachment-slot {
+      /* Subtract the title, link and attachment margins before applying 16:9. */
+      max-width: calc((var(--media-room, 100vw) - 1.55rem - 2px) * 16 / 9);
+    }
   }
   news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
