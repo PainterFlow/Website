@@ -65,6 +65,10 @@ let motion: MediaQueryList;
 const canvasMargin = 128;
 
 function measure(element: HTMLElement): Rect[] {
+  // The shared canvas is outside the carousel's clipping and transform context.
+  const card = element.closest("news-stack article");
+  if (card && (!card.matches('[data-side="front"]') || getComputedStyle(card).transform !== "none" ||
+      getComputedStyle(element).visibility !== "visible")) return [];
   const content = element.querySelector(":scope > .md-spoiler-content");
   let boxes: DOMRect[] = [];
   if (content) {
@@ -331,6 +335,14 @@ function measureAll(force = false) {
   let changed = false;
   for (const instance of instances.values()) {
     updateMeasurement(instance);
+    if (!instance.rects.length && instance.element.closest("news-stack")) {
+      if (instance.particles.length) {
+        instance.particles = [];
+        changed = true;
+      }
+      instance.state = instance.element.classList.contains("is-open") ? "shown" : "hidden";
+      continue;
+    }
     if (instance.state !== "hidden") continue;
     const desired = particleCount(instance.rects);
     const current = instance.particles.length;
@@ -512,7 +524,7 @@ function schedule() {
 }
 
 function register(element: HTMLElement) {
-  if (instances.has(element) || element.closest("news-stack")) return;
+  if (instances.has(element)) return;
   const instance: Spoiler = {
     element,
     content: element.querySelector<HTMLElement>(":scope > .md-spoiler-content"),
@@ -552,6 +564,12 @@ function scan(root: ParentNode) {
 function interactive(target: Element, spoiler: HTMLElement) {
   const control = target.closest("a[href], button, input, select, textarea, audio, video, iframe");
   return Boolean(control && control !== spoiler && spoiler.contains(control));
+}
+
+export function refreshSpoilers() {
+  if (!instances.size) return;
+  measureAll();
+  schedule();
 }
 
 export function startSpoilers() {
