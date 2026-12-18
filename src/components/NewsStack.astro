@@ -7,30 +7,27 @@ import "../styles/markdown.css";
 
 <script>
   class NewsStack extends HTMLElement {
-    // Reserve the tallest preview once, so cycling cannot move the footer.
-    private cardSizes = new ResizeObserver(() => {
-      const heights = Array.from(this.querySelectorAll<HTMLElement>(".news-content"), card => card.offsetHeight);
-      this.style.setProperty("--stack-height", Math.max(...heights) + "px");
-    });
-
-    // Measure the full text even when the summary is visible.
+    // The text slot has the same height in full and summary mode.
     private sizes = new ResizeObserver(entries => {
       for (const { target } of entries) {
-        const area = target.closest(".news-content")!.querySelector<HTMLElement>(".news-text")!;
-        const body = area.querySelector<HTMLElement>(".news-body")!;
-        const content = area.parentElement!;
-        const link = content.querySelector<HTMLElement>(".read-more")!;
-        const title = content.querySelector("h3")!;
-        const available = area.clientHeight + parseFloat(getComputedStyle(content).maxHeight)
-          - content.clientHeight + (link.offsetHeight ? link.offsetHeight + parseFloat(getComputedStyle(link).marginTop) : 0);
-        content.classList.toggle("fits", title.scrollHeight <= title.clientHeight + 1 &&
-          body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth);
+        const area = target.closest<HTMLElement>(".news-text")!;
+        const body = area.querySelector<HTMLElement>(".news-body");
+        const title = area.parentElement!.querySelector("h3")!;
+        const fits = body && title.scrollHeight <= title.clientHeight + 1 &&
+          body.scrollHeight <= area.clientHeight + 1 && body.scrollWidth <= area.clientWidth;
+        area.classList.toggle("fits", !!fits);
+        area.classList.add("measured");
+        if (!fits) {
+          const link = area.querySelector<HTMLElement>(".read-more")!;
+          const height = area.clientHeight - link.offsetHeight - parseFloat(getComputedStyle(link).marginTop);
+          const lines = Math.floor(height / parseFloat(getComputedStyle(area).lineHeight));
+          area.style.setProperty("--lines", String(Math.max(1, lines)));
+        }
       }
     });
 
     disconnectedCallback() {
       this.sizes.disconnect();
-      this.cardSizes.disconnect();
     }
 
     connectedCallback() {
@@ -45,7 +42,22 @@ import "../styles/markdown.css";
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
       if (!cards.length) return;
-      // Keep spoilers inside their card, including when a taller card slides behind it.
+      // Reuse one transparent speckle texture, clipped by each individual spoiler.
+      if (this.querySelector(".md-spoiler")) {
+        const tile = document.createElement("canvas");
+        tile.width = tile.height = 256;
+        const ctx = tile.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "white";
+          for (let i = 0; i < 1500; i++) {
+            ctx.globalAlpha = .15 + Math.random() * .75;
+            ctx.beginPath();
+            ctx.arc(Math.random() * 256, Math.random() * 256, .45 + Math.random(), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          this.style.setProperty("--dust", "url(" + tile.toDataURL() + ")");
+        }
+      }
       for (const spoiler of this.querySelectorAll<HTMLElement>(".md-spoiler")) {
         const toggle = spoiler.querySelector<HTMLButtonElement>(":scope > .md-spoiler-toggle")!;
         const content = spoiler.querySelector<HTMLElement>(":scope > .md-spoiler-content")!;
@@ -61,13 +73,8 @@ import "../styles/markdown.css";
           toggle.setAttribute("aria-label", open ? "Hide spoiler" : "Show spoiler");
         });
       }
-      for (const body of this.querySelectorAll(".news-body")) {
-        this.sizes.observe(body);
-        this.sizes.observe(body.parentElement!);
-        this.sizes.observe(body.closest(".news-content")!);
-      }
-      for (const content of this.querySelectorAll(".news-content")) {
-        this.cardSizes.observe(content);
+      for (const element of this.querySelectorAll(".news-text, .news-body")) {
+        this.sizes.observe(element);
       }
       let current = 0;
       function select(selected: number) {
@@ -128,12 +135,11 @@ import "../styles/markdown.css";
     isolation: isolate;
     margin-block: 2rem 3rem;
     position: relative;
-    margin-inline: calc(50% - min(54%, 24rem));
-    width: min(108%, 48rem);
-    --news-height: calc(20rem + min(50vw, 23rem));
-    /* Keep the footer and scroll range fixed even while media loads. */
-    height: var(--stack-height, var(--news-height));
-    --edge: clamp(1.25rem, 5vw, 3.25rem);
+    margin-inline: calc(50% - min(54%, 21rem));
+    width: min(108%, 42rem);
+    --news-height: 25rem;
+    height: var(--news-height);
+    --edge: clamp(1.5rem, 5vw, 3rem);
     align-content: start;
     touch-action: pan-y pinch-zoom;
   }
@@ -143,7 +149,7 @@ import "../styles/markdown.css";
     position: relative;
     border-radius: 1rem;
     background: #202020;
-    max-height: var(--news-height);
+    height: var(--news-height);
     overflow: hidden;
     box-shadow: 0 .25rem 1rem #0006;
     font: 1rem/1.45 system-ui, sans-serif;
@@ -151,21 +157,28 @@ import "../styles/markdown.css";
     pointer-events: none;
     opacity: 0;
   }
-  news-stack [data-side="hidden"] { position: absolute; visibility: hidden; }
+  news-stack [data-side="hidden"] { visibility: hidden; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
   news-stack [data-side="front"] > button { display: none; }
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;
-    position: absolute;
-    grid-row: 1 / 2;
-    inset-block: 0;
-    overflow: hidden;
-    transform: translateX(calc(-1 * var(--edge))) scaleY(.92);
-    mask-image: linear-gradient(to right, #0003, black var(--edge), black calc(100% - var(--edge)), #0003);
+    background: #303030;
+    transform: translateX(calc(-1 * var(--edge))) scaleY(.91);
+    mask-image: linear-gradient(to right, #0002, black var(--edge), black calc(100% - var(--edge)), #0002);
   }
-  news-stack [data-side="right"] { transform: translateX(var(--edge)) scaleY(.92); }
-  news-stack article:not([data-side="front"]) .news-content { opacity: .48; }
+  news-stack [data-side="right"] { transform: translateX(var(--edge)) scaleY(.91); }
+  news-stack article:not([data-side="front"]) .news-content { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    news-stack article { transition: transform 280ms ease-out, opacity 200ms ease-out; }
+    news-stack [data-side="front"] .news-content { transition: opacity 180ms ease-out; }
+    news-stack [data-side="front"] .md-spoiler:not(.is-open) {
+      animation: news-dust 4s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes news-dust {
+    to { background-position: 4px -3px, -5px 3px; }
+  }
   news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
   news-stack h3 a { color: inherit; text-decoration: none; }
@@ -173,8 +186,8 @@ import "../styles/markdown.css";
   news-stack .news-content {
     display: flex;
     flex-direction: column;
-    max-height: var(--news-height);
-    padding: clamp(.85rem, 3vw, 1.35rem);
+    height: var(--news-height);
+    padding: clamp(.85rem, 3vw, 1.1rem);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -201,7 +214,7 @@ import "../styles/markdown.css";
   news-stack .post-tag:hover { text-decoration: underline; }
   news-stack .news-text {
     position: relative;
-    flex: 0 1 auto;
+    flex: 1;
     min-height: 0;
     overflow: clip;
     color: #ddd;
@@ -210,27 +223,32 @@ import "../styles/markdown.css";
   news-stack .markdown-article > :first-child { margin-top: 0; }
   news-stack .markdown-article > :last-child { margin-bottom: 0; }
   news-stack .news-body { position: absolute; inset: 0 0 auto; visibility: hidden; }
-  news-stack .fits .news-body { position: static; visibility: inherit; }
+  news-stack .fits .news-body { visibility: inherit; }
+  news-stack .news-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines, 2);
+    max-height: calc(100% - 1lh - .5rem);
+    overflow: hidden;
+  }
   news-stack .fits .news-summary { display: none; }
+  news-stack .news-text:not(.measured) { visibility: hidden; }
   news-stack .fits .read-more { display: none; }
   news-stack .md-spoiler:not(.is-open) {
-    background-color: #1a2530;
-    background-image:
-      radial-gradient(circle at 3px 4px, #bddfff 1px, transparent 1.5px),
-      radial-gradient(circle at 8px 9px, #77b3ed 1px, transparent 1.5px),
-      radial-gradient(circle at 5px 7px, #4887bf 1px, transparent 1.5px);
-    background-size: 13px 17px, 19px 13px, 11px 23px;
+    background-color: #292929;
+    background-image: var(--dust), var(--dust);
+    background-size: 154px 154px, 209px 209px;
     box-decoration-break: clone;
   }
   news-stack .md-spoiler-content { transition: none; }
   news-stack .attachment-slot {
     display: block;
     flex: none;
-    width: 100%;
+    width: min(100%, 18rem);
     position: relative;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    margin-top: .85rem;
+    margin-top: .6rem;
     border-radius: .65rem;
   }
   news-stack .attachment-slot > div { position: absolute; inset: 0; }

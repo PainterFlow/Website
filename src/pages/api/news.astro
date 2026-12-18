@@ -26,6 +26,7 @@ const posts = await latestNews();
         <div class="news-text">
           {body !== null && <div class="markdown-article news-body" set:html={body} />}
           <div class="markdown-article news-summary" set:html={summary} />
+          <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${title}`}>Read more</a>
         </div>
         {media && <div class:list={["attachment-slot", { "md-spoiler": media.spoiler }]}>
           {media.spoiler && <button class="md-spoiler-toggle" type="button" aria-expanded="false" aria-label="Show spoiler" />}
@@ -36,7 +37,6 @@ const posts = await latestNews();
                 playsinline muted aria-label={media.alt || "Play or pause video"} />}</template>
           </div>
         </div>}
-        <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${title}`}>Read more</a>
       </div>
       <button type="button" aria-label={`Show ${title}`}></button>
     </article>

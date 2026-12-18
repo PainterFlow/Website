@@ -75,7 +75,7 @@ export async function findPostRedirect(slug: string) {
   return row?.target_slug;
 }
 
-type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { body: string | null; media: Attachment[] };
+type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { long_post: boolean; body: string | null; media: Attachment[] };
 
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
@@ -94,7 +94,7 @@ export async function listPosts(before?: string | null, query = "", includeLongP
       : sql`AND ${content} ILIKE ${pattern} ESCAPE '!'`;
   });
   const rows = await sql<Preview[]>`
-    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.published_at AS date,
+    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
@@ -112,13 +112,13 @@ export async function listPosts(before?: string | null, query = "", includeLongP
 
 export async function latestNews() {
   const { posts } = await listPosts(null, "", true);
-  return posts.map(({ title, slug, date, html, summary, media, body }) => {
+  return posts.map(({ title, slug, date, html, summary, media, body, long_post }) => {
     const root = parse(html ?? "");
     const attachments = root.querySelectorAll("img, video");
     const attachment = attachments[0];
     return {
       title, slug, date,
-      body: body !== null && body.length <= 4096 && attachments.length <= 1 && !root.querySelector("iframe")
+      body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
       summary: renderPreview(summary || excerpt(html ?? "")),
       media: attachment && {
