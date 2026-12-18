@@ -75,10 +75,10 @@ import "../styles/markdown.css";
             template.remove();
           }
         });
-        refreshSpoilers();
       }
       select(0);
       startSpoilers();
+      refreshSpoilers();
       if (cards.length < 2) return;
       const motion = matchMedia("(prefers-reduced-motion: no-preference)");
       let cycle: Animation[] = [];
@@ -89,10 +89,13 @@ import "../styles/markdown.css";
         for (const animation of cycle) animation.cancel();
         const fromLeft = next.dataset.side === "left";
         select(current + step);
-        if (!motion.matches) return;
+        if (!motion.matches) {
+          refreshSpoilers();
+          return;
+        }
 
         // Slide the new face over the old one as it settles into its side slot.
-        const timing = { duration: 360, easing: "cubic-bezier(.22, .65, .3, 1)", id: "news-cycle" };
+        const timing = { duration: 360, easing: "cubic-bezier(.22, .65, .3, 1)" };
         const arrive = next.animate([
           { transform: `translateX(${fromLeft ? "-100%" : "100%"}) scaleY(.91)` },
           { transform: "none" },
@@ -105,6 +108,7 @@ import "../styles/markdown.css";
           { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 },
         ], timing);
         cycle = [depart, shade, arrive];
+        refreshSpoilers(cycle);
       };
       this.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

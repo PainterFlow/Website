@@ -110,7 +110,10 @@ function updateMeasurement(instance: Spoiler) {
     const front = card.parentElement!.querySelector('[data-side="front"]')!;
     const edge = front.getBoundingClientRect();
     const stack = card.parentElement!.getBoundingClientRect();
-    const left = card !== front && card.getBoundingClientRect().left < edge.left;
+    // The incoming face can pass the rear card. Keep that card clipped to its own edge.
+    const departing = cardAnimations.some(animation =>
+      animation.effect instanceof KeyframeEffect && animation.effect.target === card && card !== front);
+    const left = departing ? card.getBoundingClientRect().left < edge.left : card.matches('[data-side="left"]');
     const right = card !== front && !left;
     const shade = left || right ? Number(getComputedStyle(card.querySelector(":scope > button")!).opacity) : 0;
     instance.clip = {
@@ -511,7 +514,7 @@ function particlesVisible() {
   return false;
 }
 
-let movingStack: Element | null = null;
+let cardAnimations: Animation[] = [];
 function render(now: number) {
   frame = 0;
   if (!renderer) {
@@ -519,15 +522,14 @@ function render(now: number) {
     return;
   }
   if (moveCanvas()) scrollActiveUntil = now + 160;
-  if (movingStack) {
+  if (cardAnimations.length) {
     measureAll();
     lastRender = 0;
-    if (!movingStack.getAnimations({ subtree: true }).some(a => a.id === "news-cycle")) movingStack = null;
   }
   if (!particles.length || !particlesVisible()) {
     renderer.draw(0, 1, 1, positions, false);
     lastRender = 0;
-    if (movingStack) frame = requestAnimationFrame(render);
+    if (cardAnimations.length) frame = requestAnimationFrame(render);
     return;
   }
 
@@ -548,7 +550,7 @@ function render(now: number) {
     lastRender = now;
   }
 
-  if (particles.length && !motion.matches) frame = requestAnimationFrame(render);
+  if (cardAnimations.length || (particles.length && !motion.matches)) frame = requestAnimationFrame(render);
   else lastRender = 0;
 }
 
@@ -599,9 +601,18 @@ function interactive(target: Element, spoiler: HTMLElement) {
   return Boolean(control && control !== spoiler && spoiler.contains(control));
 }
 
-export function refreshSpoilers() {
+export function refreshSpoilers(cycle?: Animation[]) {
+  if (cycle) {
+    cardAnimations = cycle;
+    // A cancelled slide can settle after the next one has already started.
+    Promise.allSettled(cycle.map(animation => animation.finished)).then(() => {
+      if (cardAnimations !== cycle) return;
+      cardAnimations = [];
+      lastRender = 0;
+      refreshSpoilers();
+    });
+  }
   if (!instances.size) return;
-  movingStack = document.querySelector("news-stack");
   measureAll();
   schedule();
 }
