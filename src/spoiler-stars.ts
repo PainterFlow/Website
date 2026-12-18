@@ -30,7 +30,7 @@ type Particle = {
 };
 
 type Spoiler = {
-  clip?: { left: number; right: number; top: number; bottom: number; fade: number };
+  clip?: { left: number; right: number; top: number; bottom: number; fade: number; shade: number };
   element: HTMLElement;
   content: HTMLElement | null;
   state: SpoilerState;
@@ -109,13 +109,16 @@ function updateMeasurement(instance: Spoiler) {
     const box = (instance.element.closest(".news-text") ?? card).getBoundingClientRect();
     const front = card.parentElement!.querySelector('[data-side="front"]')!;
     const edge = front.getBoundingClientRect();
-    const left = card.matches('[data-side="left"]');
-    const right = card.matches('[data-side="right"]');
+    const stack = card.parentElement!.getBoundingClientRect();
+    const left = card !== front && card.getBoundingClientRect().left < edge.left;
+    const right = card !== front && !left;
+    const shade = left || right ? Number(getComputedStyle(card.querySelector(":scope > button")!).opacity) : 0;
     instance.clip = {
-      left: scrollX + (right ? Math.max(box.left, edge.right) : box.left),
-      right: scrollX + (left ? Math.min(box.right, edge.left) : box.right),
+      left: scrollX + Math.max(stack.left, box.left, right ? edge.right : stack.left),
+      right: scrollX + Math.min(stack.right, box.right, left ? edge.left : stack.right),
       top: scrollY + box.top, bottom: scrollY + box.bottom,
       fade: left ? 1 : right ? -1 : 0,
+      shade,
     };
   }
   positionsDirty = true;
@@ -482,7 +485,8 @@ function writePositions(now: number) {
       if (px < clip.left || px > clip.right || py < clip.top || py > clip.bottom) alpha = 0;
       else if (clip.fade) {
         const distance = clip.fade > 0 ? clip.right - px : px - clip.left;
-        alpha *= .86 * distance / (clip.right - clip.left);
+        const faded = .86 * distance / Math.max(1, clip.right - clip.left);
+        alpha *= 1 - clip.shade + clip.shade * faded;
       }
     }
     const offset = index * 4;
@@ -518,12 +522,12 @@ function render(now: number) {
   if (movingStack) {
     measureAll();
     lastRender = 0;
-    if (!movingStack.getAnimations({ subtree: true }).some(a =>
-      a instanceof CSSTransition && a.transitionProperty === "transform")) movingStack = null;
+    if (!movingStack.getAnimations({ subtree: true }).some(a => a.id === "news-cycle")) movingStack = null;
   }
   if (!particles.length || !particlesVisible()) {
     renderer.draw(0, 1, 1, positions, false);
     lastRender = 0;
+    if (movingStack) frame = requestAnimationFrame(render);
     return;
   }
 
