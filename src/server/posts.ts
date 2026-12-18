@@ -114,13 +114,15 @@ export async function latestNews() {
   const { posts } = await listPosts(null, "", true);
   return posts.map(({ title, slug, date, html, summary, media, body }) => {
     const root = parse(html ?? "");
-    for (const spoiler of root.querySelectorAll(".md-spoiler")) spoiler.remove();
-    const attachment = root.querySelector("img, video");
+    const attachments = root.querySelectorAll("img, video");
+    const attachment = attachments[0];
     return {
       title, slug, date,
-      body: body && body.length <= 500 ? renderPreview(body, media, postMedia) : "",
+      body: body !== null && body.length <= 4096 && attachments.length <= 1 && !root.querySelector("iframe")
+        ? renderPreview(body, media, postMedia) : null,
       summary: renderPreview(summary || excerpt(html ?? "")),
       media: attachment && {
+        spoiler: !!attachment.closest(".md-spoiler"),
         video: attachment.localName === "video",
         src: attachment.getAttribute("src"),
         poster: attachment.getAttribute("poster"),

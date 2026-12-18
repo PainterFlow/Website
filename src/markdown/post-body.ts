@@ -56,6 +56,8 @@ export function renderPreview(body: string, media: Attachment[] = [], shared: Me
       const classes = child.properties.className;
       if (Array.isArray(classes) && classes.includes("video-player")) return false;
       stripMedia(child);
+      if (Array.isArray(classes) && classes.includes("md-spoiler") &&
+          !child.children.some(node => node.type === "element" && node.tagName !== "button" && node.children.length)) return false;
       return child.children.length > 0 || !["p", "a"].includes(child.tagName);
     });
   }

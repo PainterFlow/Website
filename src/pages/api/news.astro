@@ -24,14 +24,19 @@ const posts = await latestNews();
         </div>
         <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</h3>
         <div class="news-text">
-          {body && <div class="markdown-article news-body" set:html={body} />}
+          {body !== null && <div class="markdown-article news-body" set:html={body} />}
           <div class="markdown-article news-summary" set:html={summary} />
         </div>
-        {media && <template>{!media.video ?
-          <img class="attachment" src={media.src} alt={media.alt} loading="lazy" decoding="async" /> :
-          <video class="attachment" src={media.src} preload={media.poster ? "none" : "metadata"} poster={media.poster}
-            playsinline muted aria-label={media.alt} />}</template>}
-        <a class="read-more" href={`/posts/${slug}/`}>Read more</a>
+        {media && <div class:list={["attachment-slot", { "md-spoiler": media.spoiler }]}>
+          {media.spoiler && <button class="md-spoiler-toggle" type="button" aria-expanded="false" aria-label="Show spoiler" />}
+          <div class:list={{ "md-spoiler-content": media.spoiler }}>
+            <template>{!media.video ?
+              <img class="attachment" src={media.src} alt={media.alt} loading="lazy" decoding="async" /> :
+              <video class="attachment" src={media.src} preload={media.poster ? "none" : "metadata"} poster={media.poster}
+                playsinline muted aria-label={media.alt} />}</template>
+          </div>
+        </div>}
+        <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${title}`}><span>Read more</span></a>
       </div>
       <button type="button" aria-label={`Show ${title}`}></button>
     </article>

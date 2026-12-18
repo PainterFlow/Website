@@ -9,21 +9,21 @@ videos:
   dynamic-island:
     src: /cdn/dynamic-island.mp4
     poster: /cdn/dynamic-island.webp
-    width: 380
-    height: 204
+    width: 512
+    height: 288
     title: Dynamic Island switching between media, hardware usage and the clock
     autoplay: true
   spotlight-search:
     src: /cdn/spotlight-search.mp4
     poster: /cdn/spotlight-search.webp
-    width: 578
-    height: 720
+    width: 736
+    height: 736
     title: Searching for Minecraft in Spotlight and opening the circular settings menu
     autoplay: true
   dynamic-island-codex:
     src: /cdn/dynamic-island-codex.mp4
     poster: /cdn/dynamic-island-codex.webp
-    width: 640
-    height: 716
+    width: 736
+    height: 768
     title: Starting a Codex chat in Spotlight and reading the reply in the island
     autoplay: true

@@ -15,8 +15,12 @@ import "../styles/markdown.css";
         const area = target.closest(".news-content")!.querySelector<HTMLElement>(".news-text")!;
         const body = area.querySelector<HTMLElement>(".news-body")!;
         const content = area.parentElement!;
-        const available = area.clientHeight + this.clientHeight - content.clientHeight;
-        area.classList.toggle("fits", body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth);
+        const link = content.querySelector<HTMLElement>(".read-more")!;
+        const title = content.querySelector("h3")!;
+        const available = area.clientHeight + parseFloat(getComputedStyle(content).maxHeight)
+          - content.clientHeight + link.offsetHeight;
+        content.classList.toggle("fits", title.scrollHeight <= title.clientHeight + 1 &&
+          body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth);
       }
     });
 
@@ -57,7 +61,7 @@ import "../styles/markdown.css";
           const content = card.querySelector<HTMLElement>(".news-content")!;
           content.inert = offset !== 0;
           const template = card.querySelector("template");
-          if (template && card.dataset.side !== "hidden") {
+          if (template && offset === 0) {
             template.before(template.content);
             template.remove();
           }
@@ -101,18 +105,20 @@ import "../styles/markdown.css";
   news-stack {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    place-items: center;
+    justify-items: center;
     isolation: isolate;
-    margin: 2rem auto 6rem;
-    width: min(100%, 39rem);
-    --news-height: calc(20rem + min(48vw, 18rem));
-    height: var(--news-height);
+    margin-block: 2rem 3rem;
+    position: relative;
+    margin-inline: calc(50% - min(54%, 24rem));
+    width: min(108%, 48rem);
+    --news-height: calc(20rem + min(50vw, 23rem));
+    --edge: clamp(1.25rem, 5vw, 3.25rem);
     align-content: start;
     touch-action: pan-y pinch-zoom;
   }
   news-stack article {
     grid-area: 1 / 1;
-    width: calc(100% - 4.5rem);
+    width: calc(100% - 2 * var(--edge));
     position: relative;
     border-radius: 1rem;
     background: #202020;
@@ -130,15 +136,14 @@ import "../styles/markdown.css";
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;
-    align-self: stretch;
+    position: absolute;
+    inset-block: 0;
     overflow: hidden;
-    transform: translateX(-2rem) scaleY(.91);
+    transform: translateX(calc(-1 * var(--edge))) scaleY(.92);
+    mask-image: linear-gradient(to right, #0003, black var(--edge), black calc(100% - var(--edge)), #0003);
   }
-  news-stack [data-side="right"] { transform: translateX(2rem) scaleY(.91); }
-  news-stack article:not([data-side="front"]) .news-content { position: absolute; inset: 0; opacity: .48; }
-  @media (prefers-reduced-motion: no-preference) {
-    news-stack article { transition: transform 230ms ease-out; }
-  }
+  news-stack [data-side="right"] { transform: translateX(var(--edge)) scaleY(.92); }
+  news-stack article:not([data-side="front"]) .news-content { opacity: .48; }
   news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
   news-stack > a { color: inherit; }
@@ -184,15 +189,17 @@ import "../styles/markdown.css";
   news-stack .news-body { position: absolute; inset: 0 0 auto; visibility: hidden; }
   news-stack .fits .news-body { position: static; visibility: visible; }
   news-stack .fits .news-summary { display: none; }
-  news-stack .attachment {
+  news-stack .fits .read-more span { display: none; }
+  news-stack .attachment-slot {
     display: block;
     flex: none;
     width: 100%;
     aspect-ratio: 16 / 9;
-    object-fit: cover;
+    overflow: hidden;
     margin-top: .85rem;
     border-radius: .65rem;
   }
+  news-stack .attachment-slot > div, news-stack .attachment { display: block; width: 100%; height: 100%; object-fit: cover; }
   news-stack .read-more::after { content: ""; position: absolute; inset: 0; }
   news-stack :is(.post-tag, .markdown-article a, .md-spoiler) { position: relative; z-index: 1; }
 </style>
