@@ -74,6 +74,26 @@ type Shape = "face" | "circle" | "horizon" | {
   tipPoints: [number, number][];
 };
 
+export function symbolPoints(symbol: "question" | "search") {
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = 440;
+  const ctx = mask.getContext("2d")!;
+  ctx.lineWidth = 56;
+  ctx.lineCap = "round";
+  if (symbol === "search") {
+    ctx.arc(175, 175, 136, 0, Math.PI * 2);
+    ctx.moveTo(272, 272);
+    ctx.lineTo(403, 403);
+    ctx.stroke();
+  } else {
+    ctx.stroke(new Path2D("M107 129 C107 0 336 0 336 129 C336 211 220 202 220 281"));
+    ctx.arc(220, 384, 35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
+
 export function birdPoints() {
   const mask = document.createElement("canvas");
   mask.width = 480;
@@ -262,7 +282,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   if (galaxy) sprites.push(galaxy);
   // Give both renderers the same recolored textures without filtering the composited canvas.
   const red = canvas.dataset.shape === "red blobface";
-  const monochrome = canvas.dataset.maintained === "false";
+  const monochrome = canvas.dataset.flag === "outdated";
   const palette = monochrome || red ? sprites.map(image => {
     const rays = image === gold ? 8 : image === beacon ? 6 : image === pearl || image === glint ? 4 : 0;
     const core = image === glint ? 0.075 : 0.06;
@@ -460,8 +480,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const scale = Math.min(devicePixelRatio, 2);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    const compact = (shape === "face" && !homeFace) || vsq || canvas.dataset.shape === "anytype";
-    size = compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * ((shape === "circle" || shape === "horizon") ? 0.50 : 0.70), 740);
+    const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question", "search"].includes(canvas.dataset.shape ?? "");
+    size = compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * (shape === "horizon" ? 0.50 : 0.70), 740);
     const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));

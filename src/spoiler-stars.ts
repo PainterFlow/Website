@@ -41,7 +41,7 @@ type Spoiler = {
 
 const instances = new Map<HTMLElement, Spoiler>();
 const sizeObserver = new ResizeObserver(entries => {
-  if (!entries.some(entry => entry.target instanceof HTMLElement && instances.has(entry.target))) return;
+  if (!entries.some(entry => entry.target === document.body || (entry.target instanceof HTMLElement && instances.has(entry.target)))) return;
   measureAll();
   schedule();
 });
@@ -56,7 +56,7 @@ let originX = 0;
 let originY = 0;
 let frame = 0;
 let lastRender = 0;
-let nextMeasure = 0;
+let positionsDirty = true;
 let scrollActiveUntil = 0;
 let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
@@ -101,6 +101,7 @@ function measure(element: HTMLElement): Rect[] {
 
 function updateMeasurement(instance: Spoiler) {
   instance.rects = measure(instance.element);
+  positionsDirty = true;
 }
 
 function bounds(rects: Rect[]) {
@@ -194,9 +195,8 @@ function targetPosition(particle: Particle): [number, number] {
   return [rect.x - originX + particle.u * rect.width, rect.y - originY + particle.v * rect.height];
 }
 
-function prepareOutward(particle: Particle) {
+function prepareOutward(particle: Particle, area: ReturnType<typeof bounds>) {
   const [x, y] = targetPosition(particle);
-  const area = bounds(particle.owner.rects);
   const centerX = area.x - originX;
   const centerY = area.y - originY;
   let xDirection = x - centerX + (Math.random() - 0.5) * area.width * 0.24;
@@ -233,6 +233,7 @@ function syncParticles() {
     particles.push(...instance.particles);
     for (const particle of instance.particles) stars.push(particle.star);
   }
+  positionsDirty = true;
   positions = new Float32Array(particles.length * 4);
   renderer?.resize(stars, width, height);
 }
@@ -242,6 +243,7 @@ function moveCanvas() {
   const x = scrollX - canvasMargin;
   const y = scrollY - canvasMargin;
   if (x === originX && y === originY) return false;
+  positionsDirty = true;
   originX = x;
   originY = y;
   canvas.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -348,8 +350,9 @@ function transition(instance: Spoiler, opening: boolean, now: number) {
     syncParticles();
   }
 
+  const area = bounds(instance.rects);
   for (const particle of instance.particles) {
-    prepareOutward(particle);
+    prepareOutward(particle, area);
     const hasCurrent = instance.state === "revealing" || instance.state === "hiding";
     particle.fromX = hasCurrent ? particle.currentX : opening ? 0 : particle.outX * particle.distance;
     particle.fromY = hasCurrent ? particle.currentY : opening ? 0 : particle.outY * particle.distance;
@@ -421,7 +424,7 @@ function finishTransitions(now: number) {
   if (changed) syncParticles();
 }
 
-function writePositions(time: number, now: number) {
+function writePositions(now: number) {
   for (let index = 0; index < particles.length; index += 1) {
     const particle = particles[index];
     const owner = particle.owner;
@@ -459,11 +462,15 @@ function writePositions(time: number, now: number) {
 function particlesVisible() {
   const viewportWidth = width - canvasMargin * 2;
   const viewportHeight = height - canvasMargin * 2;
-  return particles.some(particle => particle.owner.rects.some(rect => {
-    const x = rect.x - scrollX;
-    const y = rect.y - scrollY;
-    return x + rect.width > -100 && x < viewportWidth + 100 && y + rect.height > -100 && y < viewportHeight + 100;
-  }));
+  for (const instance of instances.values()) {
+    if (!instance.particles.length) continue;
+    if (instance.rects.some(rect => {
+      const x = rect.x - scrollX;
+      const y = rect.y - scrollY;
+      return x + rect.width > -100 && x < viewportWidth + 100 && y + rect.height > -100 && y < viewportHeight + 100;
+    })) return true;
+  }
+  return false;
 }
 
 function render(now: number) {
@@ -474,20 +481,25 @@ function render(now: number) {
   }
   if (moveCanvas()) scrollActiveUntil = now + 160;
   if (!particles.length || !particlesVisible()) {
-    renderer.draw(0, 1, 0, new Float32Array(0), true);
+    renderer.draw(0, 1, 1, positions, false);
     lastRender = 0;
     return;
   }
 
   const interval = motion.matches ? 100 : now < scrollActiveUntil ? 0 : 32;
   if (!lastRender || now - lastRender >= interval) {
-    if (now >= nextMeasure) {
-      measureAll();
-      nextMeasure = now + 250;
-    }
     finishTransitions(now);
-    writePositions(motion.matches ? 0 : now / 1000, now);
-    renderer.draw(motion.matches ? 0 : now / 1000, 1, 0, positions, true);
+    // The shader animates idle stars without new offsets.
+    let changed = positionsDirty;
+    for (const instance of instances.values()) {
+      if (instance.state === "revealing" || instance.state === "hiding") {
+        changed = true;
+        break;
+      }
+    }
+    if (changed) writePositions(now);
+    positionsDirty = false;
+    renderer.draw(motion.matches ? 0 : now / 1000, 1, 0, positions, changed);
     lastRender = now;
   }
 
@@ -496,7 +508,7 @@ function render(now: number) {
 }
 
 function schedule() {
-  if (!frame && renderer && particles.length) frame = requestAnimationFrame(render);
+  if (!frame && renderer) frame = requestAnimationFrame(render);
 }
 
 function register(element: HTMLElement) {
@@ -512,17 +524,12 @@ function register(element: HTMLElement) {
   };
   instances.set(element, instance);
   sizeObserver.observe(element);
+  sizeObserver.observe(document.body);
   if (instance.content) {
     instance.content.id ||= `md-spoiler-content-${++spoilerId}`;
     element.querySelector(":scope > .md-spoiler-toggle")?.setAttribute("aria-controls", instance.content.id);
   }
-  updateMeasurement(instance);
-  if (instance.state === "hidden") resetParticles(instance);
   updateAccess(instance);
-  ensureRenderer();
-  syncParticles();
-  measureAll();
-  schedule();
 }
 
 function unregisterDisconnected() {
@@ -552,6 +559,16 @@ export function startSpoilers() {
   started = true;
   motion = matchMedia("(prefers-reduced-motion: reduce)");
   scan(document);
+  if (instances.size) {
+    ensureRenderer();
+    schedule();
+  }
+  document.addEventListener("load", event => {
+    if (instances.size && event.target instanceof HTMLImageElement) {
+      measureAll();
+      schedule();
+    }
+  }, true);
   document.addEventListener("click", event => {
     if (!(event.target instanceof Element)) return;
     const element = event.target.closest<HTMLElement>(".md-spoiler");
@@ -570,6 +587,7 @@ export function startSpoilers() {
         if (node instanceof HTMLElement || node instanceof DocumentFragment) scan(node);
       }
     }
+    if (instances.size) ensureRenderer();
     for (const instance of instances.values()) updateAccess(instance);
     measureAll();
     schedule();

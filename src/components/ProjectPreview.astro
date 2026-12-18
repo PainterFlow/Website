@@ -7,10 +7,12 @@ const { preview } = Astro.props;
 const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
 ---
 <div class="preview">
-  {preview?.type === "image" && (
+  {preview?.type === "image" && (/\.gif(?:[?#]|$)/i.test(preview.src) ? (
+    <img src={preview.src} loading="lazy" decoding="async" alt={preview.alt} />
+  ) : (
     <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
       width={1280} height={720} loading="lazy" alt={preview.alt} />
-  )}
+  ))}
   {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
 </div>
 <style>

@@ -1,19 +1,20 @@
 ---
+import ProjectNotice from "./ProjectNotice.astro";
 import MainNav from "./MainNav.astro";
 
 interface Props {
   title: string;
-  shape: "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
-  maintained?: boolean;
+  shape: "question" | "search" | "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
+  flag?: "outdated" | "private";
 }
 
-const { title, shape: name, maintained = true } = Astro.props;
+const { title, shape: name, flag } = Astro.props;
 const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "horizon" : name;
 ---
 
-<header class:list={{ posts: shape === "bird", unmaintained: !maintained }}>
-  {!maintained && <p class="maintenance-banner">This project is no longer maintained.</p>}
-  <div class="sky" class:list={{ circle: shape === "circle", horizon: shape === "horizon" }}><canvas data-shape={shape} data-maintained={maintained ? "true" : "false"} aria-hidden="true"></canvas></div>
+<header class:list={{ posts: shape === "bird", flagged: flag }}>
+  {flag && <ProjectNotice {flag} banner />}
+  <div class="sky" class:list={{ horizon: shape === "horizon" }}><canvas data-shape={shape} data-flag={flag} aria-hidden="true"></canvas></div>
   <div class="heading">
     <h1>{title}</h1>
     <MainNav>
@@ -24,10 +25,12 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 </header>
 
 <script>
-  import { anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
+  import { symbolPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-shape]")) {
-    if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
+    if (canvas.dataset.shape === "search" || canvas.dataset.shape === "question") {
+      startStars(canvas, symbolPoints(canvas.dataset.shape));
+    } else if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
       startStars(canvas, "face");
     } else if (canvas.dataset.shape === "vsq") {
       vsqPoints().then(points => startStars(canvas, points));
@@ -54,26 +57,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 
   header { position: relative; }
 
-  .maintenance-banner {
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    z-index: 2;
-    margin: 0;
-    padding: 0.65rem 1rem;
-    color: #ffd873;
-    border-bottom: 1px solid rgb(255 216 115 / 38%);
-    background: rgb(111 83 0 / 34%);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
-    font-size: 0.95rem;
-    line-height: 1.3;
-    text-align: center;
-    pointer-events: none;
-  }
-
   @media (max-width: 48rem) {
-    .unmaintained .heading :global(.controls) { top: 3.5rem; }
+    .flagged .heading :global(.controls) { top: 3.5rem; }
   }
 
   .posts .sky {
@@ -96,31 +81,16 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     pointer-events: none;
   }
 
-  .circle, .horizon {
+  .horizon {
     --extent: clamp(18rem, 47svh, 33rem);
     height: calc(var(--extent) * 1.5);
     margin-bottom: calc(var(--extent) * -0.5);
-  }
-
-  .circle {
-    background:
-      radial-gradient(ellipse 26% 18% at 50% 8%, #269afe42, transparent),
-      radial-gradient(circle at 50% 33.33%, #000916bf, #01122588 calc(var(--extent) * .23),
-        #147fd431 calc(var(--extent) * .39), #097cc113 calc(var(--extent) * .51),
-        transparent calc(var(--extent) * .74));
-    mask-image: linear-gradient(black 50%, #0005 68%, transparent);
-  }
-
-  .horizon {
     background:
       radial-gradient(ellipse 21% 16% at 50% 8%, #269afe88, transparent),
       radial-gradient(ellipse 57% 47% at 50% 58%, transparent 65%, #147fd440 95%, transparent 110%),
       linear-gradient(#00050c, #032646 42%, #031729);
     mask-image: linear-gradient(black 32%, #0009 52%, transparent);
   }
-
-  .circle + .heading { pointer-events: none; }
-  .circle + .heading :global(a) { pointer-events: auto; }
 
   canvas {
     touch-action: pinch-zoom;

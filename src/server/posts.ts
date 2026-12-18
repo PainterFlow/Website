@@ -1,3 +1,4 @@
+import { excerpt } from "../markdown/excerpt";
 import { tagPattern } from "../markdown/tags";
 import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
@@ -7,8 +8,12 @@ import { db, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
-export function embeddedMedia(html: string) {
-  return parse(html).querySelectorAll("img, video").flatMap(node => {
+export function embeddedMedia(html: string, excludeSpoilers = false) {
+  const root = parse(html);
+  if (excludeSpoilers) {
+    for (const spoiler of root.querySelectorAll(".md-spoiler")) spoiler.remove();
+  }
+  return root.querySelectorAll("img, video").flatMap(node => {
     const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})$/);
     return match ? [match[1]] : [];
   });
@@ -77,7 +82,7 @@ type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "re
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
 
-export async function listPosts(before?: string | null, query = "") {
+export async function listPosts(before?: string | null, query = "", includeLongPosts = false) {
   if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
   const sql = db();
   const pageSize = 12;
@@ -93,8 +98,8 @@ export async function listPosts(before?: string | null, query = "") {
   const rows = await sql<Preview[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.published_at AS date,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
-      CASE WHEN NOT p.long_post THEN p.body END AS body,
-      CASE WHEN NOT p.long_post THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
+      CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
+      CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
     FROM posts p WHERE NOT p.privat
       ${exactLizardSearch ? sql`` : sql`AND NOT (${content} ~* ${lizardTagPattern})`}
       ${filters.length ? filters : sql``}
@@ -102,7 +107,19 @@ export async function listPosts(before?: string | null, query = "") {
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
     ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;
   const posts = rows.slice(0, pageSize).map(row => ({
-    ...row, privat: false, html: row.body === null ? null : render(row, row.body),
+    ...row, privat: false, html: row.body === null || (includeLongPosts && row.summary && !row.media.length) ? null : render(row, row.body),
   }));
   return { posts, next: rows.length > pageSize ? posts.at(-1)?.slug : undefined };
+}
+
+export async function latestNews() {
+  const { posts } = await listPosts(null, "", true);
+  return posts.map(({ title, slug, html, summary, media }) => {
+    const visible = new Set(media.length && html ? embeddedMedia(html, true) : []);
+    return {
+      title, slug,
+      summary: summary || excerpt(html ?? ""),
+      media: media.find(file => visible.has(file.id)),
+    };
+  });
 }

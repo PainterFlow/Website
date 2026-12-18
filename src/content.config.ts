@@ -11,9 +11,9 @@ const projects = defineCollection({
     privat: z.boolean().default(false),
     homepage: z.boolean().default(false),
     description: z.string().optional(),
-    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "vsq", "anytype"]).default("eleven"),
+    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "question", "search", "vsq", "anytype"]).default("eleven"),
     order: z.number().optional(),
-    maintained: z.boolean().default(true),
+    flag: z.enum(["outdated", "private"]).optional(),
     preview: z.object({
       type: z.enum(["image", "video"]),
       src: z.string().refine((src) => Boolean(mediaURL(src)), {

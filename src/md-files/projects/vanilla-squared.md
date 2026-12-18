@@ -5,9 +5,11 @@ github: https://github.com/VanillaSquared/Mod
 stars_shape: vsq
 order: 3
 homepage: true
-maintained: false
+flag: outdated
 preview: vanilla-squared
-description: Vanilla Squared was my first ever actual project. It was a Minecraft Fabric mod + Website which I maintained for about 4-5 months. However I have now moved on to projects which have better development environments.
+description: Vanilla Squared was my first big project. I spent about five months building a Minecraft mod in Java with Fabric and working on its website.
 ---
 
-# Page is under construction
+I wanted to change how combat and enchanting work in Minecraft. One of the enchantments I added was Swirling. It lets you spin your weapon to hit several enemies around you at once. With Void Strike, waiting a little longer before your next hit makes it deal more damage.
+
+You can find the mod and its requirements on [GitHub](https://github.com/VanillaSquared/Mod).

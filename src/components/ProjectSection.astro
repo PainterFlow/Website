@@ -1,0 +1,49 @@
+---
+import Arrow from "./Arrow.astro";
+import ProjectPreview from "./ProjectPreview.astro";
+import type { getProjects } from "../markdown/projects";
+
+interface Props { projects: Awaited<ReturnType<typeof getProjects>>; title?: string }
+const { projects, title } = Astro.props;
+---
+
+{projects.length > 0 && (
+  <section aria-label={title ?? "Projects"}>
+    {title && <h2>{title}</h2>}
+    {projects.map(({ id, title, description, preview }) => (
+      <article class:list={{ illustrated: !!preview }}>
+        {preview && <ProjectPreview {preview} />}
+        <div>
+          <h3>{title}</h3>
+          <p>{description}</p>
+          <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
+        </div>
+      </article>
+    ))}
+  </section>
+)}
+
+<style>
+  a { color: white; text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: .5em; }
+  h3 { margin: 0; font-weight: 400; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
+  p { color: #bbb; font-size: 1.15rem; line-height: 1.55; }
+  article {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    align-items: center;
+    gap: 7%;
+    margin: clamp(2rem, 6vw, 5rem) 0;
+  }
+
+  article:not(.illustrated) { display: block; max-width: 39rem; margin-inline: auto; text-align: center; }
+  article:first-of-type { margin-top: clamp(1.5rem, 5vw, 4.5rem); }
+
+  @media (min-width: 46rem) {
+    article:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
+    article:nth-of-type(even) :global(.preview) { order: 1; }
+  }
+  @media (width < 46rem) {
+    article { grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 4rem; }
+  }
+</style>

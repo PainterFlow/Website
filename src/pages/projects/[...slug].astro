@@ -22,7 +22,7 @@ const { Content } = await render(project);
 ---
 
 <SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, project.data.description)} article>
-  <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape} maintained={project.data.maintained}>
+  <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape} flag={project.data.flag}>
     <Fragment slot="left">
       {project.data.github && (
         <Button href={project.data.github} variant="quiet" iconOnly aria-label="View on GitHub" title="View on GitHub">

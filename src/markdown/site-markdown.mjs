@@ -287,7 +287,7 @@ function mediaElement({ src, label, type }, link) {
     ]);
   }
   if (type === "image" || (!type && /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname))) {
-    return element("img", { src, alt: label, loading: "lazy" });
+    return element("img", { src, alt: label, loading: "lazy", decoding: "async" });
   }
 
   let videoId;
@@ -351,7 +351,11 @@ function alert(node, registry) {
 
 function transform(node, registry) {
   if (node.type !== "element" || literalElements.has(node.tagName)) return node;
-  if (node.tagName === "img" && !mediaURL(node.properties.src)) return text(node.properties.alt ?? "");
+  if (node.tagName === "img") {
+    if (!mediaURL(node.properties.src)) return text(node.properties.alt ?? "");
+    node.properties.loading ??= "lazy";
+    node.properties.decoding ??= "async";
+  }
   if (node.tagName === "blockquote") {
     const callout = alert(node, registry);
     if (callout) return callout;
@@ -389,7 +393,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 6,
+    version: 7,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {

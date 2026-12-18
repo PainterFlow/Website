@@ -1,5 +1,6 @@
 ---
 import { getProjects } from "../../markdown/projects";
+import ProjectNotice from "../../components/ProjectNotice.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
@@ -12,12 +13,12 @@ const projects = await getProjects();
 }))}>
   <StarHeader slot="intro" title="Projects" shape="eleven" />
   <ul>
-    {projects.map(({ id, title, description, maintained }) => (
+    {projects.map(({ id, title, description, flag }) => (
       <li>
         <a href={`/projects/${id}/`}>
           <h2>{title}</h2>
           <p>{description}</p>
-          {!maintained && <p class="maintenance-notice">This project is no longer maintained.</p>}
+          {flag && <ProjectNotice {flag} />}
         </a>
       </li>
     ))}
@@ -61,9 +62,5 @@ const projects = await getProjects();
     margin: 0.4rem 0 0;
     color: #c1c1c1;
     line-height: 1.45;
-  }
-
-  .maintenance-notice {
-    color: #ffd873;
   }
 </style>

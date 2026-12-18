@@ -1,0 +1,29 @@
+---
+import { latestNews } from "../../server/posts";
+import { limited } from "../../server/limit";
+
+export const prerender = false;
+export const partial = true;
+const blocked = await limited(Astro.request, "read");
+if (blocked) return blocked;
+Astro.response.headers.set("Cache-Control", "no-store");
+const posts = await latestNews();
+---
+
+{!posts.length && <p>No posts yet.</p>}
+{posts.map(({ title, slug, summary, media }) => {
+  const src = media ? "/cdn/posts/" + media.id : undefined;
+  return (
+    <article>
+      <a href={`/posts/${slug}/`}>
+        <h3>{title}</h3>
+        <p>{summary}</p>
+        {media && <template>{media.mime.startsWith("image/") ?
+          <img {src} alt={media.alt} loading="lazy" decoding="async" /> :
+          <video {src} preload={media.poster ? "none" : "metadata"} poster={media.poster ? "/cdn/posts/" + media.poster : undefined}
+            playsinline muted aria-label={media.alt} />}</template>}
+      </a>
+      <button type="button" aria-label={`Show ${title}`}></button>
+    </article>
+  );
+})}

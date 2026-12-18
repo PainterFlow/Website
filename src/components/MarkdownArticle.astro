@@ -77,9 +77,12 @@
   }
   .md-file:hover .md-download, .md-download:focus-visible { background: #484848; }
 
-  .markdown-article :is(img, video, iframe) {
+  .markdown-article :is(img, video, iframe, .video-player) {
+    border-radius: .65rem;
     max-width: 100%;
   }
+
+  .markdown-article .video-player { overflow: hidden; }
 
   .markdown-article img {
     height: auto;

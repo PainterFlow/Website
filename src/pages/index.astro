@@ -2,7 +2,8 @@
 import MainNav from "../components/MainNav.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import Arrow from "../components/Arrow.astro";
-import ProjectPreview from "../components/ProjectPreview.astro";
+import ProjectSection from "../components/ProjectSection.astro";
+import NewsStack from "../components/NewsStack.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { getProjects } from "../markdown/projects";
 
@@ -26,17 +27,11 @@ const projects = await getProjects({ homepageOnly: true });
       <h1><span class="title-glitch">PainterFlow11</span></h1>
       <p>I sometimes do cool things ;)</p>
     </header>
-    <section aria-label="Projects">
-      {projects.map(({ id, title, description, preview }) => (
-        <article>
-          <ProjectPreview {preview} />
-          <div>
-            <h2>{title}</h2>
-            <p>{description}</p>
-            <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
-          </div>
-        </article>
-      ))}
+    <ProjectSection projects={projects.filter(p => p.flag !== "outdated")} />
+    <ProjectSection title="Past Projects" projects={projects.filter(p => p.flag === "outdated")} />
+    <section aria-label="News">
+      <h2>News</h2>
+      <NewsStack />
     </section>
     <SiteFooter home />
   </div>
@@ -68,31 +63,11 @@ const projects = await getProjects({ homepageOnly: true });
   }
 
   a { color: #bcbcbc; text-decoration: none; }
-  a:hover, article a { color: white; }
-  article a:hover { text-decoration: underline; text-underline-offset: .5em; }
+  a:hover { color: white; }
   header { padding: clamp(4rem, 10vw, 9rem) 0; text-align: center; }
-  h1, h2 { margin: 0; font-weight: 400; }
-  h1 { position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
-  h2 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
+  h1 { margin: 0; font-weight: 400; position: relative; font-size: clamp(2rem, 11vw, 8rem); letter-spacing: -.05em; }
+  #work :global(section > h2) { margin: 6rem 0 2rem; text-align: center; font-weight: 400; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
   p { color: #bbb; font-size: 1.15rem; line-height: 1.55; }
-  article {
-    display: grid;
-    grid-template-columns: 3fr 2fr;
-    align-items: center;
-    gap: 7%;
-    margin: clamp(2rem, 6vw, 5rem) 0;
-  }
-
-  article:first-of-type { margin-top: clamp(1.5rem, 5vw, 4.5rem); }
-
-  @media (min-width: 46rem) {
-    article:nth-of-type(even) { grid-template-columns: 2fr 3fr; }
-    article:nth-of-type(even) :global(.preview) { order: 1; }
-  }
-  @media (width < 46rem) {
-    article { grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 4rem; }
-  }
-
   /* Independent cycles let the glitch components drift into and out of overlap. */
   .title-glitch {
     display: inline-block;
