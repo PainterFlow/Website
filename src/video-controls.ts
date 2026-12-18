@@ -203,7 +203,7 @@ let activeLoop: HTMLVideoElement | undefined;
 function updateLoops() {
   let best: HTMLVideoElement | undefined;
   for (const [video, ratio] of visible) {
-    if (!document.hidden && ratio >= .25 && video.loop && !manualPause.has(video) && (!best || ratio > visible.get(best)!)) best = video;
+    if (!document.hidden && ratio >= .5 && video.loop && !manualPause.has(video) && (!best || ratio > visible.get(best)!)) best = video;
   }
   if (best === activeLoop) return;
   activeLoop?.pause();

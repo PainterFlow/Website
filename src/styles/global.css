@@ -119,7 +119,7 @@ body {
 .clip-feedback svg { width: 60%; height: 60%; }
 .inline-clip video:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
-.inline-clip:has(video[width][height]) { aspect-ratio: auto; }
+.inline-clip:has(video[width][height]) { width: 100%; aspect-ratio: auto; }
 .inline-clip video[width][height] { height: auto; }
 
 .inline-clip video {

@@ -6,8 +6,6 @@ import "../styles/markdown.css";
 </news-stack>
 
 <script>
-  import { startSpoilers } from "../spoiler-stars";
-
   class NewsStack extends HTMLElement {
     // Measure the full text even when the summary is visible.
     private sizes = new ResizeObserver(entries => {
@@ -45,7 +43,20 @@ import "../styles/markdown.css";
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
       if (!cards.length) return;
-      startSpoilers();
+      // Keep spoilers inside their card, including when a taller card slides behind it.
+      for (const spoiler of this.querySelectorAll<HTMLElement>(".md-spoiler")) {
+        const toggle = spoiler.querySelector<HTMLButtonElement>(":scope > .md-spoiler-toggle")!;
+        const content = spoiler.querySelector<HTMLElement>(":scope > .md-spoiler-content")!;
+        content.inert = true;
+        spoiler.addEventListener("click", event => {
+          if (!(event.target instanceof Element) || event.target.closest(".md-spoiler") !== spoiler) return;
+          if (event.target.closest("a, video")) return;
+          const open = spoiler.classList.toggle("is-open");
+          content.inert = !open;
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.setAttribute("aria-label", open ? "Hide spoiler" : "Show spoiler");
+        });
+      }
       for (const body of this.querySelectorAll(".news-body")) {
         this.sizes.observe(body);
         this.sizes.observe(body.parentElement!);
@@ -190,6 +201,16 @@ import "../styles/markdown.css";
   news-stack .fits .news-body { position: static; visibility: visible; }
   news-stack .fits .news-summary { display: none; }
   news-stack .fits .read-more span { display: none; }
+  news-stack .md-spoiler:not(.is-open) {
+    background-color: #1a2530;
+    background-image:
+      radial-gradient(circle at 3px 4px, #bddfff 1px, transparent 1.5px),
+      radial-gradient(circle at 8px 9px, #77b3ed 1px, transparent 1.5px),
+      radial-gradient(circle at 5px 7px, #4887bf 1px, transparent 1.5px);
+    background-size: 13px 17px, 19px 13px, 11px 23px;
+    box-decoration-break: clone;
+  }
+  news-stack .md-spoiler-content { transition: none; }
   news-stack .attachment-slot {
     display: block;
     flex: none;

@@ -512,7 +512,7 @@ function schedule() {
 }
 
 function register(element: HTMLElement) {
-  if (instances.has(element)) return;
+  if (instances.has(element) || element.closest("news-stack")) return;
   const instance: Spoiler = {
     element,
     content: element.querySelector<HTMLElement>(":scope > .md-spoiler-content"),

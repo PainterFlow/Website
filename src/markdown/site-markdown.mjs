@@ -287,7 +287,7 @@ function mediaElement({ src, label, type, autoplay, poster, width, height }, lin
     ]);
   }
   if (type === "image" || (!type && /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname))) {
-    return element("img", { src, alt: label, loading: "lazy", decoding: "async" });
+    return element("img", { src, width, height, alt: label, loading: "lazy", decoding: "async" });
   }
 
   let videoId;
