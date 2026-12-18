@@ -30,6 +30,7 @@ type Particle = {
 };
 
 type Spoiler = {
+  clip?: { left: number; right: number; top: number; bottom: number; fade: number };
   element: HTMLElement;
   content: HTMLElement | null;
   state: SpoilerState;
@@ -65,10 +66,7 @@ let motion: MediaQueryList;
 const canvasMargin = 128;
 
 function measure(element: HTMLElement): Rect[] {
-  // The shared canvas is outside the carousel's clipping and transform context.
-  const card = element.closest("news-stack article");
-  if (card && (!card.matches('[data-side="front"]') || getComputedStyle(card).transform !== "none" ||
-      getComputedStyle(element).visibility !== "visible")) return [];
+  if (element.closest("news-stack") && getComputedStyle(element).visibility !== "visible") return [];
   const content = element.querySelector(":scope > .md-spoiler-content");
   let boxes: DOMRect[] = [];
   if (content) {
@@ -105,6 +103,21 @@ function measure(element: HTMLElement): Rect[] {
 
 function updateMeasurement(instance: Spoiler) {
   instance.rects = measure(instance.element);
+  // The shared canvas sits above the stack, so clip stars to the exposed card.
+  const card = instance.element.closest("news-stack article");
+  if (card && instance.rects.length) {
+    const box = (instance.element.closest(".news-text") ?? card).getBoundingClientRect();
+    const front = card.parentElement!.querySelector('[data-side="front"]')!;
+    const edge = front.getBoundingClientRect();
+    const left = card.matches('[data-side="left"]');
+    const right = card.matches('[data-side="right"]');
+    instance.clip = {
+      left: scrollX + (right ? Math.max(box.left, edge.right) : box.left),
+      right: scrollX + (left ? Math.min(box.right, edge.left) : box.right),
+      top: scrollY + box.top, bottom: scrollY + box.bottom,
+      fade: left ? 1 : right ? -1 : 0,
+    };
+  }
   positionsDirty = true;
 }
 
@@ -463,6 +476,15 @@ function writePositions(now: number) {
       particle.currentAlpha = 1;
     }
 
+    const clip = owner.clip;
+    if (clip) {
+      const px = x + originX, py = y + originY;
+      if (px < clip.left || px > clip.right || py < clip.top || py > clip.bottom) alpha = 0;
+      else if (clip.fade) {
+        const distance = clip.fade > 0 ? clip.right - px : px - clip.left;
+        alpha *= .86 * distance / (clip.right - clip.left);
+      }
+    }
     const offset = index * 4;
     positions[offset] = x;
     positions[offset + 1] = y;
@@ -485,6 +507,7 @@ function particlesVisible() {
   return false;
 }
 
+let movingStack: Element | null = null;
 function render(now: number) {
   frame = 0;
   if (!renderer) {
@@ -492,6 +515,12 @@ function render(now: number) {
     return;
   }
   if (moveCanvas()) scrollActiveUntil = now + 160;
+  if (movingStack) {
+    measureAll();
+    lastRender = 0;
+    if (!movingStack.getAnimations({ subtree: true }).some(a =>
+      a instanceof CSSTransition && a.transitionProperty === "transform")) movingStack = null;
+  }
   if (!particles.length || !particlesVisible()) {
     renderer.draw(0, 1, 1, positions, false);
     lastRender = 0;
@@ -568,6 +597,7 @@ function interactive(target: Element, spoiler: HTMLElement) {
 
 export function refreshSpoilers() {
   if (!instances.size) return;
+  movingStack = document.querySelector("news-stack");
   measureAll();
   schedule();
 }

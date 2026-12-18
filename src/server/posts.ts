@@ -110,8 +110,7 @@ export async function listPosts(before?: string | null, query = "", includeLongP
   return { posts, next: rows.length > pageSize ? posts.at(-1)?.slug : undefined };
 }
 
-export async function latestNews() {
-  const { posts } = await listPosts(null, "", true);
+function newsCards(posts: Awaited<ReturnType<typeof listPosts>>["posts"]) {
   return posts.map(({ title, slug, date, html, summary, media, body, long_post }) => {
     const root = parse(html ?? "");
     const attachments = root.querySelectorAll("img, video");
@@ -130,4 +129,15 @@ export async function latestNews() {
       },
     };
   });
+}
+
+// Reuse only the last batch of previews. Always query public posts first.
+let news: { key: string; cards: ReturnType<typeof newsCards> } | undefined;
+export async function latestNews() {
+  const { posts } = await listPosts(null, "", true);
+  const key = JSON.stringify(posts.map(p => [p.slug, p.created, p.revision, p.date, p.media]));
+  if (news?.key === key) return news.cards;
+  const cards = newsCards(posts);
+  news = { key, cards };
+  return cards;
 }

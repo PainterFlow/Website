@@ -62,7 +62,7 @@ import "../styles/markdown.css";
           content.inert = offset !== 0;
           if (offset !== 0) card.querySelector("video")?.pause();
           const template = card.querySelector("template");
-          if (template && offset === 0) {
+          if (template && (offset <= 2 || offset >= cards.length - 2)) {
             template.before(template.content);
             template.remove();
           }
@@ -72,9 +72,6 @@ import "../styles/markdown.css";
       select(0);
       startSpoilers();
       if (cards.length < 2) return;
-      this.addEventListener("transitionend", event => {
-        if (event.propertyName === "transform") refreshSpoilers();
-      });
       const move = (step: number) => select(current + step);
       this.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -115,11 +112,12 @@ import "../styles/markdown.css";
     isolation: isolate;
     margin-block: 2rem 3rem;
     position: relative;
-    margin-inline: calc(50% - min(54%, 21rem));
-    width: min(108%, 42rem);
+    margin-inline: calc(50% - min(50% + .25rem, 21rem));
+    width: min(100% + .5rem, 42rem);
     --news-height: 23rem;
     height: var(--news-height);
     --edge: clamp(1.8rem, 8vw, 4rem);
+    --shift: calc(var(--edge) + min(1.2rem, 3vw));
     align-content: start;
     touch-action: pan-y pinch-zoom;
   }
@@ -143,23 +141,19 @@ import "../styles/markdown.css";
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;
-    background: #292929;
-    transform: translateX(calc(-1 * var(--edge))) scaleY(.91);
-    mask-image: linear-gradient(to right, #0006, black var(--edge), black calc(100% - var(--edge)), #0006);
+    transform: translateX(calc(-1 * var(--shift))) scaleY(.91);
+    --fade-direction: to right;
   }
-  news-stack [data-side="right"] { transform: translateX(var(--edge)) scaleY(.91); }
-  news-stack article:not([data-side="front"]) .news-content { opacity: .58; }
-  news-stack [data-side="right"] .news-content { text-align: right; }
-  @media (max-width: 36rem) {
-    news-stack article:not([data-side="front"]) .news-content { padding-inline: .4rem; }
+  news-stack [data-side="right"] {
+    transform: translateX(var(--shift)) scaleY(.91);
+    --fade-direction: to left;
   }
-  news-stack [data-side="right"] .byline { flex-direction: row-reverse; }
-  news-stack [data-side="right"] :is(.attachment-slot, .read-more) { margin-left: auto; }
+  news-stack :is([data-side="left"], [data-side="right"]) > button {
+    background: linear-gradient(var(--fade-direction), #17171722, #171717 var(--shift));
+  }
   @media (prefers-reduced-motion: no-preference) {
-    news-stack article { transition: transform 280ms ease-out, opacity 200ms ease-out; }
-    news-stack [data-side="front"] .news-content { animation: news-enter 220ms ease-out; }
+    news-stack article { transition: transform 280ms ease-out; }
   }
-  @keyframes news-enter { from { opacity: 0; } }
   news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
   news-stack h3 a { color: inherit; text-decoration: none; }
@@ -218,7 +212,7 @@ import "../styles/markdown.css";
   news-stack .attachment-slot {
     display: block;
     flex: none;
-    width: min(100%, 18rem);
+    width: min(100%, 21rem);
     position: relative;
     aspect-ratio: 16 / 9;
     overflow: hidden;

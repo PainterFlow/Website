@@ -20,6 +20,7 @@ const { title, description, article = false, buttons } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#171717" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <slot name="head" />
     <title>{title}</title>
     {description && <LinkPreview attachment={Astro.props.attachment} {title} {description} {article} {buttons} />}
   </head>
