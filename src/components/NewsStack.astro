@@ -1,12 +1,18 @@
 ---
 import "../styles/markdown.css";
 ---
-<news-stack aria-live="polite">
-  <a href="/posts/">View posts</a>
+<news-stack aria-live="polite" aria-busy="true">
+  <noscript><a href="/posts/">View posts</a></noscript>
 </news-stack>
 
 <script>
   class NewsStack extends HTMLElement {
+    // Reserve the tallest preview once, so cycling cannot move the footer.
+    private cardSizes = new ResizeObserver(() => {
+      const heights = Array.from(this.querySelectorAll<HTMLElement>(".news-content"), card => card.offsetHeight);
+      this.style.setProperty("--stack-height", Math.max(...heights) + "px");
+    });
+
     // Measure the full text even when the summary is visible.
     private sizes = new ResizeObserver(entries => {
       for (const { target } of entries) {
@@ -16,7 +22,7 @@ import "../styles/markdown.css";
         const link = content.querySelector<HTMLElement>(".read-more")!;
         const title = content.querySelector("h3")!;
         const available = area.clientHeight + parseFloat(getComputedStyle(content).maxHeight)
-          - content.clientHeight + link.offsetHeight;
+          - content.clientHeight + (link.offsetHeight ? link.offsetHeight + parseFloat(getComputedStyle(link).marginTop) : 0);
         content.classList.toggle("fits", title.scrollHeight <= title.clientHeight + 1 &&
           body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth);
       }
@@ -24,22 +30,18 @@ import "../styles/markdown.css";
 
     disconnectedCallback() {
       this.sizes.disconnect();
+      this.cardSizes.disconnect();
     }
 
     connectedCallback() {
-      const observer = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        observer.disconnect();
-        this.loadCards().catch(() => {
-          // Keep the posts link available if the request fails.
-        });
-      }, { rootMargin: "600px" });
-      observer.observe(this);
+      this.loadCards().catch(() => {
+        this.textContent = "News is temporarily unavailable.";
+      }).finally(() => this.setAttribute("aria-busy", "false"));
     }
 
     async loadCards() {
       const response = await fetch("/api/news");
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("News request failed");
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
       if (!cards.length) return;
@@ -51,6 +53,8 @@ import "../styles/markdown.css";
         spoiler.addEventListener("click", event => {
           if (!(event.target instanceof Element) || event.target.closest(".md-spoiler") !== spoiler) return;
           if (event.target.closest("a, video")) return;
+          event.preventDefault();
+          event.stopPropagation();
           const open = spoiler.classList.toggle("is-open");
           content.inert = !open;
           toggle.setAttribute("aria-expanded", String(open));
@@ -62,6 +66,9 @@ import "../styles/markdown.css";
         this.sizes.observe(body.parentElement!);
         this.sizes.observe(body.closest(".news-content")!);
       }
+      for (const content of this.querySelectorAll(".news-content")) {
+        this.cardSizes.observe(content);
+      }
       let current = 0;
       function select(selected: number) {
         current = (selected + cards.length) % cards.length;
@@ -71,6 +78,7 @@ import "../styles/markdown.css";
           card.inert = card.dataset.side === "hidden";
           const content = card.querySelector<HTMLElement>(".news-content")!;
           content.inert = offset !== 0;
+          if (offset !== 0) card.querySelector("video")?.pause();
           const template = card.querySelector("template");
           if (template && offset === 0) {
             template.before(template.content);
@@ -85,7 +93,7 @@ import "../styles/markdown.css";
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         move(event.key === "ArrowLeft" ? 1 : -1);
-        cards[current].querySelector<HTMLAnchorElement>(".read-more")!.focus({ preventScroll: true });
+        cards[current].querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });
       });
       let start: Touch | undefined;
       this.addEventListener("touchstart", event => {
@@ -104,7 +112,7 @@ import "../styles/markdown.css";
       cards.forEach((card, index) => {
         card.querySelector<HTMLButtonElement>(":scope > button")!.addEventListener("click", () => {
           move(index - current);
-          card.querySelector<HTMLAnchorElement>(".read-more")!.focus({ preventScroll: true });
+          card.querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });
         });
       });
     }
@@ -123,6 +131,8 @@ import "../styles/markdown.css";
     margin-inline: calc(50% - min(54%, 24rem));
     width: min(108%, 48rem);
     --news-height: calc(20rem + min(50vw, 23rem));
+    /* Keep the footer and scroll range fixed even while media loads. */
+    height: var(--stack-height, var(--news-height));
     --edge: clamp(1.25rem, 5vw, 3.25rem);
     align-content: start;
     touch-action: pan-y pinch-zoom;
@@ -141,13 +151,14 @@ import "../styles/markdown.css";
     pointer-events: none;
     opacity: 0;
   }
-  news-stack [data-side="hidden"] { display: none; }
+  news-stack [data-side="hidden"] { position: absolute; visibility: hidden; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
   news-stack [data-side="front"] > button { display: none; }
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;
     position: absolute;
+    grid-row: 1 / 2;
     inset-block: 0;
     overflow: hidden;
     transform: translateX(calc(-1 * var(--edge))) scaleY(.92);
@@ -157,7 +168,8 @@ import "../styles/markdown.css";
   news-stack article:not([data-side="front"]) .news-content { opacity: .48; }
   news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
-  news-stack > a { color: inherit; }
+  news-stack h3 a { color: inherit; text-decoration: none; }
+  news-stack h3 a:hover { text-decoration: underline; }
   news-stack .news-content {
     display: flex;
     flex-direction: column;
@@ -198,9 +210,9 @@ import "../styles/markdown.css";
   news-stack .markdown-article > :first-child { margin-top: 0; }
   news-stack .markdown-article > :last-child { margin-bottom: 0; }
   news-stack .news-body { position: absolute; inset: 0 0 auto; visibility: hidden; }
-  news-stack .fits .news-body { position: static; visibility: visible; }
+  news-stack .fits .news-body { position: static; visibility: inherit; }
   news-stack .fits .news-summary { display: none; }
-  news-stack .fits .read-more span { display: none; }
+  news-stack .fits .read-more { display: none; }
   news-stack .md-spoiler:not(.is-open) {
     background-color: #1a2530;
     background-image:
@@ -215,12 +227,13 @@ import "../styles/markdown.css";
     display: block;
     flex: none;
     width: 100%;
+    position: relative;
     aspect-ratio: 16 / 9;
     overflow: hidden;
     margin-top: .85rem;
     border-radius: .65rem;
   }
-  news-stack .attachment-slot > div, news-stack .attachment { display: block; width: 100%; height: 100%; object-fit: cover; }
-  news-stack .read-more::after { content: ""; position: absolute; inset: 0; }
-  news-stack :is(.post-tag, .markdown-article a, .md-spoiler) { position: relative; z-index: 1; }
+  news-stack .attachment-slot > div { position: absolute; inset: 0; }
+  news-stack .attachment { display: block; width: 100%; height: 100%; object-fit: cover; }
+  news-stack video.attachment { cursor: pointer; object-fit: contain; background: #101010; }
 </style>

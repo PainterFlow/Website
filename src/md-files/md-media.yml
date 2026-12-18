@@ -17,8 +17,8 @@ images:
     alt: Spotlight results for Minecraft with Minecraft Dungeons selected
 videos:
   dynamic-island-codex:
-    src: /cdn/dynamic-island-codex.mp4
-    poster: /cdn/dynamic-island-codex.webp
+    src: /cdn/dynamic-island-codex.mp4?v=wide
+    poster: /cdn/dynamic-island-codex.webp?v=wide
     width: 1280
     height: 720
     title: Starting a Codex chat in Spotlight and reading the reply in the island
