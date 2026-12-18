@@ -1,6 +1,6 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
-import { mediaURL } from "./markdown/media-registry.mjs";
+import { mediaURL } from "./markdown/media-url.mjs";
 
 const projects = defineCollection({
   loader: glob({ base: "./src/md-files/projects", pattern: "**/*.md" }),
@@ -20,6 +20,9 @@ const projects = defineCollection({
         message: "Use a root-relative path or an HTTPS URL for project previews.",
       }),
       alt: z.string(),
+      width: z.number().int().positive().optional(),
+      height: z.number().int().positive().optional(),
+      position: z.enum(["left", "center", "right"]).optional(),
     }).or(z.string()).optional(),
   }),
 });

@@ -4,23 +4,22 @@ import type { ImageMetadata } from "astro";
 import type { getProjects } from "../markdown/projects";
 interface Props { preview: Awaited<ReturnType<typeof getProjects>>[number]["preview"] }
 const { preview } = Astro.props;
-const autoplay = preview && "autoplay" in preview && preview.autoplay === true;
+const width = preview && "width" in preview ? preview.width ?? 1280 : 1280;
+const height = preview && "height" in preview ? preview.height ?? 720 : 720;
+const position = preview && "position" in preview ? preview.position : "center";
 const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
 ---
-<div class="preview">
+<div class="preview" style={{ aspectRatio: `${width} / ${height}` }}>
   {preview?.type === "image" && (/\.gif(?:[?#]|$)/i.test(preview.src) ? (
     <img src={preview.src} loading="lazy" decoding="async" alt={preview.alt} />
   ) : (
     <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
-      width={1280} height={720} loading="lazy" alt={preview.alt} />
+      {width} {height} fit="cover" {position} loading="lazy" alt={preview.alt} />
   ))}
-  {preview?.type === "video" && <video controls={!autoplay} autoplay={autoplay} muted={autoplay} loop={autoplay} playsinline preload="none"
-    class:list={{ "loop-video": autoplay }} role={autoplay ? "button" : undefined} tabindex={autoplay ? 0 : undefined} src={preview.src} aria-label={preview.alt} />}
+  {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}
 </div>
 <style>
-  .preview { min-width: 0; aspect-ratio: 16 / 9; background: #222; border-radius: .65rem; overflow: hidden; }
+  .preview { min-width: 0; background: #222; border-radius: .65rem; overflow: hidden; }
   img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
   img { object-fit: cover; }
-  .preview:has(.loop-video) { aspect-ratio: auto; }
-  .preview .loop-video { height: auto; }
 </style>
