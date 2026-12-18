@@ -26,7 +26,8 @@ export function readMedia(source = readFileSync(mediaFile, "utf8")) {
       if (!isMapping(entry) || !mediaURL(entry.src) || typeof entry[labelKey] !== "string") {
         throw new Error(`md-media.yml: ${section}.${id} requires a URL or root-relative src and a ${labelKey} string.`);
       }
-      entries.set(id, { type, width: entry.width, height: entry.height, src: entry.src, label: entry[labelKey], autoplay: type === "video" && entry.autoplay === true });
+      const poster = type === "video" && mediaURL(entry.poster) ? entry.poster : undefined;
+      entries.set(id, { type, poster, width: entry.width, height: entry.height, src: entry.src, label: entry[labelKey], autoplay: type === "video" && entry.autoplay === true });
     }
   }
   return [...entries];

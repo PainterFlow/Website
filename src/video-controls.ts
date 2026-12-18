@@ -203,7 +203,7 @@ let activeLoop: HTMLVideoElement | undefined;
 function updateLoops() {
   let best: HTMLVideoElement | undefined;
   for (const [video, ratio] of visible) {
-    if (video.loop && !manualPause.has(video) && (!best || ratio > visible.get(best)!)) best = video;
+    if (!document.hidden && ratio >= .25 && video.loop && !manualPause.has(video) && (!best || ratio > visible.get(best)!)) best = video;
   }
   if (best === activeLoop) return;
   activeLoop?.pause();
@@ -211,12 +211,14 @@ function updateLoops() {
   if (best) void best.play().catch(() => {});
 }
 
+document.addEventListener("visibilitychange", updateLoops);
+
 const loops = new IntersectionObserver(entries => {
   for (const entry of entries) {
     const video = entry.target as HTMLVideoElement;
     if (entry.isIntersecting && video.isConnected) {
       // Show a first frame even if another clip occupies more of the screen.
-      if (video.loop && video.preload === "none") video.preload = "metadata";
+      if (video.loop && !video.poster && video.preload === "none") video.preload = "metadata";
       visible.set(video, entry.intersectionRatio);
     } else {
       visible.delete(video);

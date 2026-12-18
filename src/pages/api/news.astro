@@ -1,4 +1,5 @@
 ---
+import Avatar from "../../components/Avatar.astro";
 import { latestNews } from "../../server/posts";
 import { limited } from "../../server/limit";
 
@@ -11,11 +12,16 @@ const posts = await latestNews();
 ---
 
 {!posts.length && <p>No posts yet.</p>}
-{posts.map(({ title, slug, summary, media }) => {
+{posts.map(({ title, slug, date, summary, media }) => {
   const src = media ? "/cdn/posts/" + media.id : undefined;
   return (
     <article>
       <a href={`/posts/${slug}/`}>
+        <div class="byline">
+          <Avatar inline />
+          <strong>PainterFlow11</strong>
+          {date && <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>}
+        </div>
         <h3>{title}</h3>
         <p>{summary}</p>
         {media && <template>{media.mime.startsWith("image/") ?

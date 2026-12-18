@@ -92,7 +92,14 @@ body {
   background-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.inline-clip { width: fit-content; overflow: hidden; }
+.inline-clip {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  background: #101010;
+  overflow: hidden;
+  border-radius: .65rem;
+  corner-shape: round;
+}
 
 .clip-feedback {
   position: absolute;
@@ -115,7 +122,9 @@ body {
 .inline-clip video {
   display: block;
   max-width: 100%;
-  height: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   margin-inline: auto;
   cursor: pointer;
 }

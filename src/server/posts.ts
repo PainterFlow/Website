@@ -114,10 +114,10 @@ export async function listPosts(before?: string | null, query = "", includeLongP
 
 export async function latestNews() {
   const { posts } = await listPosts(null, "", true);
-  return posts.map(({ title, slug, html, summary, media }) => {
+  return posts.map(({ title, slug, date, html, summary, media }) => {
     const visible = new Set(media.length && html ? embeddedMedia(html, true) : []);
     return {
-      title, slug,
+      title, slug, date,
       summary: summary || excerpt(html ?? ""),
       media: media.find(file => visible.has(file.id)),
     };

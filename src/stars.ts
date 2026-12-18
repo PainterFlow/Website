@@ -198,7 +198,7 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
   let y = Math.random() * height;
   if (shape === "circle" || shape === "horizon") {
     x = width / 2;
-    y = (shape === "circle" ? height * .57 : height / 3) - size / 2;
+    y = (shape === "circle" ? height * .50 : height / 3) - size / 2;
   } else if (shape && shape !== "face") {
     const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
     const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
@@ -346,10 +346,10 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const t = (phase + time * rate) % 1;
       if (rim) {
         star.x = width / 2 + side * radius * Math.sin(t * Math.PI);
-        star.y = height * .57 - radius * Math.cos(t * Math.PI);
+        star.y = height * .50 - radius * Math.cos(t * Math.PI);
       } else {
         star.x = width / 2 + radius * Math.cos(angle);
-        star.y = height * .57 - top + t * (2 * top + tail);
+        star.y = height * .50 - top + t * (2 * top + tail);
       }
     };
   }
@@ -477,7 +477,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const scale = Math.min(devicePixelRatio, 2);
+    const scale = Math.min(devicePixelRatio, homeFace ? 2 : 1.5);
     canvas.width = width * scale;
     canvas.height = height * scale;
     const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question", "search"].includes(canvas.dataset.shape ?? "");
