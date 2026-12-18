@@ -26,7 +26,7 @@ export type MediaRegistry = [string, { type: "image" | "video" | "file"; src: st
 
 const markdown = unified().use(parse).use(gfm).use(rehype).use(sanitize).use(stringify);
 
-export function renderBody(body: string, media: Attachment[], shared: MediaRegistry, used?: Set<Attachment>) {
+function bodyTree(body: string, media: Attachment[], shared: MediaRegistry, used?: Set<Attachment>) {
   const registry = new Map(shared);
   for (const file of media) {
     registry.set(file.name, {
@@ -39,5 +39,26 @@ export function renderBody(body: string, media: Attachment[], shared: MediaRegis
   const tree = markdown.runSync(markdownEditorBreaks(markdown.parse(markdownSmallText(body))));
   transformPost(tree, registry);
   linkTags(tree);
+  return tree;
+}
+
+export function renderBody(...args: Parameters<typeof bodyTree>) {
+  return markdown.stringify(bodyTree(...args));
+}
+
+// News reserves a separate slot for the first attachment.
+export function renderPreview(body: string, media: Attachment[] = [], shared: MediaRegistry = []) {
+  const tree = bodyTree(body, media, shared);
+  function stripMedia(node: { children: RootContent[] }) {
+    node.children = node.children.filter(child => {
+      if (child.type !== "element") return true;
+      if (["img", "video", "iframe"].includes(child.tagName)) return false;
+      const classes = child.properties.className;
+      if (Array.isArray(classes) && classes.includes("video-player")) return false;
+      stripMedia(child);
+      return child.children.length > 0 || !["p", "a"].includes(child.tagName);
+    });
+  }
+  stripMedia(tree);
   return markdown.stringify(tree);
 }

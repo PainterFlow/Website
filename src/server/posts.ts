@@ -3,16 +3,14 @@ import { tagPattern } from "../markdown/tags";
 import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
-import { renderBody, type Attachment, type MediaRegistry } from "../markdown/post-body";
+import { renderBody, renderPreview, type Attachment, type MediaRegistry } from "../markdown/post-body";
 import { db, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
-export function embeddedMedia(html: string, excludeSpoilers = false) {
+export function embeddedMedia(html: string) {
   const root = parse(html);
-  if (excludeSpoilers) {
-    for (const spoiler of root.querySelectorAll(".md-spoiler")) spoiler.remove();
-  }
+
   return root.querySelectorAll("img, video").flatMap(node => {
     const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})$/);
     return match ? [match[1]] : [];
@@ -107,19 +105,27 @@ export async function listPosts(before?: string | null, query = "", includeLongP
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
     ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;
   const posts = rows.slice(0, pageSize).map(row => ({
-    ...row, privat: false, html: row.body === null || (includeLongPosts && row.summary && !row.media.length) ? null : render(row, row.body),
+    ...row, privat: false, html: row.body === null ? null : render(row, row.body),
   }));
   return { posts, next: rows.length > pageSize ? posts.at(-1)?.slug : undefined };
 }
 
 export async function latestNews() {
   const { posts } = await listPosts(null, "", true);
-  return posts.map(({ title, slug, date, html, summary, media }) => {
-    const visible = new Set(media.length && html ? embeddedMedia(html, true) : []);
+  return posts.map(({ title, slug, date, html, summary, media, body }) => {
+    const root = parse(html ?? "");
+    for (const spoiler of root.querySelectorAll(".md-spoiler")) spoiler.remove();
+    const attachment = root.querySelector("img, video");
     return {
       title, slug, date,
-      summary: summary || excerpt(html ?? ""),
-      media: media.find(file => visible.has(file.id)),
+      body: body && body.length <= 500 ? renderPreview(body, media, postMedia) : "",
+      summary: renderPreview(summary || excerpt(html ?? "")),
+      media: attachment && {
+        video: attachment.localName === "video",
+        src: attachment.getAttribute("src"),
+        poster: attachment.getAttribute("poster"),
+        alt: attachment.getAttribute("alt") ?? attachment.getAttribute("aria-label") ?? "",
+      },
     };
   });
 }

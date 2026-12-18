@@ -10,7 +10,12 @@ const position = preview && "position" in preview ? preview.position : "center";
 const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,png,webp}", { import: "default" });
 ---
 <div class="preview" style={{ aspectRatio: `${width} / ${height}` }}>
-  {preview?.type === "image" && (/\.gif(?:[?#]|$)/i.test(preview.src) ? (
+  {preview?.src === "/cdn/windows-arse.png" ? (
+    <div class="spotlight">
+      <Image src={images["/public/cdn/windows-wallpaper.png"]()} width={2178} height={954} alt="" loading="lazy" />
+      <Image src={images["/public/cdn/windows-arse.png"]()} width={825} height={626} alt={preview.alt} loading="lazy" />
+    </div>
+  ) : preview?.type === "image" && (/\.gif(?:[?#]|$)/i.test(preview.src) ? (
     <img src={preview.src} loading="lazy" decoding="async" alt={preview.alt} />
   ) : (
     <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
@@ -22,4 +27,9 @@ const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,
   .preview { min-width: 0; background: #222; border-radius: .65rem; overflow: hidden; }
   img, video { display: block; width: 100%; height: 100%; object-fit: contain; }
   img { object-fit: cover; }
+  /* The screenshots overlap at (632, -11). Center the launcher in the 1088px crop. */
+  .spotlight { position: relative; height: 100%; }
+  .spotlight img { position: absolute; height: auto; max-width: none; }
+  .spotlight img:first-child { width: calc(2178 / 1088 * 100%); left: calc(-441 / 1088 * 100%); }
+  .spotlight img:last-child { width: calc(825 / 1088 * 100%); left: calc(191 / 1088 * 100%); top: calc(-11 / 612 * 100%); }
 </style>

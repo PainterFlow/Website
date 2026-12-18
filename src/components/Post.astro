@@ -1,6 +1,7 @@
 ---
 import type { Post } from "../server/posts";
 import { tagParts } from "../markdown/tags";
+import { renderPreview } from "../markdown/post-body";
 import Avatar from "./Avatar.astro";
 import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
@@ -41,8 +42,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
       <div class="continuation">
-        {summary && <p>{tagParts(summary).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</p>}
-        <a class="more" href={href}>Read more</a>
+        {summary && <MarkdownArticle><Fragment set:html={renderPreview(summary)} /></MarkdownArticle>}
+        <a class="read-more" href={href}>Read more</a>
       </div>
     )}
   </div>
@@ -90,18 +91,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   .author:is(:hover, :focus-visible) { text-decoration: underline; }
   h2 { margin: .45rem 0 .25rem; font-size: 1.15rem; }
   .detail h2 { margin-bottom: .5rem; }
-  p { margin: 0; }
+  article:not(.detail) :global(.markdown-article img) { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
   .profile { align-self: start; display: grid; }
-  .continuation .more {
-    display: block;
-    width: fit-content;
-    margin-top: .5rem;
-    color: #a7afb9;
-    text-decoration: none;
-    text-underline-offset: 2px;
-  }
-  .continuation .more:is(:hover, :focus-visible) { color: #929aa4; }
-  .continuation .more:hover { text-decoration: underline; }
   article :global(.markdown-article > :first-child) { margin-top: 0; }
   article :global(.markdown-article) { overflow-x: auto; }
 </style>

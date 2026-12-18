@@ -4,24 +4,4 @@ interface Props {
 }
 ---
 
-<img class:list={{ inline: Astro.props.inline }} src="/avatar.png" width="48" height="48" alt="" />
-
-<style>
-  img {
-    width: 100%;
-    height: auto;
-    border-radius: 25%;
-  }
-
-  @supports (corner-shape: squircle) {
-    img {
-      border-radius: 50%;
-      corner-shape: squircle;
-    }
-  }
-
-  .inline {
-    width: var(--avatar-size);
-    height: var(--avatar-size);
-  }
-</style>
+<img class:list={["site-avatar", { inline: Astro.props.inline }]} src="/avatar.png" width="48" height="48" alt="" />

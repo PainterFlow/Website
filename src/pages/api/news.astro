@@ -1,4 +1,5 @@
 ---
+import { tagParts } from "../../markdown/tags";
 import Avatar from "../../components/Avatar.astro";
 import { latestNews } from "../../server/posts";
 import { limited } from "../../server/limit";
@@ -12,23 +13,26 @@ const posts = await latestNews();
 ---
 
 {!posts.length && <p>No posts yet.</p>}
-{posts.map(({ title, slug, date, summary, media }) => {
-  const src = media ? "/cdn/posts/" + media.id : undefined;
+{posts.map(({ title, slug, date, body, summary, media }) => {
   return (
     <article>
-      <a href={`/posts/${slug}/`}>
+      <div class="news-content">
         <div class="byline">
           <Avatar inline />
           <strong>PainterFlow11</strong>
           {date && <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>}
         </div>
-        <h3>{title}</h3>
-        <p>{summary}</p>
-        {media && <template>{media.mime.startsWith("image/") ?
-          <img {src} alt={media.alt} loading="lazy" decoding="async" /> :
-          <video {src} preload={media.poster ? "none" : "metadata"} poster={media.poster ? "/cdn/posts/" + media.poster : undefined}
+        <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</h3>
+        <div class="news-text">
+          {body && <div class="markdown-article news-body" set:html={body} />}
+          <div class="markdown-article news-summary" set:html={summary} />
+        </div>
+        {media && <template>{!media.video ?
+          <img class="attachment" src={media.src} alt={media.alt} loading="lazy" decoding="async" /> :
+          <video class="attachment" src={media.src} preload={media.poster ? "none" : "metadata"} poster={media.poster}
             playsinline muted aria-label={media.alt} />}</template>}
-      </a>
+        <a class="read-more" href={`/posts/${slug}/`}>Read more</a>
+      </div>
       <button type="button" aria-label={`Show ${title}`}></button>
     </article>
   );

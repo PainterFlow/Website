@@ -1,9 +1,29 @@
+---
+import "../styles/markdown.css";
+---
 <news-stack aria-live="polite">
   <a href="/posts/">View posts</a>
 </news-stack>
 
 <script>
+  import { startSpoilers } from "../spoiler-stars";
+
   class NewsStack extends HTMLElement {
+    // Measure the full text even when the summary is visible.
+    private sizes = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const area = target.closest(".news-content")!.querySelector<HTMLElement>(".news-text")!;
+        const body = area.querySelector<HTMLElement>(".news-body")!;
+        const content = area.parentElement!;
+        const available = area.clientHeight + this.clientHeight - content.clientHeight;
+        area.classList.toggle("fits", body.scrollHeight <= available + 1 && body.scrollWidth <= area.clientWidth);
+      }
+    });
+
+    disconnectedCallback() {
+      this.sizes.disconnect();
+    }
+
     connectedCallback() {
       const observer = new IntersectionObserver(entries => {
         if (!entries.some(entry => entry.isIntersecting)) return;
@@ -21,6 +41,12 @@
       this.innerHTML = await response.text();
       const cards = [...this.querySelectorAll("article")];
       if (!cards.length) return;
+      startSpoilers();
+      for (const body of this.querySelectorAll(".news-body")) {
+        this.sizes.observe(body);
+        this.sizes.observe(body.parentElement!);
+        this.sizes.observe(body.closest(".news-content")!);
+      }
       let current = 0;
       function select(selected: number) {
         current = (selected + cards.length) % cards.length;
@@ -28,11 +54,11 @@
           const offset = (index - current + cards.length) % cards.length;
           card.dataset.side = offset === 0 ? "front" : offset === 1 ? "left" : offset === cards.length - 1 ? "right" : "hidden";
           card.inert = card.dataset.side === "hidden";
-          const link = card.querySelector("a")!;
-          link.inert = offset !== 0;
+          const content = card.querySelector<HTMLElement>(".news-content")!;
+          content.inert = offset !== 0;
           const template = card.querySelector("template");
           if (template && card.dataset.side !== "hidden") {
-            link.append(template.content);
+            template.before(template.content);
             template.remove();
           }
         });
@@ -44,7 +70,7 @@
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         move(event.key === "ArrowLeft" ? 1 : -1);
-        cards[current].querySelector("a")!.focus({ preventScroll: true });
+        cards[current].querySelector<HTMLAnchorElement>(".read-more")!.focus({ preventScroll: true });
       });
       let start: Touch | undefined;
       this.addEventListener("touchstart", event => {
@@ -61,9 +87,9 @@
         start = undefined;
       });
       cards.forEach((card, index) => {
-        card.querySelector("button")!.addEventListener("click", () => {
+        card.querySelector<HTMLButtonElement>(":scope > button")!.addEventListener("click", () => {
           move(index - current);
-          card.querySelector("a")!.focus({ preventScroll: true });
+          card.querySelector<HTMLAnchorElement>(".read-more")!.focus({ preventScroll: true });
         });
       });
     }
@@ -78,7 +104,10 @@
     place-items: center;
     isolation: isolate;
     margin: 2rem auto 6rem;
-    width: min(100%, 37rem);
+    width: min(100%, 39rem);
+    --news-height: calc(20rem + min(48vw, 18rem));
+    height: var(--news-height);
+    align-content: start;
     touch-action: pan-y pinch-zoom;
   }
   news-stack article {
@@ -86,7 +115,9 @@
     width: calc(100% - 4.5rem);
     position: relative;
     border-radius: 1rem;
-    background: #171717;
+    background: #202020;
+    max-height: var(--news-height);
+    overflow: hidden;
     box-shadow: 0 .25rem 1rem #0006;
     font: 1rem/1.45 system-ui, sans-serif;
     text-align: left;
@@ -95,7 +126,7 @@
   }
   news-stack [data-side="hidden"] { display: none; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
-  news-stack [data-side="front"] button { display: none; }
+  news-stack [data-side="front"] > button { display: none; }
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;
@@ -104,19 +135,22 @@
     transform: translateX(-2rem) scaleY(.91);
   }
   news-stack [data-side="right"] { transform: translateX(2rem) scaleY(.91); }
-  news-stack article:not([data-side="front"]) a { position: absolute; inset: 0; opacity: .48; }
+  news-stack article:not([data-side="front"]) .news-content { position: absolute; inset: 0; opacity: .48; }
   @media (prefers-reduced-motion: no-preference) {
     news-stack article { transition: transform 230ms ease-out; }
   }
-  news-stack button { position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
+  news-stack article > button { z-index: 2; position: absolute; inset: 0; width: 100%; background: transparent; border: 0; cursor: pointer; }
   news-stack :is(button, a):focus-visible { outline: 2px solid white; outline-offset: -3px; }
-  news-stack a { color: inherit; }
-  news-stack article a {
-    display: block;
+  news-stack > a { color: inherit; }
+  news-stack .news-content {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--news-height);
     padding: clamp(.85rem, 3vw, 1.35rem);
-    text-decoration: none;
+    min-width: 0;
     overflow-wrap: anywhere;
   }
+  news-stack .byline, news-stack .read-more { flex: none; }
   news-stack .byline {
     --avatar-size: 2rem;
     display: flex;
@@ -126,20 +160,39 @@
     font-size: .94rem;
   }
   news-stack time { color: #aaa; font-size: .85rem; }
-  news-stack :is(h3, p) {
+  news-stack h3 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
+    margin: .75rem 0 .3rem;
+    font-size: 1.15rem;
+    flex: none;
   }
-  news-stack h3 { margin: .75rem 0 0; font-size: 1.15rem; }
-  news-stack p { color: #ccc; margin: .3rem 0 0; -webkit-line-clamp: 3; }
-  news-stack :is(img:not(.inline), video) {
+  news-stack .post-tag { color: var(--accent); text-decoration: none; }
+  news-stack .post-tag:hover { text-decoration: underline; }
+  news-stack .news-text {
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: clip;
+    color: #ddd;
+  }
+  news-stack .markdown-article { line-height: 1.45; }
+  news-stack .markdown-article > :first-child { margin-top: 0; }
+  news-stack .markdown-article > :last-child { margin-bottom: 0; }
+  news-stack .news-body { position: absolute; inset: 0 0 auto; visibility: hidden; }
+  news-stack .fits .news-body { position: static; visibility: visible; }
+  news-stack .fits .news-summary { display: none; }
+  news-stack .attachment {
     display: block;
+    flex: none;
     width: 100%;
-    height: clamp(7rem, 28vw, 11rem);
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     margin-top: .85rem;
     border-radius: .65rem;
   }
+  news-stack .read-more::after { content: ""; position: absolute; inset: 0; }
+  news-stack :is(.post-tag, .markdown-article a, .md-spoiler) { position: relative; z-index: 1; }
 </style>

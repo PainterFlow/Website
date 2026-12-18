@@ -93,8 +93,8 @@ body {
 }
 
 .inline-clip {
-  width: min(100%, 20rem);
-  aspect-ratio: 1;
+  width: min(100%, 36rem);
+  aspect-ratio: 16 / 9;
   background: #101010;
   overflow: hidden;
   border-radius: .65rem;
@@ -265,3 +265,32 @@ body {
     display: none;
   }
 }
+
+.site-avatar {
+  width: 100%;
+  height: auto;
+  border-radius: 25%;
+}
+
+@supports (corner-shape: squircle) {
+  .site-avatar {
+    border-radius: 50%;
+    corner-shape: squircle;
+  }
+}
+
+.site-avatar.inline {
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+}
+
+.read-more {
+  display: block;
+  width: fit-content;
+  margin-top: .5rem;
+  color: #a7afb9;
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+.read-more:is(:hover, :focus-visible) { color: #929aa4; }
+.read-more:hover { text-decoration: underline; }
