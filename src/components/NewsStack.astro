@@ -88,6 +88,7 @@ import "../styles/markdown.css";
         if (next === outgoing) return;
         for (const animation of cycle) animation.cancel();
         const fromLeft = next.dataset.side === "left";
+        const startTransform = getComputedStyle(next).transform;
         select(current + step);
         if (!motion.matches) {
           refreshSpoilers();
@@ -97,7 +98,7 @@ import "../styles/markdown.css";
         // Slide the new face over the old one as it settles into its side slot.
         const timing = { duration: 360, easing: "cubic-bezier(.22, .65, .3, 1)" };
         const arrive = next.animate([
-          { transform: `translateX(${fromLeft ? "-100%" : "100%"}) scaleY(.91)` },
+          { transform: startTransform },
           { transform: "none" },
         ], timing);
         const depart = outgoing.animate([
@@ -107,7 +108,12 @@ import "../styles/markdown.css";
         const shade = outgoing.querySelector(":scope > button")!.animate([
           { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 },
         ], timing);
-        cycle = [depart, shade, arrive];
+        next.style.setProperty("--entry-direction", fromLeft ? "to right" : "to left");
+        const reveal = next.animate([
+          { opacity: 1, backgroundPosition: fromLeft ? "0% 0" : "100% 0" },
+          { opacity: 1, backgroundPosition: fromLeft ? "100% 0" : "0% 0" },
+        ], { ...timing, pseudoElement: "::after" });
+        cycle = [depart, shade, arrive, reveal];
         refreshSpoilers(cycle);
       };
       this.addEventListener("keydown", event => {
@@ -147,8 +153,6 @@ import "../styles/markdown.css";
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     isolation: isolate;
-    overflow-x: clip;
-    overflow-clip-margin: 1rem;
     margin-block: 2rem 3rem;
     position: relative;
     margin-inline: calc(50% - min(50% + .25rem, 21rem));
@@ -156,7 +160,7 @@ import "../styles/markdown.css";
     --news-height: 23rem;
     height: var(--news-height);
     --edge: clamp(1.8rem, 8vw, 4rem);
-    --shift: calc(var(--edge) + min(1.2rem, 3vw));
+    --shift: var(--edge);
     align-content: start;
     touch-action: pan-y pinch-zoom;
   }
@@ -177,6 +181,15 @@ import "../styles/markdown.css";
   news-stack [data-side="hidden"] { visibility: hidden; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
   news-stack [data-side="front"] > button { display: none; }
+  news-stack [data-side="front"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(var(--entry-direction), #171717 25%, transparent 50%) no-repeat;
+    background-size: 200% 100%;
+    opacity: 0;
+  }
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;

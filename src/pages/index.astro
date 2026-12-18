@@ -29,8 +29,8 @@ const projects = await getProjects({ homepageOnly: true });
       <p>I sometimes do cool things ;)</p>
     </header>
     <ProjectSection projects={projects.filter(p => p.flag !== "outdated")} />
-    <ProjectSection title="Past Projects" projects={projects.filter(p => p.flag === "outdated")} />
-    <section aria-label="News">
+    <ProjectSection id="experience" title="Past Projects" projects={projects.filter(p => p.flag === "outdated")} />
+    <section id="news" aria-label="News">
       <h2>News</h2>
       <NewsStack />
     </section>
