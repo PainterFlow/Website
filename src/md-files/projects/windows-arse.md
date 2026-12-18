@@ -3,8 +3,23 @@ title: Windows Arse
 stars_shape: search
 order: 2
 homepage: true
+preview: dynamic-island
 flag: private
 description: I built a Spotlight launcher for Windows and a small island at the top of my screen.
 ---
 
-I press Win + Space to search for files and apps. Ctrl + Tab switches the same window to Codex. The island lets me check what Codex is doing without opening Spotlight.
+I scroll over the island to switch between the clock, media controls and hardware usage.
+
+@dynamic-island
+
+## Spotlight
+
+I press Win + Space to search for files and apps.
+
+@spotlight-search
+
+## Codex
+
+Ctrl + Tab switches Spotlight to Codex. I can hover over the island to read the reply.
+
+@dynamic-island-codex

@@ -277,7 +277,7 @@ function mediaMention(link) {
   return mediaElement({ src: link.properties.href, label }, link);
 }
 
-function mediaElement({ src, label, type }, link) {
+function mediaElement({ src, label, type, autoplay }, link) {
   const url = mediaURL(src);
   if (!url) return;
   if (type === "file") {
@@ -306,6 +306,12 @@ function mediaElement({ src, label, type }, link) {
   }
 
   if (type === "video" || /\.(?:mp4|webm|ogv)$/i.test(url.pathname)) {
+    if (autoplay) {
+      return element("video", {
+        src, autoPlay: true, muted: true, loop: true, playsInline: true, preload: "metadata",
+        className: ["loop-video"], role: "button", tabIndex: 0, ariaLabel: label,
+      }, []);
+    }
     const fallback = link ?? element("a", { href: src }, [text(label)]);
     return element("video", { src, controls: true, preload: "metadata", ariaLabel: label }, [fallback]);
   }
@@ -393,7 +399,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 7,
+    version: 8,
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {

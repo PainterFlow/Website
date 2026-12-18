@@ -92,6 +92,14 @@ body {
   background-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
+.loop-video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  cursor: pointer;
+}
+
 .video-player {
   position: relative;
   display: inline-block;

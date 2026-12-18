@@ -196,8 +196,44 @@ function enhance(video: HTMLVideoElement) {
   updateFullscreen();
 }
 
+const manualPause = new WeakSet<HTMLVideoElement>();
+const loops = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const video = entry.target as HTMLVideoElement;
+    if (!entry.isIntersecting) video.pause();
+    else if (!manualPause.has(video)) void video.play().catch(() => {});
+  }
+});
+
+function setupLoop(video: HTMLVideoElement) {
+  if (video.dataset.ready) return;
+  video.dataset.ready = "true";
+  video.muted = true;
+  video.autoplay = false; // Let the observer manage playback while on screen.
+  const toggle = () => {
+    if (video.paused) {
+      manualPause.delete(video);
+      void video.play().catch(() => {});
+    } else {
+      manualPause.add(video);
+      video.pause();
+    }
+  };
+  video.addEventListener("click", toggle);
+  video.addEventListener("keydown", event => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!event.repeat) toggle();
+  });
+  video.addEventListener("play", () => video.setAttribute("aria-pressed", "true"));
+  video.addEventListener("pause", () => video.setAttribute("aria-pressed", "false"));
+  loops.observe(video);
+}
+
 function scan(root: ParentNode) {
-  if (root instanceof HTMLVideoElement) enhance(root);
+  if (root instanceof HTMLVideoElement && root.matches(".loop-video")) setupLoop(root);
+  else if (root instanceof HTMLVideoElement && root.controls) enhance(root);
+  for (const video of root.querySelectorAll<HTMLVideoElement>("video.loop-video")) setupLoop(video);
   for (const video of root.querySelectorAll<HTMLVideoElement>("video[controls]")) enhance(video);
 }
 
@@ -214,6 +250,11 @@ export function startVideoControls() {
     }
     for (const record of records) {
       if (record.target instanceof HTMLVideoElement && record.target.controls) enhance(record.target);
+      for (const node of record.removedNodes) {
+        if (!(node instanceof HTMLElement)) continue;
+        if (node.matches("video.loop-video")) loops.unobserve(node);
+        for (const video of node.querySelectorAll("video.loop-video")) loops.unobserve(video);
+      }
       for (const node of record.addedNodes) {
         if (node instanceof HTMLElement || node instanceof DocumentFragment) scan(node);
       }

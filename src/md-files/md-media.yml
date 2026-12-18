@@ -5,3 +5,16 @@ images:
   vanilla-squared:
     src: /cdn/vanilla-squared.png
     alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
+videos:
+  dynamic-island:
+    src: /cdn/dynamic-island.mp4
+    title: Dynamic Island switching between media, hardware usage and the clock
+    autoplay: true
+  spotlight-search:
+    src: /cdn/spotlight-search.mp4
+    title: Searching for Minecraft in Spotlight and opening the circular settings menu
+    autoplay: true
+  dynamic-island-codex:
+    src: /cdn/dynamic-island-codex.mp4
+    title: Starting a Codex chat in Spotlight and reading the reply in the island
+    autoplay: true
