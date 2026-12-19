@@ -88,7 +88,15 @@ import "../styles/markdown.css";
 
       const motion = matchMedia("(prefers-reduced-motion: no-preference)");
       let cycle: Animation[] = [];
+      let direction = 0;
       const move = (step: number) => {
+        if (motion.matches && step === -direction && cycle[0]?.playState === "running") {
+          select(current + step);
+          direction = step;
+          for (const animation of cycle) animation.reverse();
+          return;
+        }
+        direction = step;
         for (const animation of cycle) animation.cancel();
         const outgoing = cards[current];
         select(current + step);
@@ -112,12 +120,13 @@ import "../styles/markdown.css";
         ], timing);
         // Keep the previous post underneath until the moving edge covers it.
         const still = { transform: "none", visibility: "visible", opacity: 1, zIndex: 2 };
-        cycle = [slide, base.animate([still, still], timing)];
-        if (step > 0) {
-          cycle.push(base.querySelector(":scope > button")!.animate([{ opacity: 0 }, { opacity: 0 }], timing));
-        } else {
-          cycle.push(face.querySelector(":scope > button")!.animate([{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], timing));
-        }
+        const overlay = { ...timing, pseudoElement: "::after" };
+        cycle = [
+          slide,
+          base.animate([still, still], timing),
+          base.animate([{ opacity: 0 }, { opacity: 0 }], overlay),
+          face.animate([{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], overlay),
+        ];
         refreshSpoilers(cycle, { face, base, slide });
       };
       previous.addEventListener("click", () => move(-1));
@@ -197,9 +206,15 @@ import "../styles/markdown.css";
     cursor: pointer;
     background: linear-gradient(to left, #202020, #171717 var(--shift));
   }
-  news-stack [data-side="left"] > button {
+  news-stack article::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
     background: linear-gradient(to right, #17171722, #171717 var(--shift));
   }
+  news-stack [data-side="left"]::after { opacity: 1; }
   @media (max-width: 32rem) {
     news-stack { --news-height: 21.5rem; }
     news-stack .attachment-slot {
