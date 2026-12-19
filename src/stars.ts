@@ -68,28 +68,21 @@ const highlights = [
   [560, 2330, pearl, 48], [830, 1850, beacon, 60],
 ] as const;
 
-type Shape = "face" | "circle" | "horizon" | {
+type Shape = "dynamic island" | "face" | "circle" | "horizon" | {
   points: [number, number][];
   tips: readonly (readonly [number, number, HTMLCanvasElement, number])[];
   tipPoints: [number, number][];
 };
 
-export function symbolPoints(symbol: "question" | "search") {
+export function questionPoints() {
   const mask = document.createElement("canvas");
   mask.width = mask.height = 440;
   const ctx = mask.getContext("2d")!;
   ctx.lineWidth = 56;
   ctx.lineCap = "round";
-  if (symbol === "search") {
-    ctx.arc(175, 175, 136, 0, Math.PI * 2);
-    ctx.moveTo(272, 272);
-    ctx.lineTo(403, 403);
-    ctx.stroke();
-  } else {
-    ctx.stroke(new Path2D("M107 129 C107 0 336 0 336 129 C336 211 220 202 220 281"));
-    ctx.arc(220, 384, 35, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.stroke(new Path2D("M107 129 C107 0 336 0 336 129 C336 211 220 202 220 281"));
+  ctx.arc(220, 384, 35, 0, Math.PI * 2);
+  ctx.fill();
   const { points } = maskPoints(ctx);
   return { points, tips: [], tipPoints: points };
 }
@@ -190,13 +183,16 @@ function maskPoints(ctx: CanvasRenderingContext2D) {
 }
 
 function makeStar(shape: Shape | null, width: number, height: number, size: number, index: number, galaxy: HTMLCanvasElement | null, vsq: boolean) {
-  const highlight = shape === "face" ? highlights[index] : (shape === "circle" || shape === "horizon")
+  const highlight = shape === "dynamic island" ? undefined : shape === "face" ? highlights[index] : (shape === "circle" || shape === "horizon")
     ? (index === 0 ? [0, -0.5, glint, 162] as const : undefined)
     : shape?.tips[index];
   let part: ReturnType<typeof facePart> | null = null;
   let x = Math.random() * width;
   let y = Math.random() * height;
-  if (shape === "circle" || shape === "horizon") {
+  if (shape === "dynamic island") {
+    x = width / 2;
+    y = height * 0.4;
+  } else if (shape === "circle" || shape === "horizon") {
     x = width / 2;
     y = (shape === "circle" ? height * .50 : height / 3) - size / 2;
   } else if (shape && shape !== "face") {
@@ -276,6 +272,13 @@ export type Star = ReturnType<typeof makeStar>;
 
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [...starSprites];
+  const island = shape === "dynamic island";
+  const colors = island ? ["#00deff", "#278aff", "#00ffbc", "#80ffef", "#ff3265", "#ff8397", "#ffb447", "#fff593"]
+    .map(color => sprite(color, color, 0, 0.06, color)) : [];
+  sprites.push(...colors);
+  let expanded = false, siri = false;
+  let expansion = 0, orb = 0;
+  let originalImages: HTMLCanvasElement[] = [];
   const homeFace = shape === "face" && !canvas.dataset.shape;
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
@@ -351,6 +354,37 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
         star.x = width / 2 + radius * Math.cos(angle);
         star.y = height * .50 - top + t * (2 * top + tail);
       }
+    };
+  }
+
+  // Sample the straight edges and corner arcs by length in each quadrant.
+  function islandStream(_: unknown, index: number) {
+    const sx = index & 1 ? 1 : -1;
+    const sy = index & 2 ? 1 : -1;
+    const u = Math.random();
+    const scatter = (Math.random() - Math.random()) * size * 0.045;
+    const band = index % colors.length;
+    const angle = u * Math.PI * 2;
+    const radius = size * 0.235 * (0.85 + Math.random() * 0.15);
+    return (time: number, star: Star) => {
+      const r = size * (0.072 + expansion * 0.004);
+      const horizontal = size * (0.32 + expansion * 0.18) - r;
+      const vertical = size * expansion * 0.17;
+      const d = u * (horizontal + vertical + Math.PI * r / 2);
+      const a = Math.min(Math.PI / 2, Math.max(0, (d - horizontal) / r));
+      let x = sx * (Math.min(d, horizontal) + (r + scatter) * Math.sin(a));
+      let y = sy * (Math.min(vertical, horizontal + vertical + Math.PI * r / 2 - d) + (r + scatter) * Math.cos(a));
+      if (orb > 0) {
+        // Tilt and rotate each color band around the same sphere.
+        const spin = band * 2.4 + time * 0.45;
+        const tilt = Math.sin(time * 0.85 + band * 1.7);
+        const t = angle + time * 0.32;
+        const px = radius * Math.cos(t), py = radius * Math.sin(t) * tilt;
+        x += orb * (px * Math.cos(spin) - py * Math.sin(spin) - x);
+        y += orb * (px * Math.sin(spin) + py * Math.cos(spin) - y);
+      }
+      star.x = width / 2 + x;
+      star.y = height * 0.4 + y;
     };
   }
 
@@ -434,10 +468,16 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       skyLayer.style.setProperty("--light", reveal * 200 + "%");
     }
     const progress = motion.matches || !homeFace ? 0 : Math.max(0, scrollY / height);
+    if (island) {
+      const blend = motion.matches ? 1 : 1 - Math.exp(-Math.min(now - last, 100) / 95);
+      expansion += (Number(expanded) - expansion) * blend;
+      orb += (Number(siri) - orb) * blend;
+    }
+    const first = island ? 0 : 1;
     streams.forEach((move, i) => {
-      const star = stars[i + 1];
+      const star = stars[i + first];
       move(time, star);
-      if (pushX || pushY) moving.add(i + 1);
+      if (pushX || pushY) moving.add(i + first);
     });
     while (wave.length && wave[wave.length - 1].at <= now) {
       const { index, vx, vy } = wave.pop()!;
@@ -449,9 +489,10 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       && updateMotion(Math.min(now - last, 100) / 1000);
     // WebGL keeps the original center in its fixed buffer.
     streams.forEach((_, i) => {
-      const star = stars[i + 1];
-      positions[2 * i + 2] = star.x - width / 2 + star.dx;
-      positions[2 * i + 3] = star.y - stars[0].y + star.dy;
+      const index = i + first;
+      const star = stars[index];
+      positions[2 * index] = star.x - width / 2 + star.dx;
+      positions[2 * index + 1] = star.y - (island ? height * 0.4 : stars[0].y) + star.dy;
     });
     renderer.draw(time, reveal, progress, positions, changed || streams.length > 0);
     last = now;
@@ -474,22 +515,34 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     refresh();
   });
 
+  function setIslandColors() {
+    originalImages.forEach((image, i) => {
+      stars[i].image = siri ? palette[starSprites.length + i % colors.length] : image;
+      // Restore the fixed buffer origin before uploading the new textures.
+      stars[i].x = width / 2;
+      stars[i].y = height * 0.4;
+    });
+    renderer.resize(stars, width, height);
+  }
+
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const scale = Math.min(devicePixelRatio, homeFace ? 2 : 1.5);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question", "search"].includes(canvas.dataset.shape ?? "");
-    size = compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * (shape === "horizon" ? 0.50 : 0.70), 740);
-    const count = shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
+    const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question"].includes(canvas.dataset.shape ?? "");
+    size = island ? Math.min(width * 0.83, height * 1.04) : compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * (shape === "horizon" ? 0.50 : 0.70), 740);
+    const count = island ? Math.round(size * 4.5) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
     if (compact && shape !== "circle") {
       for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
     }
     tipAnchors.length = 0;
-    if (shape === "circle" || shape === "horizon") {
+    if (island) {
+      streams = Array.from({ length: count }, islandStream);
+    } else if (shape === "circle" || shape === "horizon") {
       streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
     } else if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
       // Follow the nearest star in the digit, excluding the background and both flares.
@@ -514,12 +567,17 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     stars.forEach((star, i) => {
       if (monochrome || red) star.image = palette[sprites.indexOf(star.image)];
       if (i < tipAnchors.length) return;
-      if ((shape === "circle" || shape === "horizon") && i > 0 && i < count) return;
+      if (i < count && (island || (streams.length && i > 0))) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key)!.push(i);
     });
-    renderer.resize(stars, width, height);
+    if (island) {
+      originalImages = stars.slice(0, count).map(star => star.image);
+      setIslandColors();
+    } else {
+      renderer.resize(stars, width, height);
+    }
     refresh();
   }
   new ResizeObserver(resize).observe(canvas);
@@ -528,6 +586,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let touchPointer: number | null = null;
   let touchTravel = 0;
   let down: PointerEvent | null = null;
+  let pendingClick = 0;
   let lastTap: PointerEvent | null = null;
 
   function movePointer(event: PointerEvent, tap = false) {
@@ -577,10 +636,24 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   canvas.addEventListener("pointerup", event => {
     let doubleTap = false;
     if (down?.pointerId === event.pointerId && event.timeStamp - down.timeStamp < 350 &&
-        !motion.matches) {
+        (island || !motion.matches)) {
       doubleTap = lastTap?.pointerType === event.pointerType && event.timeStamp - lastTap.timeStamp < 350 &&
         Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 28;
-      if (doubleTap) {
+      if (island) {
+        if (doubleTap) {
+          clearTimeout(pendingClick);
+          siri = !siri;
+          setIslandColors();
+          activeUntil = performance.now() + 750;
+          refresh();
+        } else if (!siri) {
+          pendingClick = window.setTimeout(() => {
+            expanded = !expanded;
+            activeUntil = performance.now() + 750;
+            refresh();
+          }, 350);
+        }
+      } else if (doubleTap) {
         const rect = canvas.getBoundingClientRect();
         shockwave(event.clientX - rect.left, event.clientY - rect.top);
       }

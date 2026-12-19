@@ -4,7 +4,7 @@ import MainNav from "./MainNav.astro";
 
 interface Props {
   title: string;
-  shape: "question" | "search" | "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
+  shape: "question" | "dynamic island" | "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
   flag?: "outdated" | "private";
 }
 
@@ -25,11 +25,13 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 </header>
 
 <script>
-  import { symbolPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
+  import { questionPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-shape]")) {
-    if (canvas.dataset.shape === "search" || canvas.dataset.shape === "question") {
-      startStars(canvas, symbolPoints(canvas.dataset.shape));
+    if (canvas.dataset.shape === "dynamic island") {
+      startStars(canvas, "dynamic island");
+    } else if (canvas.dataset.shape === "question") {
+      startStars(canvas, questionPoints());
     } else if (["blob face", "red blobface"].includes(canvas.dataset.shape!)) {
       startStars(canvas, "face");
     } else if (canvas.dataset.shape === "vsq") {

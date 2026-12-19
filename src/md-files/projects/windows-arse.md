@@ -1,6 +1,6 @@
 ---
 title: Windows Arse
-stars_shape: search
+stars_shape: dynamic island
 order: 2
 homepage: true
 preview:

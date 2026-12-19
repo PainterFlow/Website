@@ -12,7 +12,7 @@ const projects = defineCollection({
     privat: z.boolean().default(false),
     homepage: z.boolean().default(false),
     description: z.string().optional(),
-    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "question", "search", "vsq", "anytype"]).default("eleven"),
+    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "question", "dynamic island", "vsq", "anytype"]).default("eleven"),
     order: z.number().optional(),
     flag: z.enum(["outdated", "private"]).optional(),
     preview: z.object({
