@@ -99,25 +99,26 @@ import "../styles/markdown.css";
 
         // The same card travels between the left slot and the front in either direction.
         const face = step > 0 ? cards[current] : outgoing;
+        const base = step > 0 ? outgoing : cards[current];
         const timing: KeyframeAnimationOptions = {
           duration: 360,
           direction: step > 0 ? "normal" : "reverse",
-          easing: "cubic-bezier(.22, .65, .3, 1)",
+          easing: "ease-in-out",
         };
         const slide = face.animate([
-          { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)", zIndex: 3 },
-          { transform: "none", zIndex: 3 },
+          { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)",
+            clipPath: "inset(0 calc(100% - var(--shift)) 0 0)", zIndex: 3 },
+          { transform: "none", clipPath: "inset(0 0% 0 0)", zIndex: 3 },
         ], timing);
-        const reveal = face.animate([
-          { opacity: 1, backgroundPosition: "0% 0" },
-          { opacity: 1, backgroundPosition: "100% 0" },
-        ], { ...timing, pseudoElement: "::after" });
-        cycle = [slide, reveal];
-        if (step < 0) {
-          const shade = outgoing.querySelector(":scope > button")!;
-          cycle.push(shade.animate([{ opacity: 1 }, { opacity: 0, offset: .2 }, { opacity: 0 }], timing));
+        // Keep the previous post underneath until the moving edge covers it.
+        const still = { transform: "none", visibility: "visible", opacity: 1, zIndex: 2 };
+        cycle = [slide, base.animate([still, still], timing)];
+        if (step > 0) {
+          cycle.push(base.querySelector(":scope > button")!.animate([{ opacity: 0 }, { opacity: 0 }], timing));
+        } else {
+          cycle.push(face.querySelector(":scope > button")!.animate([{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], timing));
         }
-        refreshSpoilers(cycle);
+        refreshSpoilers(cycle, { face, base, slide });
       };
       previous.addEventListener("click", () => move(-1));
       this.addEventListener("keydown", event => {
@@ -185,15 +186,6 @@ import "../styles/markdown.css";
   news-stack [data-side="hidden"] { visibility: hidden; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
   news-stack [data-side="front"] > button { display: none; }
-  news-stack article::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(to right, #171717 25%, transparent 50%) no-repeat;
-    background-size: 200% 100%;
-    opacity: 0;
-  }
   news-stack :is([data-side="left"], [data-side="right"]) {
     pointer-events: auto;
     opacity: 1;

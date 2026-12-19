@@ -30,7 +30,7 @@ type Particle = {
 };
 
 type Spoiler = {
-  clip?: { left: number; right: number; top: number; bottom: number; fade: number; shade: number };
+  clip?: { left: number; right: number; top: number; bottom: number; shade: number };
   element: HTMLElement;
   content: HTMLElement | null;
   state: SpoilerState;
@@ -107,20 +107,33 @@ function updateMeasurement(instance: Spoiler) {
   const card = instance.element.closest("news-stack article");
   if (card && instance.rects.length) {
     const box = (instance.element.closest(".news-text") ?? card).getBoundingClientRect();
-    const front = card.parentElement!.querySelector('[data-side="front"]')!;
-    const edge = front.getBoundingClientRect();
     const stack = card.parentElement!.getBoundingClientRect();
-    // The incoming face can pass the rear card. Keep that card clipped to its own edge.
-    const departing = cardAnimations.some(animation =>
-      animation.effect instanceof KeyframeEffect && animation.effect.target === card && card !== front);
-    const left = departing ? card.getBoundingClientRect().left < edge.left : card.matches('[data-side="left"]');
-    const right = card !== front && !left;
-    const shade = left || right ? Number(getComputedStyle(card.querySelector(":scope > button")!).opacity) : 0;
+    const slot = (stack.width - card.getBoundingClientRect().width) / 2;
+    const frontLeft = stack.left + slot;
+    let left = box.left;
+    let right = box.right;
+    let shade = 0;
+    const progress = transitionCards?.slide.effect?.getComputedTiming().progress;
+    if (transitionCards && progress != null && transitionCards.face.parentElement === card.parentElement) {
+      const { face, base } = transitionCards;
+      // Match the translated inset on the moving card, including reverse playback.
+      const edge = frontLeft + progress * (stack.width - 2 * slot);
+      if (card === face) {
+        right = Math.min(right, edge);
+        shade = Math.max(0, 1 - progress / .3);
+      } else if (card === base) {
+        left = Math.max(left, edge);
+      } else {
+        right = Math.min(right, face.getBoundingClientRect().left);
+        shade = 1;
+      }
+    } else if (card.matches('[data-side="left"]')) {
+      right = Math.min(right, frontLeft);
+      shade = 1;
+    }
     instance.clip = {
-      left: scrollX + Math.max(stack.left, box.left, right ? edge.right : stack.left),
-      right: scrollX + Math.min(stack.right, box.right, left ? edge.left : stack.right),
+      left: scrollX + left, right: scrollX + right,
       top: scrollY + box.top, bottom: scrollY + box.bottom,
-      fade: left ? 1 : right ? -1 : 0,
       shade,
     };
   }
@@ -486,8 +499,8 @@ function writePositions(now: number) {
     if (clip) {
       const px = x + originX, py = y + originY;
       if (px < clip.left || px > clip.right || py < clip.top || py > clip.bottom) alpha = 0;
-      else if (clip.fade) {
-        const distance = clip.fade > 0 ? clip.right - px : px - clip.left;
+      else if (clip.shade) {
+        const distance = clip.right - px;
         const faded = .86 * distance / Math.max(1, clip.right - clip.left);
         alpha *= 1 - clip.shade + clip.shade * faded;
       }
@@ -514,6 +527,8 @@ function particlesVisible() {
   return false;
 }
 
+type CardTransition = { face: HTMLElement; base: HTMLElement; slide: Animation };
+let transitionCards: CardTransition | undefined;
 let cardAnimations: Animation[] = [];
 function render(now: number) {
   frame = 0;
@@ -601,12 +616,14 @@ function interactive(target: Element, spoiler: HTMLElement) {
   return Boolean(control && control !== spoiler && spoiler.contains(control));
 }
 
-export function refreshSpoilers(cycle?: Animation[]) {
+export function refreshSpoilers(cycle?: Animation[], cards?: CardTransition) {
   if (cycle) {
+    transitionCards = cards;
     cardAnimations = cycle;
     // A cancelled slide can settle after the next one has already started.
     Promise.allSettled(cycle.map(animation => animation.finished)).then(() => {
       if (cardAnimations !== cycle) return;
+      transitionCards = undefined;
       cardAnimations = [];
       lastRender = 0;
       refreshSpoilers();
