@@ -284,8 +284,65 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
 
 export type Star = ReturnType<typeof makeStar>;
 
+const galaxies = [
+  { kind: "spiral", scale: 1, tilt: -.45, ratio: .5 },
+  { kind: "spiral", scale: .82, tilt: -.72, ratio: .5 },
+  { kind: "disk", scale: .76, tilt: .38, ratio: .14 },
+  { kind: "ring", scale: .53, tilt: 1.08, ratio: .76 },
+];
+
+function galaxyLayout(width: number, height: number, size: number, samples: number[]) {
+  const gap = Math.min(12, width * .025, height * .025);
+  const base = Math.min(width * .43, height * .34);
+  const reserved = [
+    { x: width / 2, y: height / 2, w: size * .47 + gap, h: size * .19 + gap },
+    { x: width / 2, y: height, w: 60, h: height * .11 },
+  ];
+  function place(galaxy: typeof galaxies[number], index: number, offset: number, occupied: typeof reserved) {
+    const { scale, kind } = galaxy;
+    const narrow = width < height * 2;
+    const tilt = galaxy.tilt * (narrow ? .25 + samples[offset + index] * .38 : 1);
+    const ratio = galaxy.ratio * (narrow && kind === "spiral" ? .7 : 1);
+    // Project the tilted ellipse onto each axis, including its outermost stars.
+    const w = Math.hypot(Math.cos(tilt), ratio * Math.sin(tilt));
+    const h = Math.hypot(Math.sin(tilt), ratio * Math.cos(tilt));
+    for (let radius = base * scale; radius >= 8; radius *= .94) {
+      const rx = radius * w + gap;
+      const ry = radius * h + gap;
+      if (rx * 2 > width || ry * 2 > height) continue;
+      for (let j = 0; j < 256; j += 2) {
+        const i = index * 256 + (offset + j) % 256;
+        const x = rx + samples[i] * (width - 2 * rx);
+        const y = ry + samples[i + 1] * (height - 2 * ry);
+        if (occupied.some(b => Math.abs(x - b.x) < rx + b.w && Math.abs(y - b.y) < ry + b.h)) continue;
+        occupied.push({ x, y, w: rx, h: ry });
+        return { x, y, radius, tilt, ratio, kind };
+      }
+    }
+  }
+
+  // Try different starting positions and keep the layout with the least shrinkage.
+  let best: ReturnType<typeof place>[] = [];
+  let bestScore = -1;
+  for (let offset = 0; offset < 256; offset += 8) {
+    const occupied = [...reserved];
+    const layout: typeof best = [];
+    for (let j = 0; j < galaxies.length; j++) {
+      const i = (j + offset / 8) % galaxies.length;
+      layout[i] = place(galaxies[i], i, offset, occupied);
+    }
+    const score = layout.reduce((sum, p, i) => sum + (p ? Math.sqrt(p.radius / galaxies[i].scale) : 0), 0);
+    if (score > bestScore) {
+      best = layout;
+      bestScore = score;
+    }
+    if (layout.every((p, i) => p?.radius === base * galaxies[i].scale)) break;
+  }
+  return best;
+}
+
 function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number,
-  tilt: number, kind: "spiral" | "disk" | "ring" = "spiral", tint?: HTMLCanvasElement) {
+  { tilt, ratio, kind }: typeof galaxies[number], tint?: HTMLCanvasElement) {
   const cos = Math.cos(tilt);
   const sin = Math.sin(tilt);
   const count = Math.min(5200, Math.round(radius * 19));
@@ -297,7 +354,7 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
       ? r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2)
       : Math.random() * Math.PI * 2;
     const x = radius * r * Math.cos(angle);
-    const y = radius * r * Math.sin(angle) * (kind === "disk" ? .14 : kind === "ring" ? .76 : .5);
+    const y = radius * r * Math.sin(angle) * ratio;
     star.x = cx + x * cos - y * sin;
     star.y = cy + x * sin + y * cos;
     star.delay = .48 * star.x / width + star.depth * .24;
@@ -326,6 +383,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let originalStars: Pick<Star, "image" | "radius" | "brightness">[] = [];
   const orbBrightness: number[] = [];
   const missing = !!canvas.dataset.missing;
+  // Keep the same placement candidates when the viewport resizes.
+  const samples = missing ? Array.from({ length: galaxies.length * 256 }, Math.random) : [];
   const galaxyColors = missing ? [
     sprite("#ffb05c", "#e45622", 0, .24, "#ffda99"),
     sprite("#59e9da", "#058b98", 0, .24, "#baffef"),
@@ -658,12 +717,13 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
     if (missing) {
-      const radius = Math.min(width * .36, height * .28);
       digitCount = count;
-      addGalaxy(stars, width, height, width * .21, height * .21, radius, -.45);
-      addGalaxy(stars, width, height, width * .8, height * .74, radius * .82, -.72);
-      addGalaxy(stars, width, height, width * .79, height * .2, radius * .76, .38, "disk", galaxyColors[0]);
-      addGalaxy(stars, width, height, width * .17, height * .73, radius * .53, 1.08, "ring", galaxyColors[1]);
+      galaxyLayout(width, height, size, samples).forEach(position => {
+        if (!position) return;
+        const { x, y, radius } = position;
+        const tint = position.kind === "disk" ? galaxyColors[0] : position.kind === "ring" ? galaxyColors[1] : undefined;
+        addGalaxy(stars, width, height, x, y, radius, position, tint);
+      });
     }
     if (compact && shape !== "circle") {
       for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
