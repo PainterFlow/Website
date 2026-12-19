@@ -7,7 +7,7 @@ import { excerpt } from "../../markdown/excerpt";
 import { deploymentKey, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { editor, origin, privateHeaders } from "../../server/auth";
-import { db, hasLibrary, hasPostRedirects } from "../../server/db";
+import { db, hasAlignment, hasLibrary, hasPostRedirects } from "../../server/db";
 
 export const prerender = false;
 
@@ -31,6 +31,7 @@ const input = z.discriminatedUnion("action", [
   content.extend({ action: z.literal("preview"), summary: z.string().max(2000).default(""), slug: identity.shape.slug.optional() }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
+    alignment: z.enum(["left", "center", "right"]).optional(),
     summary: z.string().max(2000), privat: z.boolean(),
   }).extend(identity.partial().shape),
 ]);
@@ -151,6 +152,10 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
     if (data.action === "preview") return reply({ html, summary: renderSummary(data.summary) });
     const requestedSlug = slugForTitle(data.title);
+    const writeAlignment = data.alignment !== undefined && await hasAlignment();
+    if (!writeAlignment && data.alignment && data.alignment !== "left") {
+      return reply({ error: "Apply database migration 006 before saving centered or right-aligned posts." }, 503);
+    }
     const redirectsReady = await hasPostRedirects();
     const deployment = deploymentKey();
     const preview = data.body.length > 500 ? excerpt(html) : "";
@@ -175,11 +180,13 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       }
       const [row] = data.slug
         ? await tx`UPDATE posts SET slug = ${slug}, title = ${data.title}, summary = ${data.summary}, body = ${data.body}, preview = ${preview},
+            ${writeAlignment ? tx`alignment = ${data.alignment!},` : tx``}
             privat = ${data.privat}, updated_at = now(), revision = revision + 1,
             published_at = CASE WHEN ${data.privat} THEN published_at ELSE coalesce(published_at, now()) END
             WHERE slug = ${current!.slug} AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric RETURNING slug, revision`
-        : await tx`INSERT INTO posts (slug, author_id, title, summary, body, preview, privat, published_at)
+        : await tx`INSERT INTO posts (slug, author_id, title, summary, body, preview, privat, ${writeAlignment ? tx`alignment,` : tx``} published_at)
             VALUES (${slug}, ${user}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
+              ${writeAlignment ? tx`${data.alignment!},` : tx``}
               CASE WHEN ${data.privat} THEN NULL ELSE now() END) RETURNING slug, revision`;
       if (!row) return null;
       if (current && slug !== current.slug) {

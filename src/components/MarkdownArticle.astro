@@ -1,7 +1,9 @@
 ---
 import "../styles/markdown.css";
+interface Props { alignment?: "left" | "center" | "right" }
+const { alignment = "left" } = Astro.props;
 ---
-<article class="markdown-article">
+<article class="markdown-article" data-alignment={alignment}>
   <slot />
 </article>
 

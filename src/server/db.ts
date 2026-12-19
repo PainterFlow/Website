@@ -10,6 +10,18 @@ export function db() {
 
 export const localEditor = import.meta.env.DEV && process.env.LOCAL_EDITOR === "1";
 
+let alignmentReady = false;
+export async function hasAlignment() {
+  if (!alignmentReady) {
+    const [row] = await db()`SELECT EXISTS (
+      SELECT FROM pg_attribute WHERE attrelid = 'posts'::regclass
+        AND attname = 'alignment' AND NOT attisdropped
+    ) AS ready`;
+    alignmentReady = row.ready;
+  }
+  return alignmentReady;
+}
+
 let libraryReady = false;
 export async function hasLibrary() {
   if (!libraryReady) {

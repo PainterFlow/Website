@@ -13,7 +13,7 @@ const posts = await latestNews();
 ---
 
 {!posts.length && <p>No posts yet.</p>}
-{posts.map(({ title, slug, date, body, summary, media }) => {
+{posts.map(({ title, slug, date, body, summary, media, alignment }) => {
   return (
     <article>
       <div class="news-content">
@@ -24,7 +24,7 @@ const posts = await latestNews();
         </div>
         <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : <a href={`/posts/${slug}/`}>{text}</a>)}</h3>
         <div class="news-text">
-          {body !== null && <div class="markdown-article news-body" set:html={body} />}
+          {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={body} />}
           <div class="markdown-article news-summary" set:html={summary} />
           <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${title}`}>Read more</a>
         </div>

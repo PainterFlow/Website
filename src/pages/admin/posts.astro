@@ -22,13 +22,19 @@ const user = await editor(Astro.cookies);
 const slug = Astro.url.searchParams.get("edit");
 const post = user && slug ? await findPost(slug, "editor", false) : undefined;
 if (user && slug && !post) return new Response("Post not found", { status: 404, headers: privateHeaders });
+// Lift a single legacy alignment block into the editor setting. Keep mixed layouts intact.
+const lines = post?.body.split(/\r?\n/) ?? [];
+const marker = lines[0]?.match(/^> \[!(LEFT|CENTER|RIGHT)\]$/);
+const wrapped = marker && lines.length > 1 && lines.slice(1).every(line => line.startsWith(">"));
+const alignment = wrapped ? marker[1].toLowerCase() : post?.alignment ?? "left";
+const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join("\n") : post?.body;
 ---
 <SiteLayout title={post ? "Edit post" : "Write a post"}>
   <StarHeader slot="intro" title={post ? "Edit post" : "Write a post"} shape="red blobface" />
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
     {!user ? <div class="sign-in"><Button href="/api/github" variant="primary">Sign in with GitHub</Button></div> : <>
-      <div id="editor" data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
+      <div id="editor" data-alignment={alignment} data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
         <nav class="post-manager" aria-label="Manage posts">
           <Button href="/admin/posts/" id="new-post" variant="quiet">New post</Button>
           <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
@@ -46,7 +52,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
                 <path d="M2 4h16M2 8h10M2 12h16M2 16h10" />
               </svg>
               {["Left", "Center", "Right"].map((label, index) => (
-                <Button variant="quiet" value={label.toUpperCase()}>
+                <Button variant="quiet" value={label.toLowerCase()}>
                   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
                     <path d={`M2 4h16M${2 + index * 3} 8h10M2 12h16M${2 + index * 3} 16h10`} />
                   </svg>
@@ -75,7 +81,7 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
         <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
         <div class="writing-area">
-          <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea></div>
+          <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{body}</textarea></div>
           <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
         </div>
         <EditorDialog id="attachment-dialog" title="Attachments" wide>

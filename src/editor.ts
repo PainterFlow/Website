@@ -1,5 +1,4 @@
 import { tagParts } from "./markdown/tags";
-import { formatBlock } from "./markdown/format-block.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
 
@@ -158,18 +157,27 @@ export function initEditor(root: HTMLElement) {
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
   const alignment = root.querySelector<HTMLElement>("#alignment")!;
-  for (const choice of alignment.querySelectorAll<HTMLButtonElement>("button[value]")) {
-    choice.onclick = () => {
-      const edit = formatBlock(body.value, body.selectionStart, body.selectionEnd, choice.value);
-      body.focus();
-      if (!edit) return;
-      if (body.value.length + edit.value.length - (edit.end - edit.offset) > body.maxLength) {
-        editorStatus.textContent = "This formatting would exceed the post length limit.";
-        return;
+  const choices = alignment.querySelectorAll<HTMLButtonElement>("button[value]");
+  const article = preview.querySelector<HTMLElement>(".markdown-article")!;
+  function setAlignment(value: string) {
+    root.dataset.alignment = value;
+    article.dataset.alignment = value;
+    body.style.textAlign = value;
+    body.parentElement!.style.textAlign = value;
+    for (const choice of choices) {
+      const active = choice.value === value;
+      choice.setAttribute("aria-pressed", String(active));
+      if (active) {
+        const path = choice.querySelector("path")!.getAttribute("d")!;
+        alignment.querySelector("button path")!.setAttribute("d", path);
       }
-      body.setRangeText(edit.value, edit.offset, edit.end);
-      body.setSelectionRange(edit.caret, edit.caret);
-      body.dispatchEvent(new Event("input"));
+    }
+  }
+  setAlignment(root.dataset.alignment ?? "left");
+  for (const choice of choices) {
+    choice.onclick = () => {
+      setAlignment(choice.value);
+      body.focus();
     };
   }
   const fileName = root.querySelector<HTMLElement>("#file-name")!;
@@ -200,14 +208,13 @@ export function initEditor(root: HTMLElement) {
     alignment.hidden = false;
     body.hidden = false;
     preview.hidden = true;
-    preview.querySelector(".markdown-article")!.replaceChildren();
+    article.replaceChildren();
     resizeBody();
     field("toggle").setAttribute("aria-pressed", "false");
   }
 
   field("toggle").onclick = async () => {
     if (!preview.hidden) return showEditor();
-    const article = preview.querySelector(".markdown-article")!;
     const contents = document.createElement("template");
     try {
       const source = body.value;
@@ -445,11 +452,11 @@ export function initEditor(root: HTMLElement) {
     draftsDialog.showModal();
     if (!more.disabled && !list.childNodes.length) void loadPosts();
   };
-  const original = [field("title").value, field("summary").value, body.value];
+  const original = [field("title").value, field("summary").value, body.value, root.dataset.alignment];
   let saved = false;
   window.addEventListener("beforeunload", event => {
     if (saved) return;
-    if ([field("title").value, field("summary").value, body.value]
+    if ([field("title").value, field("summary").value, body.value, root.dataset.alignment]
       .some((value, index) => value !== original[index])) {
       event.preventDefault();
       event.returnValue = true;
@@ -476,7 +483,7 @@ export function initEditor(root: HTMLElement) {
     run("Saving...", async () => {
       const result = await api({
         action: "save", slug, created, revision: revision ? Number(revision) : undefined,
-        title, summary: field("summary").value, body: body.value, privat,
+        title, summary: field("summary").value, body: body.value, alignment: root.dataset.alignment, privat,
       });
       saved = true;
       location.replace("/posts/" + (privat ? "drafts/" : "") + result.slug + "/");

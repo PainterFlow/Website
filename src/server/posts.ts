@@ -4,7 +4,7 @@ import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
 import { renderBody, renderPreview, renderSummary, type Attachment, type MediaRegistry } from "../markdown/post-body";
-import { db, hasLibrary, hasPostRedirects } from "./db";
+import { db, hasAlignment, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
@@ -18,6 +18,7 @@ export function embeddedMedia(html: string) {
 }
 
 type Row = {
+  alignment: "left" | "center" | "right";
   slug: string; title: string; summary: string; body: string; privat: boolean;
   created: string; date: Date; revision: number; media: Attachment[];
 };
@@ -56,6 +57,7 @@ export async function findPost(slug: string, privat: boolean | "editor", include
   const sql = db();
   const [row] = await sql<Row[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
+      ${await hasAlignment() ? sql`p.alignment` : sql`'left'`} AS alignment,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
       ${linkedFiles(await hasLibrary())} AS media
     FROM posts p WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
@@ -75,7 +77,7 @@ export async function findPostRedirect(slug: string) {
   return row?.target_slug;
 }
 
-type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision"> & { long_post: boolean; body: string | null; media: Attachment[] };
+type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision" | "alignment"> & { long_post: boolean; body: string | null; media: Attachment[] };
 
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
@@ -95,6 +97,7 @@ export async function listPosts(before?: string | null, query = "", includeLongP
   });
   const rows = await sql<Preview[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
+      ${await hasAlignment() ? sql`p.alignment` : sql`'left'`} AS alignment,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
@@ -111,12 +114,12 @@ export async function listPosts(before?: string | null, query = "", includeLongP
 }
 
 function newsCards(posts: Awaited<ReturnType<typeof listPosts>>["posts"]) {
-  return posts.map(({ title, slug, date, html, summary, media, body, long_post }) => {
+  return posts.map(({ title, slug, date, html, summary, media, body, long_post, alignment }) => {
     const root = parse(html ?? "");
     const attachments = root.querySelectorAll("img, video");
     const attachment = attachments[0];
     return {
-      title, slug, date,
+      title, slug, date, alignment,
       body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
       summary: renderSummary(summary || excerpt(html ?? "")),

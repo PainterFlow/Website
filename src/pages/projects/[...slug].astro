@@ -34,7 +34,7 @@ const { Content } = await render(project);
     </Fragment>
   </StarHeader>
   {project.data.description && <p>{project.data.description}</p>}
-  <MarkdownArticle>
+  <MarkdownArticle alignment={project.data.alignment}>
     <Content />
   </MarkdownArticle>
   <SiteFooter />

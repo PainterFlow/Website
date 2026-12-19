@@ -117,9 +117,9 @@
   border-inline-start: 3px solid #8a8a8a;
 }
 
-.md-align-left { text-align: left; }
-.md-align-center { text-align: center; }
-.md-align-right { text-align: right; }
+.md-align-left, .markdown-article[data-alignment="left"] { text-align: left; }
+.md-align-center, .markdown-article[data-alignment="center"] { text-align: center; }
+.md-align-right, .markdown-article[data-alignment="right"] { text-align: right; }
 
 .md-alert-note { --alert-color: #449aff; }
 .md-alert-tip { --alert-color: #68cf88; }
