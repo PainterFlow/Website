@@ -6,37 +6,37 @@ images:
     src: /cdn/vanilla-squared.png
     alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
   dynamic-island-clock:
-    src: /cdn/dynamic-island-clock.webp?v=native
+    src: /cdn/dynamic-island-clock.webp?v=zoom
     width: 1920
     height: 1080
     alt: Dynamic Island clock with the date and local weather
   dynamic-island-media:
-    src: /cdn/dynamic-island-media.webp?v=native
+    src: /cdn/dynamic-island-media.webp?v=zoom
     width: 1920
     height: 1080
     alt: Playback and volume controls for Sweden by C418 in Spotify
   dynamic-island:
-    src: /cdn/dynamic-island.webp?v=native
+    src: /cdn/dynamic-island.webp?v=zoom
     width: 1920
     height: 1080
     alt: The island showing CPU, memory, network, GPU and disk usage
   spotlight-search:
-    src: /cdn/spotlight-search.webp?v=native
+    src: /cdn/spotlight-search.webp?v=zoom
     width: 1920
     height: 1080
     alt: Spotlight results for Minecraft with Minecraft Dungeons selected
   spotlight-settings:
-    src: /cdn/spotlight-settings.webp?v=native
+    src: /cdn/spotlight-settings.webp?v=zoom
     width: 1920
     height: 1080
     alt: Spotlight settings arranged in a circle around the search bar
   spotlight-codex-chats:
-    src: /cdn/spotlight-codex-chats.webp?v=native
+    src: /cdn/spotlight-codex-chats.webp?v=zoom
     width: 1920
     height: 1080
     alt: Codex chat history in Spotlight with chats for Website and Windows Arse
   dynamic-island-codex-chat:
-    src: /cdn/dynamic-island-codex-chat.webp?v=native
+    src: /cdn/dynamic-island-codex-chat.webp?v=zoom
     width: 1920
     height: 1080
     alt: Expanded Codex conversation in Dynamic Island with two commands and a reply about screenshot dimensions
