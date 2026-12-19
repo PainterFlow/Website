@@ -245,6 +245,17 @@ function spoilerElement(children) {
   ]);
 }
 
+export function summaryNodes(nodes) {
+  return spoilerNodes(nodes.flatMap(node => {
+    if (node.type === "element" && !literalElements.has(node.tagName)) {
+      node.children = summaryNodes(node.children);
+    }
+    if (node.type !== "text") return [node];
+    return node.value.split(/\+\+([^+\n]+)\+\+/).map((part, index) =>
+      index % 2 ? element("u", {}, [text(part)]) : text(part));
+  }));
+}
+
 function spoilerNodes(nodes) {
   const output = [];
   let remaining = nodes;

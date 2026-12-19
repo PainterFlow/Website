@@ -136,7 +136,10 @@ export function initEditor(root: HTMLElement) {
   }
   const titleField = root.querySelector<HTMLTextAreaElement>("#title")!;
   autoGrow(titleField);
-  autoGrow(root.querySelector<HTMLTextAreaElement>("#summary")!);
+  const summary = root.querySelector<HTMLTextAreaElement>("#summary")!;
+  const resizeSummary = autoGrow(summary);
+  const summaryPreview = root.querySelector<HTMLElement>("#summary-preview")!;
+  const summaryArticle = summaryPreview.querySelector(".markdown-article")!;
   const preview = root.querySelector<HTMLElement>("#preview")!;
   const upload = root.querySelector<HTMLFormElement>("#upload")!;
   const dialog = root.querySelector<HTMLDialogElement>("#attachment-dialog")!;
@@ -174,6 +177,10 @@ export function initEditor(root: HTMLElement) {
   }
 
   function showEditor() {
+    summary.hidden = false;
+    summaryPreview.hidden = true;
+    summaryArticle.replaceChildren();
+    resizeSummary();
     body.hidden = false;
     preview.hidden = true;
     preview.querySelector(".markdown-article")!.replaceChildren();
@@ -187,8 +194,12 @@ export function initEditor(root: HTMLElement) {
     const contents = document.createElement("template");
     try {
       const source = body.value;
-      const result = await api({ action: "preview", slug, body: source });
-      if (body.value !== source) return;
+      const summarySource = summary.value;
+      const result = await api({ action: "preview", slug, body: source, summary: summarySource });
+      if (body.value !== source || summary.value !== summarySource) return;
+      summaryArticle.innerHTML = result.summary;
+      summary.hidden = true;
+      summaryPreview.hidden = !result.summary;
       editorStatus.textContent = "";
       contents.innerHTML = result.html;
     } catch (error) {

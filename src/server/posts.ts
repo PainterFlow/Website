@@ -3,7 +3,7 @@ import { tagPattern } from "../markdown/tags";
 import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
-import { renderBody, renderPreview, type Attachment, type MediaRegistry } from "../markdown/post-body";
+import { renderBody, renderPreview, renderSummary, type Attachment, type MediaRegistry } from "../markdown/post-body";
 import { db, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
@@ -119,7 +119,7 @@ function newsCards(posts: Awaited<ReturnType<typeof listPosts>>["posts"]) {
       title, slug, date,
       body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
-      summary: renderPreview(summary || excerpt(html ?? "")),
+      summary: renderSummary(summary || excerpt(html ?? "")),
       media: attachment && {
         spoiler: !!attachment.closest(".md-spoiler"),
         video: attachment.localName === "video",

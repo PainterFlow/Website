@@ -1,7 +1,7 @@
 ---
 import type { Post } from "../server/posts";
 import { tagParts } from "../markdown/tags";
-import { renderPreview } from "../markdown/post-body";
+import { renderSummary } from "../markdown/post-body";
 import Avatar from "./Avatar.astro";
 import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
@@ -42,7 +42,7 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
       <MarkdownArticle><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
       <div class="continuation">
-        {summary && <MarkdownArticle><Fragment set:html={renderPreview(summary)} /></MarkdownArticle>}
+        {summary && <MarkdownArticle><Fragment set:html={renderSummary(summary)} /></MarkdownArticle>}
         <a class="read-more" href={href}>Read more</a>
       </div>
     )}

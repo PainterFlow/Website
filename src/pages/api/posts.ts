@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../server/media";
 import { limited } from "../../server/limit";
-import { renderBody, type Attachment } from "../../markdown/post-body";
+import { renderBody, renderSummary, type Attachment } from "../../markdown/post-body";
 import { excerpt } from "../../markdown/excerpt";
 import { deploymentKey, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
@@ -28,7 +28,7 @@ const input = z.discriminatedUnion("action", [
   attachment.extend({ action: z.literal("editFile"), id: z.string().uuid() }),
   z.object({ action: z.literal("deleteFile"), id: z.string().uuid() }),
   identity.extend({ action: z.literal("delete") }),
-  content.extend({ action: z.literal("preview"), slug: identity.shape.slug.optional() }),
+  content.extend({ action: z.literal("preview"), summary: z.string().max(2000).default(""), slug: identity.shape.slug.optional() }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
     summary: z.string().max(2000), privat: z.boolean(),
@@ -149,7 +149,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     const used = new Set<Attachment>();
     const html = renderBody(data.body, media, postMedia, used);
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
-    if (data.action === "preview") return reply({ html });
+    if (data.action === "preview") return reply({ html, summary: renderSummary(data.summary) });
     const requestedSlug = slugForTitle(data.title);
     const redirectsReady = await hasPostRedirects();
     const deployment = deploymentKey();

@@ -4,7 +4,7 @@ import gfm from "remark-gfm";
 import rehype from "remark-rehype";
 import sanitize from "rehype-sanitize";
 import stringify from "rehype-stringify";
-import { markdownEditorBreaks, markdownSmallText, transformPost } from "./site-markdown.mjs";
+import { markdownEditorBreaks, markdownSmallText, summaryNodes, transformPost } from "./site-markdown.mjs";
 
 import type { RootContent, ElementContent } from "hast";
 import { tagParts } from "./tags";
@@ -25,6 +25,17 @@ export type Attachment = { id: string; name: string; alt: string; mime: string; 
 export type MediaRegistry = [string, { type: "image" | "video" | "file"; src: string; poster?: string; label: string; onUse?: () => void }][];
 
 const markdown = unified().use(parse).use(gfm).use(rehype).use(sanitize).use(stringify);
+
+const summaryMarkdown = unified().use(parse).use(gfm).use(rehype).use(sanitize, {
+  tagNames: ["p", "strong", "em", "del", "code", "a", "br"],
+}).use(stringify);
+
+export function renderSummary(source: string) {
+  const tree = summaryMarkdown.runSync(summaryMarkdown.parse(source));
+  tree.children = summaryNodes(tree.children);
+  linkTags(tree);
+  return summaryMarkdown.stringify(tree);
+}
 
 function bodyTree(body: string, media: Attachment[], shared: MediaRegistry, used?: Set<Attachment>) {
   const registry = new Map(shared);
