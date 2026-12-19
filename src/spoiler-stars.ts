@@ -30,7 +30,7 @@ type Particle = {
 };
 
 type Spoiler = {
-  clip?: { left: number; right: number; top: number; bottom: number; fadeStart: number; fadeWidth: number; shade: number };
+  clip?: { left: number; right: number; top: number; bottom: number; opacity: number; coveredFrom: number; fadeStart: number; fadeWidth: number; shade: number };
   element: HTMLElement;
   content: HTMLElement | null;
   state: SpoilerState;
@@ -112,6 +112,8 @@ function updateMeasurement(instance: Spoiler) {
     const frontLeft = stack.left + slot;
     let left = box.left;
     let right = box.right;
+    let opacity = 1;
+    let coveredFrom = Infinity;
     let shade = 0;
     let fadeStart = 0;
     let fadeWidth = 0;
@@ -119,7 +121,13 @@ function updateMeasurement(instance: Spoiler) {
     if (transitionCards && progress != null && transitionCards.face.parentElement === card.parentElement) {
       const { face, base } = transitionCards;
       const moving = face.getBoundingClientRect();
-      if (card === face) {
+      if (base.dataset.side === "front") {
+        if (card === base) opacity = 1 - progress;
+        if (card === face) {
+          coveredFrom = scrollX + frontLeft;
+          shade = 1 - progress;
+        }
+      } else if (card === face) {
         // Match the opaque and transparent stops on the moving 200% gradient.
         fadeStart = scrollX + moving.left + (.5 - progress) * moving.width;
         fadeWidth = moving.width / 2;
@@ -136,7 +144,7 @@ function updateMeasurement(instance: Spoiler) {
     instance.clip = {
       left: scrollX + left, right: scrollX + right,
       top: scrollY + box.top, bottom: scrollY + box.bottom,
-      shade, fadeStart, fadeWidth,
+      opacity, coveredFrom, shade, fadeStart, fadeWidth,
     };
   }
   positionsDirty = true;
@@ -499,12 +507,14 @@ function writePositions(now: number) {
 
     const clip = owner.clip;
     if (clip) {
+      alpha *= clip.opacity;
       const px = x + originX, py = y + originY;
       if (px < clip.left || px > clip.right || py < clip.top || py > clip.bottom) alpha = 0;
       else if (clip.fadeWidth) alpha *= Math.max(0, Math.min(1, (px - clip.fadeStart) / clip.fadeWidth));
       else if (clip.shade) {
-        const distance = clip.right - px;
-        const faded = .86 * distance / Math.max(1, clip.right - clip.left);
+        const edge = Math.min(clip.right, clip.coveredFrom);
+        const faded = .86 * Math.max(0, edge - px) / Math.max(1, edge - clip.left);
+        if (px >= clip.coveredFrom) alpha *= 1 - clip.shade;
         alpha *= 1 - clip.shade + clip.shade * faded;
       }
     }

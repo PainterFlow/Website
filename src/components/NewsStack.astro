@@ -117,18 +117,26 @@ import "../styles/markdown.css";
           { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)", zIndex: 3 },
           { transform: "none", zIndex: 3 },
         ], timing);
-        const reveal = face.animate([
-          { opacity: 1, backgroundPosition: "0% 0" },
-          { opacity: 1, backgroundPosition: "100% 0" },
-        ], { ...timing, pseudoElement: "::after" });
-        const still = { transform: "none", visibility: "visible", opacity: 1, zIndex: 2 };
-        cycle = [
-          slide, reveal,
-          base.animate([still, still], timing),
-          ...[face, base].map(card => card.querySelector(":scope > button")!.animate([
-            { opacity: 0 }, { opacity: 0 },
-          ], timing)),
-        ];
+        cycle = [slide];
+        if (step < 0) {
+          // Bring the stationary post above the sliding card before it reaches the left slot.
+          cycle.push(base.animate([
+            { opacity: 1, zIndex: 4 }, { opacity: 0, zIndex: 4 },
+          ], timing));
+          cycle.push(face.querySelector(":scope > button")!.animate([
+            { opacity: 1 }, { opacity: 0 },
+          ], timing));
+        } else {
+          const still = { transform: "none", visibility: "visible", opacity: 1, zIndex: 2 };
+          cycle.push(
+            face.animate([
+              { opacity: 1, backgroundPosition: "0% 0" },
+              { opacity: 1, backgroundPosition: "100% 0" },
+            ], { ...timing, pseudoElement: "::after" }),
+            base.animate([still, still], timing),
+            base.querySelector(":scope > button")!.animate([{ opacity: 0 }, { opacity: 0 }], timing),
+          );
+        }
         if (progress != null) {
           // Invert the cubic curve to resume at the same position after a direction change.
           const remaining = step > 0 ? 1 - progress : progress;
