@@ -4,7 +4,7 @@ import gfm from "remark-gfm";
 import rehype from "remark-rehype";
 import sanitize from "rehype-sanitize";
 import stringify from "rehype-stringify";
-import { markdownEditorBreaks, markdownSmallText, summaryNodes, transformPost } from "./site-markdown.mjs";
+import { applyUnderlines, markdownEditorBreaks, markdownSmallText, summaryNodes, transformPost } from "./site-markdown.mjs";
 
 import type { RootContent, ElementContent } from "hast";
 import { tagParts } from "./tags";
@@ -31,7 +31,7 @@ const summaryMarkdown = unified().use(parse).use(gfm).use(rehype).use(sanitize, 
 }).use(stringify);
 
 export function renderSummary(source: string) {
-  const tree = summaryMarkdown.runSync(summaryMarkdown.parse(source));
+  const tree = applyUnderlines(summaryMarkdown.runSync(summaryMarkdown.parse(source)), source);
   tree.children = summaryNodes(tree.children);
   linkTags(tree);
   return summaryMarkdown.stringify(tree);
@@ -47,7 +47,8 @@ function bodyTree(body: string, media: Attachment[], shared: MediaRegistry, used
       src: "/cdn/posts/" + file.id, label: file.alt,
     });
   }
-  const tree = markdown.runSync(markdownEditorBreaks(markdown.parse(markdownSmallText(body))));
+  const source = markdownSmallText(body);
+  const tree = applyUnderlines(markdown.runSync(markdownEditorBreaks(markdown.parse(source))), source);
   transformPost(tree, registry);
   linkTags(tree);
   return tree;

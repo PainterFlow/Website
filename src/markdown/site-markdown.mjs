@@ -407,15 +407,27 @@ export function siteMarkdownBreaks() {
   };
 }
 
+// Both Markdown parsers resolve ** and __ to strong. Check the original delimiter.
+export function applyUnderlines(node, source) {
+  if (!node.children) return node;
+  const result = { ...node, children: node.children.map(child => applyUnderlines(child, source)) };
+  const offset = node.position?.start?.offset;
+  if (node.tagName === "strong" && offset != null && source.startsWith("__", offset)) {
+    result.tagName = "u";
+  }
+  return result;
+}
+
 export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 9,
+    version: 10,
+    options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
     before(root, context) {
-      context.replaceNode(root, transformRoot(root, registry));
+      context.replaceNode(root, transformRoot(applyUnderlines(root, context.source), registry));
     },
   };
 }
