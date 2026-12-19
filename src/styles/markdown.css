@@ -117,15 +117,29 @@
   border-inline-start: 3px solid #8a8a8a;
 }
 
-.markdown-article .md-alert-note { border-color: #82b8e4; }
-.markdown-article .md-alert-tip { border-color: #8dbf91; }
-.markdown-article .md-alert-important { border-color: #bf9b78; }
-.markdown-article .md-alert-warning { border-color: #e4ba70; }
-.markdown-article .md-alert-caution { border-color: #ed9696; }
+.md-align-center { text-align: center; }
+.md-align-right { text-align: right; }
+
+.md-alert-note { --alert-color: #449aff; }
+.md-alert-tip { --alert-color: #68cf88; }
+.md-alert-important { --alert-color: #51cedb; }
+.md-alert-warning { --alert-color: #e4ba70; }
+.md-alert-caution { --alert-color: #ff8282; }
+.markdown-article .md-alert {
+  border-color: var(--alert-color);
+  border-width: 4px;
+  padding-block: .25rem;
+  margin-block: 1rem;
+}
+.md-alert > :last-child { margin-bottom: 0; }
 
 .md-alert-label {
-  font-weight: bold;
-  margin-bottom: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  color: var(--alert-color);
+  font-weight: 600;
+  margin: 0 0 .65rem;
 }
 
 .md-muted {

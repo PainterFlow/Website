@@ -1,4 +1,5 @@
 import { tagParts } from "./markdown/tags";
+import { formatBlock } from "./markdown/format-block.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
 
@@ -156,6 +157,22 @@ export function initEditor(root: HTMLElement) {
   }
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
+  for (const menu of root.querySelectorAll<HTMLSelectElement>(".format-tools select")) {
+    const kinds = Array.from(menu.options, option => option.value);
+    menu.onchange = () => {
+      const edit = formatBlock(body.value, body.selectionStart, body.selectionEnd, kinds, menu.value);
+      menu.selectedIndex = 0;
+      body.focus();
+      if (!edit) return;
+      if (body.value.length + edit.value.length - (edit.end - edit.offset) > body.maxLength) {
+        editorStatus.textContent = "This formatting would exceed the post length limit.";
+        return;
+      }
+      body.setRangeText(edit.value, edit.offset, edit.end);
+      body.setSelectionRange(edit.caret, edit.caret);
+      body.dispatchEvent(new Event("input"));
+    };
+  }
   const fileName = root.querySelector<HTMLElement>("#file-name")!;
   const uploadButton = root.querySelector<HTMLButtonElement>("#submit-upload")!;
   let media: Attachment[] = [];

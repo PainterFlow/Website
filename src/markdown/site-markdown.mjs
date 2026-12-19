@@ -5,12 +5,12 @@ const symbols = new Map([
   ["...", "."],
 ]);
 
-const alertLabels = new Map([
-  ["NOTE", "Note"],
-  ["TIP", "Tip"],
-  ["IMPORTANT", "Important"],
-  ["WARNING", "Warning"],
-  ["CAUTION", "Caution"],
+export const alerts = new Map([
+  ["NOTE", ["Note", "M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M11 11h1v6m-1 0h2M12 7v.25"]],
+  ["TIP", ["Tip", "M9 17c0-4-4-4-4-8a7 7 0 0 1 14 0c0 4-4 4-4 8ZM10 21h4"]],
+  ["IMPORTANT", ["Important", "M3 3h18v14H9l-6 5ZM12 7v4m0 3v.1"]],
+  ["WARNING", ["Warning", "M12 2 1 21h22ZM12 9v5m0 3v.1"]],
+  ["CAUTION", ["Caution", "M8 2h8l6 6v8l-6 6H8l-6-6V8ZM12 7v6m0 4v.1"]],
 ]);
 
 const literalElements = new Set([
@@ -350,19 +350,28 @@ function transformChildren(children, registry) {
   return spoilerNodes(result);
 }
 
-function alert(node, registry) {
+function markedQuote(node, registry) {
   const first = node.children.find((child) => child.type !== "text" || child.value.trim());
   if (first?.tagName !== "p" || first.children[0]?.type !== "text") return;
   const [marker, kind, remainder] = first.children[0].value.match(/^\[!([A-Z]+)\](?:\n|$)([\s\S]*)/) ?? [];
-  if (!marker || !alertLabels.has(kind)) return;
+  const alert = alerts.get(kind);
+  if (!marker || (!alert && kind !== "CENTER" && kind !== "RIGHT")) return;
 
   const body = [...first.children.slice(1)];
   if (remainder) body.unshift(text(remainder));
   const children = node.children.flatMap((child) => (
     child === first ? (body.length ? [{ ...first, children: body }] : []) : [child]
   ));
+  if (!alert) {
+    return element("div", { className: [`md-align-${kind.toLowerCase()}`] }, transformChildren(children, registry));
+  }
+  const [label, d] = alert;
+  const icon = element("svg", {
+    ariaHidden: "true", viewBox: "0 0 24 24", width: "1em", height: "1em",
+    fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round",
+  }, [element("path", { d })]);
   return element("aside", { className: ["md-alert", `md-alert-${kind.toLowerCase()}`] }, [
-    element("p", { className: ["md-alert-label"] }, [text(alertLabels.get(kind))]),
+    element("p", { className: ["md-alert-label"] }, [icon, text(label)]),
     ...transformChildren(children, registry),
   ]);
 }
@@ -375,7 +384,7 @@ function transform(node, registry) {
     node.properties.decoding ??= "async";
   }
   if (node.tagName === "blockquote") {
-    const callout = alert(node, registry);
+    const callout = markedQuote(node, registry);
     if (callout) return callout;
   }
 
@@ -422,7 +431,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 10,
+    version: 11,
     options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,

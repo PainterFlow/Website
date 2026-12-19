@@ -97,6 +97,8 @@ Write `@sample` to display a download link. Write `@blobui-settings` or `@blobui
 
 Start a blockquote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to create a GitHub-style alert.
 
+In the post editor, select lines or place the cursor on a line and choose Alert or Align. To change a block, place the cursor inside it and use the same menu. Center and Right use `> [!CENTER]` and `> [!RIGHT]` above the quoted lines. Left removes the alignment marker and quote prefix.
+
 ```markdown
 > [!NOTE]
 > Add the alert text here.
