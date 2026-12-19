@@ -1,0 +1,66 @@
+---
+import Arrow from "./Arrow.astro";
+
+interface Props { missing?: boolean }
+const { missing = false } = Astro.props;
+---
+
+<div class="sky">
+  <canvas role="img" data-missing={missing ? "true" : undefined}
+    aria-label={missing ? "404, page not found" : "PainterFlow11 smiling face made of stars"}></canvas>
+</div>
+<a class="skip" href={missing ? "/" : "#work"}>
+  {missing ? "Home" : "Projects"} <Arrow direction={missing ? "right" : "down"} />
+</a>
+
+<script>
+  import { missingPoints, startStars } from "../stars";
+
+  const canvas = document.querySelector("canvas")!;
+  startStars(canvas, canvas.dataset.missing ? missingPoints() : "face");
+</script>
+
+<style>
+  .skip { color: #bcbcbc; text-decoration: none; white-space: nowrap; }
+  .skip:hover { color: white; }
+  .skip {
+    position: absolute;
+    top: 89dvh;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1rem;
+  }
+
+  .sky {
+    position: sticky;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    background: black;
+  }
+
+  canvas, .sky::before {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(#000 67%, #000000e0 78%, transparent);
+  }
+
+  .sky::before {
+    content: "";
+    mask-image:
+      linear-gradient(#000 67%, #000000e0 78%, transparent),
+      linear-gradient(to right, #000 calc(var(--light, 0%) - 100%), transparent var(--light, 0%));
+    mask-composite: intersect;
+    background:
+      radial-gradient(68% 100% at 43% 33%, #000308b8, transparent 88%),
+      linear-gradient(#020910, #020e19 45%, #031729 72%, #03243d);
+  }
+
+  canvas {
+    touch-action: pinch-zoom;
+    mix-blend-mode: screen;
+  }
+</style>

@@ -1,7 +1,7 @@
 ---
 import MainNav from "../components/MainNav.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
-import Arrow from "../components/Arrow.astro";
+import FullscreenStars from "../components/FullscreenStars.astro";
 import ProjectSection from "../components/ProjectSection.astro";
 import NewsStack from "../components/NewsStack.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -16,10 +16,7 @@ const projects = await getProjects({ homepageOnly: true });
 ]}>
   <link slot="head" rel="preload" href="/api/news" as="fetch" crossorigin="anonymous" />
   <div slot="intro" id="top" class="intro">
-    <div class="sky">
-      <canvas role="img" aria-label="PainterFlow11 smiling face made of stars"></canvas>
-    </div>
-    <a class="skip" href="#work">Projects <Arrow direction="down" /></a>
+    <FullscreenStars />
   </div>
 
   <div slot="intro" id="work">
@@ -47,14 +44,6 @@ const projects = await getProjects({ homepageOnly: true });
     position: relative;
     height: 200dvh;
     margin-bottom: -100dvh;
-  }
-
-  .skip {
-    position: absolute;
-    top: 89dvh;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 1rem;
   }
 
   #work {
@@ -221,43 +210,4 @@ const projects = await getProjects({ homepageOnly: true });
   @media (prefers-reduced-motion: reduce) {
     .title-glitch { animation: none; }
   }
-
-  .sky {
-    position: sticky;
-    top: 0;
-    display: block;
-    width: 100%;
-    height: 100dvh;
-    background: black;
-  }
-
-  canvas, .sky::before {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    mask-image: linear-gradient(#000 67%, #000000e0 78%, transparent);
-  }
-
-  .sky::before {
-    content: "";
-    mask-image:
-      linear-gradient(#000 67%, #000000e0 78%, transparent),
-      linear-gradient(to right, #000 calc(var(--light, 0%) - 100%), transparent var(--light, 0%));
-    mask-composite: intersect;
-    background:
-      radial-gradient(68% 100% at 43% 33%, #000308b8, transparent 88%),
-      linear-gradient(#020910, #020e19 45%, #031729 72%, #03243d);
-  }
-
-  canvas {
-    touch-action: pinch-zoom;
-    mix-blend-mode: screen;
-  }
 </style>
-
-<script>
-  import { startStars } from "../stars";
-
-  startStars(document.querySelector("canvas")!);
-</script>

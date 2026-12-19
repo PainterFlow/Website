@@ -74,6 +74,20 @@ type Shape = "dynamic island" | "face" | "circle" | "horizon" | {
   tipPoints: [number, number][];
 };
 
+export function missingPoints() {
+  const mask = document.createElement("canvas");
+  mask.width = 900;
+  mask.height = 360;
+  const ctx = mask.getContext("2d")!;
+  ctx.font = "bold 360px Arial, sans-serif";
+  ctx.textAlign = "center";
+  const metrics = ctx.measureText("404");
+  const baseline = (mask.height + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+  ctx.fillText("404", mask.width / 2, baseline);
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
+
 export function questionPoints() {
   const mask = document.createElement("canvas");
   mask.width = mask.height = 440;
@@ -286,6 +300,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const beatIntervals = [180, 260, 160, 680, 230, 190, 310, 210, 920];
   let originalStars: Pick<Star, "image" | "radius" | "brightness">[] = [];
   const orbBrightness: number[] = [];
+  const missing = !!canvas.dataset.missing;
   const homeFace = shape === "face" && !canvas.dataset.shape;
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
@@ -550,7 +565,24 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       positions[2 * index] = star.x - width / 2 + star.dx;
       positions[2 * index + 1] = star.y - (island ? height * 0.4 : stars[0].y) + star.dy;
     });
-    renderer.draw(time, reveal, progress, positions, changed || streams.length > 0);
+    // Offset the displayed stars without changing their pointer physics.
+    if (missing) {
+      const tick = Math.floor(time * 10);
+      const tear = size * (0.13 + 0.045 * Math.sin(tick * 1.7));
+      const jump = tick % 23 < 2 ? .085 : .026;
+      for (let i = 0; i < stars.length; i++) {
+        const star = stars[i];
+        const row = star.y - height / 2;
+        let shift = 0;
+        if (!motion.matches) {
+          if (Math.abs(row - size * .09 * Math.sin(tick * .43)) < size * .009) shift = size * jump;
+          else if (Math.abs(row + tear * .52) < size * .005) shift = -size * jump * 1.6;
+          else if (Math.abs(row % 93) < 3) shift = 9 * Math.sin(tick);
+        }
+        positions[i * 2] = star.dx + shift;
+      }
+    }
+    renderer.draw(time, reveal, progress, positions, missing || changed || streams.length > 0);
     last = now;
     if (!motion.matches && progress < 1) {
       const fps = reveal < 1 || now < activeUntil ? 60 : 30;
