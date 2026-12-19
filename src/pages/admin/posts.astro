@@ -1,7 +1,6 @@
 ---
 import { limited } from "../../server/limit";
 import { siMarkdown } from "simple-icons";
-import { alerts } from "../../markdown/site-markdown.mjs";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -41,6 +40,23 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
                 <path d="m20.5 11.5-8.3 8.3a5 5 0 0 1-7.1-7.1l9.1-9.1a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.4-8.4" />
               </svg>
             </IconButton>
+            <div class="alignment">
+              <Button id="align" variant="quiet" aria-expanded="false" aria-controls="alignment-options" aria-label="Align post text" title="Align post text">
+                <svg width="30" height="20" viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 4h15M2 8h10M2 12h15M2 16h10M22 9l3 3 3-3" />
+                </svg>
+              </Button>
+              <div id="alignment-options" role="group" aria-label="Text alignment" hidden>
+                {["Left", "Center", "Right"].map((label, index) => (
+                  <Button variant="quiet" value={label.toUpperCase()}>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                      <path d={`M2 4h16M${2 + index * 3} 8h10M2 12h16M${2 + index * 3} 16h10`} />
+                    </svg>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
             <IconButton id="toggle" label="Toggle Markdown preview" aria-pressed="false" aria-controls="summary summary-preview body preview">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d={siMarkdown.path} />
@@ -62,19 +78,6 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
         <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
         <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
         <div class="writing-area">
-          <div class="format-tools">
-            <select id="alert-type" aria-label="Insert or change alert">
-              <option value="" disabled selected>Alert</option>
-              {Array.from(alerts, ([kind, [label]]) => <option value={kind}>{label}</option>)}
-              <option value="remove">Remove alert</option>
-            </select>
-            <select id="alignment" aria-label="Align post text">
-              <option value="" disabled selected>Align</option>
-              <option value="remove">Left</option>
-              <option value="CENTER">Center</option>
-              <option value="RIGHT">Right</option>
-            </select>
-          </div>
           <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{post?.body}</textarea></div>
           <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
         </div>
@@ -165,13 +168,16 @@ if (user && slug && !post) return new Response("Post not found", { status: 404, 
     display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
   }
   .actions { justify-content: space-between; margin-bottom: 1.15rem; }
-  .format-tools { display: flex; gap: .75rem; margin-bottom: .6rem; }
-  .format-tools select {
-    font: inherit; font-size: .9rem; color: #ccc; color-scheme: dark;
-    background: transparent; border: 0; padding: .4rem 0; cursor: pointer;
+  .alignment { position: relative; }
+  .tools:has(:global(#toggle[aria-pressed="true"])) .alignment { display: none; }
+  .alignment :global(#align) { padding-inline: .5rem; }
+  .alignment :global(#align[aria-expanded="true"]) { color: white; background: #262626; }
+  #alignment-options {
+    position: absolute; z-index: 5; top: calc(100% + .35rem); left: 0;
+    min-width: 9rem; padding: .3rem; background: #191919;
+    border: 1px solid #333; border-radius: .85rem;
   }
-  .format-tools select:focus, .format-tools select:hover { color: white; }
-  .format-tools:has(~ #preview:not([hidden])) { display: none; }
+  #alignment-options :global(button) { width: 100%; justify-content: flex-start; gap: .75rem; }
   .save-actions { justify-content: flex-end; }
   .tools :global(#delete-post) { color: #ff6969; }
   .tools :global(#delete-post:hover) { color: #d9b8b8; background: #533838; }

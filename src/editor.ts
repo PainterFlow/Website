@@ -157,11 +157,34 @@ export function initEditor(root: HTMLElement) {
   }
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
-  for (const menu of root.querySelectorAll<HTMLSelectElement>(".format-tools select")) {
-    const kinds = Array.from(menu.options, option => option.value);
-    menu.onchange = () => {
-      const edit = formatBlock(body.value, body.selectionStart, body.selectionEnd, kinds, menu.value);
-      menu.selectedIndex = 0;
+  const align = field("align");
+  const options = root.querySelector<HTMLElement>("#alignment-options")!;
+  const alignment = align.parentElement!;
+  const choices = Array.from(options.querySelectorAll("button"));
+  function showAlignment(open: boolean) {
+    options.hidden = !open;
+    align.setAttribute("aria-expanded", String(open));
+  }
+  align.onclick = () => showAlignment(options.hidden);
+  alignment.onfocusout = event => {
+    if (!alignment.contains(event.relatedTarget as Node | null)) showAlignment(false);
+  };
+  alignment.onkeydown = event => {
+    if (event.key === "Escape") {
+      showAlignment(false);
+      align.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      showAlignment(true);
+      const current = choices.indexOf(document.activeElement as HTMLButtonElement);
+      const next = event.key === "ArrowDown" ? current + 1 : (current <= 0 ? choices.length : current) - 1;
+      choices[next % choices.length].focus();
+    }
+  };
+  for (const choice of choices) {
+    choice.onclick = () => {
+      showAlignment(false);
+      const edit = formatBlock(body.value, body.selectionStart, body.selectionEnd, choice.value);
       body.focus();
       if (!edit) return;
       if (body.value.length + edit.value.length - (edit.end - edit.offset) > body.maxLength) {

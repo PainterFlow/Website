@@ -5,7 +5,7 @@ const symbols = new Map([
   ["...", "."],
 ]);
 
-export const alerts = new Map([
+const alerts = new Map([
   ["NOTE", ["Note", "M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M11 11h1v6m-1 0h2M12 7v.25"]],
   ["TIP", ["Tip", "M9 17c0-4-4-4-4-8a7 7 0 0 1 14 0c0 4-4 4-4 8ZM10 21h4"]],
   ["IMPORTANT", ["Important", "M3 3h18v14H9l-6 5ZM12 7v4m0 3v.1"]],
