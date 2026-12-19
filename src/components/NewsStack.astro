@@ -90,12 +90,8 @@ import "../styles/markdown.css";
       let cycle: Animation[] = [];
       let direction = 0;
       const move = (step: number) => {
-        if (motion.matches && step === -direction && cycle[0]?.playState === "running") {
-          select(current + step);
-          direction = step;
-          for (const animation of cycle) animation.reverse();
-          return;
-        }
+        const reversing = step === -direction && cycle[0]?.playState === "running";
+        const progress = reversing ? cycle[0].effect?.getComputedTiming().progress : null;
         direction = step;
         for (const animation of cycle) animation.cancel();
         const outgoing = cards[current];
@@ -108,10 +104,14 @@ import "../styles/markdown.css";
         // The same card travels between the left slot and the front in either direction.
         const face = step > 0 ? cards[current] : outgoing;
         const base = step > 0 ? outgoing : cards[current];
+        const duration = 320;
+        // Mirror the cubic easing because reverse playback also reverses time.
         const timing: KeyframeAnimationOptions = {
-          duration: 360,
+          duration,
           direction: step > 0 ? "normal" : "reverse",
-          easing: "cubic-bezier(.22, .65, .3, 1)",
+          easing: step > 0
+            ? "cubic-bezier(.333333, 1, .666667, 1)"
+            : "cubic-bezier(.333333, 0, .666667, 0)",
         };
         const slide = face.animate([
           { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)", zIndex: 3 },
@@ -129,6 +129,12 @@ import "../styles/markdown.css";
             { opacity: 0 }, { opacity: 0 },
           ], timing)),
         ];
+        if (progress != null) {
+          // Invert the cubic curve to resume at the same position after a direction change.
+          const remaining = step > 0 ? 1 - progress : progress;
+          const time = duration * (1 - Math.cbrt(remaining));
+          for (const animation of cycle) animation.currentTime = time;
+        }
         refreshSpoilers(cycle, { face, base, slide });
       };
       previous.addEventListener("click", () => move(-1));
