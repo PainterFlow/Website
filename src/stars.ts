@@ -286,7 +286,7 @@ export type Star = ReturnType<typeof makeStar>;
 
 const galaxies = [
   { kind: "spiral", scale: 1, tilt: -.45, ratio: .5 },
-  { kind: "spiral", scale: .82, tilt: -.72, ratio: .5 },
+  { kind: "spiral", scale: .92, tilt: -.72, ratio: .5, upperLeft: true },
   { kind: "disk", scale: .76, tilt: .38, ratio: .14 },
   { kind: "ring", scale: .53, tilt: 1.08, ratio: .76 },
 ];
@@ -312,11 +312,11 @@ function galaxyLayout(width: number, height: number, size: number, samples: numb
       if (rx * 2 > width || ry * 2 > height) continue;
       for (let j = 0; j < 256; j += 2) {
         const i = index * 256 + (offset + j) % 256;
-        const x = rx + samples[i] * (width - 2 * rx);
-        const y = ry + samples[i + 1] * (height - 2 * ry);
+        const x = rx + samples[i] * (width - 2 * rx) * (galaxy.upperLeft ? .16 : 1);
+        const y = ry + samples[i + 1] * (height - 2 * ry) * (galaxy.upperLeft ? .32 : 1);
         if (occupied.some(b => Math.abs(x - b.x) < rx + b.w && Math.abs(y - b.y) < ry + b.h)) continue;
         occupied.push({ x, y, w: rx, h: ry });
-        return { x, y, radius, tilt, ratio, kind };
+        return { ...galaxy, x, y, radius, tilt, ratio };
       }
     }
   }
@@ -327,8 +327,10 @@ function galaxyLayout(width: number, height: number, size: number, samples: numb
   for (let offset = 0; offset < 256; offset += 8) {
     const occupied = [...reserved];
     const layout: typeof best = [];
-    for (let j = 0; j < galaxies.length; j++) {
-      const i = (j + offset / 8) % galaxies.length;
+    const order = [0, 2, 3];
+    layout[1] = place(galaxies[1], 1, offset, occupied);
+    for (let j = 0; j < order.length; j++) {
+      const i = order[(j + offset / 8) % order.length];
       layout[i] = place(galaxies[i], i, offset, occupied);
     }
     const score = layout.reduce((sum, p, i) => sum + (p ? Math.sqrt(p.radius / galaxies[i].scale) : 0), 0);
@@ -386,6 +388,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   // Keep the same placement candidates when the viewport resizes.
   const samples = missing ? Array.from({ length: galaxies.length * 256 }, Math.random) : [];
   const galaxyColors = missing ? [
+    sprite("#ff7972", "#db3745", 0, .24, "#ffb9ac"),
     sprite("#ffb05c", "#e45622", 0, .24, "#ffda99"),
     sprite("#59e9da", "#058b98", 0, .24, "#baffef"),
   ] : [];
@@ -721,7 +724,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       galaxyLayout(width, height, size, samples).forEach(position => {
         if (!position) return;
         const { x, y, radius } = position;
-        const tint = position.kind === "disk" ? galaxyColors[0] : position.kind === "ring" ? galaxyColors[1] : undefined;
+        const tint = position.upperLeft ? galaxyColors[0]
+          : position.kind === "disk" ? galaxyColors[1] : position.kind === "ring" ? galaxyColors[2] : undefined;
         addGalaxy(stars, width, height, x, y, radius, position, tint);
       });
     }
