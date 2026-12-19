@@ -281,6 +281,9 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   sprites.push(...colors);
   let expanded = false, siri = false;
   let expansion = 0, orb = 0;
+  let pulse = 0, beatStart = 0, nextBeat = 0, beat = 0;
+  // Simulate bursts of Codex output with short pauses between phrases.
+  const beatIntervals = [180, 260, 160, 680, 230, 190, 310, 210, 920];
   let originalStars: Pick<Star, "image" | "radius" | "brightness">[] = [];
   const orbBrightness: number[] = [];
   const homeFace = shape === "face" && !canvas.dataset.shape;
@@ -374,9 +377,9 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     // is brighter, while the translucent interior gets only a few stars.
     const layer = Math.random();
     const rim = layer < 0.16;
-    const glass = layer < 0.24;
+    const glass = layer < 0.37;
     const center = layer >= 0.9;
-    const upper = layer < 0.57;
+    const upper = layer < 0.635;
     const t = center ? 0.5 + 0.35 * (Math.random() - Math.random()) : Math.random();
     const arch = Math.sin(Math.PI * t);
     let x = 172 * 0.92 * (t - 0.5);
@@ -386,13 +389,13 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     if (glass) {
       // A capsule consists of two semicircles joined by 44px straight edges.
       const side = Math.random() < 0.5 ? -1 : 1;
-      const bottom = Math.random() < 0.72 ? 1 : -1;
+      const bottom = Math.random() < (rim ? 0.57 : 0.25) ? 1 : -1;
       const d = t * (22 + 32 * Math.PI);
       const angle = Math.max(0, d - 22) / 64;
       const scale = rim ? 1 : Math.sqrt(Math.random());
       x = side * scale * (Math.min(d, 22) + 64 * Math.sin(angle));
       y = bottom * scale * 64 * Math.cos(angle);
-      brightness = !rim || bottom < 0 ? 0.42 : 0.85;
+      brightness = rim ? (bottom < 0 ? 0.67 : 0.85) : (bottom < 0 ? 0.62 : 0.42);
     } else {
       const thickness = center ? 0.6 : Math.random() < 0.7 ? 1 : 2.4;
       y += (Math.random() * 2 - 1) * 128 * 0.028 * thickness * (0.08 + 0.92 * arch ** 2);
@@ -413,14 +416,15 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const trim = 1 - r / Math.max(r, Math.hypot(dx, dy));
       const ix = sx * w - Math.sign(sx) * dx * trim;
       const iy = sy * h - Math.sign(sy) * dy * trim;
-      const wave = glass || !orb ? 0 : 128 * 0.008 * Math.sin(t * 6.4 + time);
+      const wave = glass || !orb ? 0 : 128 * (0.008 + 0.022 * pulse) * Math.sin(t * 6.4 + time) * arch;
+      const stretch = glass ? 0 : (y + 128 * 0.03) * pulse * 0.45;
       const shimmer = glass || !orb ? 0 : 172 * 0.046 * Math.sin(time * 0.45) * arch;
       const scale = orb * 0.46 / 128;
       // Counter most of the renderer's ambient drift so the thin ribbons stay distinct.
       const drift = orb * star.drift * 0.8;
       const phase = time * star.frequency + star.phase;
       star.x = width / 2 - drift * Math.cos(phase) + size * (ix * (1 - orb) + scale * (x + shimmer));
-      star.y = height * 0.4 - drift * Math.sin(phase) + size * (iy * (1 - orb) + scale * (y + wave));
+      star.y = height * 0.4 - drift * Math.sin(phase) + size * (iy * (1 - orb) + scale * (y + wave + stretch));
     };
   }
 
@@ -505,6 +509,17 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     }
     const progress = motion.matches || !homeFace ? 0 : Math.max(0, scrollY / height);
     if (island) {
+      if (siri && !motion.matches) {
+        if (now >= nextBeat) {
+          nextBeat = now + beatIntervals[beat];
+          beat = (beat + 1) % beatIntervals.length;
+          beatStart = now;
+        }
+        const age = (now - beatStart) / 1000;
+        pulse = age < 0.06 ? pulse + (1 - pulse) * (age / 0.06) : Math.exp(-4 * (age - 0.06));
+      } else {
+        pulse = 0;
+      }
       const blend = motion.matches ? 1 : 1 - Math.exp(-Math.min(now - last, 100) / 95);
       expansion += (Number(expanded) - expansion) * blend;
       orb += (Number(siri) - orb) * blend;
@@ -683,6 +698,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
         if (doubleTap) {
           clearTimeout(pendingClick);
           siri = !siri;
+          nextBeat = beat = 0;
           setIslandColors();
           activeUntil = performance.now() + 750;
           refresh();
