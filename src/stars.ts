@@ -273,8 +273,9 @@ export type Star = ReturnType<typeof makeStar>;
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [...starSprites];
   const island = shape === "dynamic island";
-  const colors = island ? ["#00deff", "#278aff", "#00ffbc", "#80ffef", "#ff3265", "#ff8397", "#ffb447", "#fff593"]
+  const colors = island ? ["#ff397e", "#ff86a9", "#247aff", "#00abff", "#00efac", "#52ffdf", "#70edff", "#ffffff"]
     .map(color => sprite(color, color, 0, 0.06, color)) : [];
+  const orbImages: HTMLCanvasElement[] = [];
   sprites.push(...colors);
   let expanded = false, siri = false;
   let expansion = 0, orb = 0;
@@ -357,34 +358,65 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     };
   }
 
-  // Sample the straight edges and corner arcs by length in each quadrant.
   function islandStream(_: unknown, index: number) {
-    const sx = index & 1 ? 1 : -1;
-    const sy = index & 2 ? 1 : -1;
-    const u = Math.random();
-    const scatter = (Math.random() - Math.random()) * size * 0.045;
-    const band = index % colors.length;
-    const angle = u * Math.PI * 2;
-    const radius = size * 0.235 * (0.85 + Math.random() * 0.15);
-    return (time: number, star: Star) => {
-      const r = size * (0.072 + expansion * 0.004);
-      const horizontal = size * (0.32 + expansion * 0.18) - r;
-      const vertical = size * expansion * 0.17;
-      const d = u * (horizontal + vertical + Math.PI * r / 2);
-      const a = Math.min(Math.PI / 2, Math.max(0, (d - horizontal) / r));
-      let x = sx * (Math.min(d, horizontal) + (r + scatter) * Math.sin(a));
-      let y = sy * (Math.min(vertical, horizontal + vertical + Math.PI * r / 2 - d) + (r + scatter) * Math.cos(a));
-      if (orb > 0) {
-        // Tilt and rotate each color band around the same sphere.
-        const spin = band * 2.4 + time * 0.45;
-        const tilt = Math.sin(time * 0.85 + band * 1.7);
-        const t = angle + time * 0.32;
-        const px = radius * Math.cos(t), py = radius * Math.sin(t) * tilt;
-        x += orb * (px * Math.cos(spin) - py * Math.sin(spin) - x);
-        y += orb * (px * Math.sin(spin) + py * Math.cos(spin) - y);
+    // Keep a denser rim around a filled, rounded rectangle.
+    const edge = Math.random() < 0.28;
+    const u = Math.random() * 2 - 1;
+    const v = Math.random() * 2 - 1;
+    const side = Math.random() < 0.78;
+    const sx = edge && !side ? Math.sign(u) : u;
+    const sy = edge && side ? Math.sign(v) : v;
+
+    // The glass shell has fewer stars than the overlapping folds inside.
+    const layer = Math.random();
+    const angle = Math.random() * Math.PI * 2;
+    const t = Math.random();
+    const across = Math.random() * 2 - 1;
+    let x: number, y: number, color: number;
+    if (layer < 0.26) {
+      const radius = layer < 0.12 ? 1 : Math.sqrt(t);
+      x = radius * Math.cos(angle);
+      y = radius * Math.sin(angle);
+      color = y > 0.5 ? 5 : x < 0 ? 2 : 3;
+    } else if (layer < 0.32) {
+      x = 0.2 * t * Math.cos(angle);
+      y = 0.2 * t * Math.sin(angle);
+      color = 7;
+    } else {
+      // Each fold tapers at the center and at its outer tip.
+      const bend = Math.sin(Math.PI * t);
+      if (layer < 0.48) {
+        x = -0.32 * t + bend * (0.22 * across - 0.04);
+        y = -0.73 * t;
+        color = across < 0 ? 0 : 1;
+      } else if (layer < 0.70) {
+        x = 0.65 * t;
+        y = -0.55 * t + bend * (0.47 * across + 0.14);
+        color = across > 0 ? 4 : 5;
+      } else if (layer < 0.87) {
+        x = bend * (0.27 * across - 0.04);
+        y = 0.72 * t;
+        color = across < 0 ? 3 : 6;
+      } else {
+        x = -0.73 * t;
+        y = 0.31 * t + bend * (0.53 * across - 0.26);
+        color = across < 0 ? 2 : 3;
       }
-      star.x = width / 2 + x;
-      star.y = height * 0.4 + y;
+    }
+    orbImages[index] = palette[starSprites.length + color];
+    return (time: number, star: Star) => {
+      const r = 0.072 + expansion * 0.004;
+      const w = 0.32 + expansion * 0.18;
+      const h = r + expansion * 0.17;
+      const dx = Math.max(0, Math.abs(sx) * w - w + r);
+      const dy = Math.max(0, Math.abs(sy) * h - h + r);
+      const trim = 1 - r / Math.max(r, Math.hypot(dx, dy));
+      const ix = sx * w - Math.sign(sx) * dx * trim;
+      const iy = sy * h - Math.sign(sy) * dy * trim;
+      const twist = !orb || layer < 0.26 ? 0 : 0.45 * Math.sin(time * 1.5 + t * 4) + 0.18 * Math.sin(time * 0.7);
+      const cos = twist ? Math.cos(twist) : 1, sin = twist ? Math.sin(twist) : 0;
+      star.x = width / 2 + size * (ix * (1 - orb) + orb * 0.235 * (x * cos - y * sin));
+      star.y = height * 0.4 + size * (iy * (1 - orb) + orb * 0.235 * (y * cos + x * sin));
     };
   }
 
@@ -472,6 +504,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const blend = motion.matches ? 1 : 1 - Math.exp(-Math.min(now - last, 100) / 95);
       expansion += (Number(expanded) - expansion) * blend;
       orb += (Number(siri) - orb) * blend;
+      if (orb < 0.001 && !siri) orb = 0;
     }
     const first = island ? 0 : 1;
     streams.forEach((move, i) => {
@@ -517,7 +550,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
 
   function setIslandColors() {
     originalImages.forEach((image, i) => {
-      stars[i].image = siri ? palette[starSprites.length + i % colors.length] : image;
+      stars[i].image = siri ? orbImages[i] : image;
       // Restore the fixed buffer origin before uploading the new textures.
       stars[i].x = width / 2;
       stars[i].y = height * 0.4;
@@ -533,7 +566,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     canvas.height = height * scale;
     const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question"].includes(canvas.dataset.shape ?? "");
     size = island ? Math.min(width * 0.83, height * 1.04) : compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * (shape === "horizon" ? 0.50 : 0.70), 740);
-    const count = island ? Math.round(size * 4.5) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
+    const count = island ? Math.round(size ** 2 / 38) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
     if (compact && shape !== "circle") {
@@ -541,6 +574,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     }
     tipAnchors.length = 0;
     if (island) {
+      orbImages.length = 0;
       streams = Array.from({ length: count }, islandStream);
     } else if (shape === "circle" || shape === "horizon") {
       streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
