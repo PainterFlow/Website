@@ -26,7 +26,7 @@ images:
     height: 1080
     alt: Spotlight results for Minecraft with Minecraft Dungeons selected
   spotlight-settings:
-    src: /cdn/spotlight-settings.webp
+    src: /cdn/spotlight-settings.webp?v=2
     width: 1920
     height: 1080
     alt: Spotlight settings arranged in a circle around the search bar
