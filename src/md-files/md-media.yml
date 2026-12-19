@@ -25,6 +25,21 @@ images:
     width: 1920
     height: 1080
     alt: Spotlight results for Minecraft with Minecraft Dungeons selected
+  spotlight-settings:
+    src: /cdn/spotlight-settings.webp
+    width: 1920
+    height: 1080
+    alt: Spotlight settings arranged in a circle around the search bar
+  spotlight-codex-chats:
+    src: /cdn/spotlight-codex-chats.webp
+    width: 1920
+    height: 1080
+    alt: Codex chat history in Spotlight with chats for Website and Windows Arse
+  dynamic-island-codex-chat:
+    src: /cdn/dynamic-island-codex-chat.webp
+    width: 1920
+    height: 1080
+    alt: Expanded Codex conversation in Dynamic Island with two commands and a reply about screenshot dimensions
 videos:
   dynamic-island-codex:
     src: /cdn/dynamic-island-codex.mp4?v=wide
