@@ -273,13 +273,16 @@ export type Star = ReturnType<typeof makeStar>;
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [...starSprites];
   const island = shape === "dynamic island";
-  const colors = island ? ["#ff397e", "#ff86a9", "#247aff", "#00abff", "#00efac", "#52ffdf", "#70edff", "#ffffff"]
-    .map(color => sprite(color, color, 0, 0.06, color)) : [];
+  // Windows Arse SiriBubble gradients, sampled along the two ribbons.
+  const warm = ["#73f299", "#8cffa6", "#ccffbf", "#ffffeb", "#fffab3", "#ffcc4d", "#ff8026", "#f2591a"];
+  const cool = ["#d9338c", "#e640a6", "#b34dff", "#6666ff", "#268cff", "#1accff", "#26d9e6"];
+  const colors = island ? [...warm, ...cool].map(color => sprite(color, color, 0, 0.06, color)) : [];
   const orbImages: HTMLCanvasElement[] = [];
   sprites.push(...colors);
   let expanded = false, siri = false;
   let expansion = 0, orb = 0;
-  let originalImages: HTMLCanvasElement[] = [];
+  let originalStars: Pick<Star, "image" | "radius" | "brightness">[] = [];
+  const orbBrightness: number[] = [];
   const homeFace = shape === "face" && !canvas.dataset.shape;
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
@@ -367,43 +370,40 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const sx = edge && !side ? Math.sign(u) : u;
     const sy = edge && side ? Math.sign(v) : v;
 
-    // The glass shell has fewer stars than the overlapping folds inside.
+    // Sample the 172 by 128 SiriBubble in Windows Arse. Its lower rim
+    // is brighter, while the translucent interior gets only a few stars.
     const layer = Math.random();
-    const angle = Math.random() * Math.PI * 2;
-    const t = Math.random();
-    const across = Math.random() * 2 - 1;
-    let x: number, y: number, color: number;
-    if (layer < 0.26) {
-      const radius = layer < 0.12 ? 1 : Math.sqrt(t);
-      x = radius * Math.cos(angle);
-      y = radius * Math.sin(angle);
-      color = y > 0.5 ? 5 : x < 0 ? 2 : 3;
-    } else if (layer < 0.32) {
-      x = 0.2 * t * Math.cos(angle);
-      y = 0.2 * t * Math.sin(angle);
-      color = 7;
+    const rim = layer < 0.16;
+    const glass = layer < 0.24;
+    const center = layer >= 0.9;
+    const upper = layer < 0.57;
+    const t = center ? 0.5 + 0.35 * (Math.random() - Math.random()) : Math.random();
+    const arch = Math.sin(Math.PI * t);
+    let x = 172 * 0.92 * (t - 0.5);
+    let y = 128 * (-0.03 + (center ? 0 : upper ? -0.045 : 0.045) * arch);
+    let image = palette[1];
+    let brightness = 1;
+    if (glass) {
+      // A capsule consists of two semicircles joined by 44px straight edges.
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const bottom = Math.random() < 0.72 ? 1 : -1;
+      const d = t * (22 + 32 * Math.PI);
+      const angle = Math.max(0, d - 22) / 64;
+      const scale = rim ? 1 : Math.sqrt(Math.random());
+      x = side * scale * (Math.min(d, 22) + 64 * Math.sin(angle));
+      y = bottom * scale * 64 * Math.cos(angle);
+      brightness = !rim || bottom < 0 ? 0.42 : 0.85;
     } else {
-      // Each fold tapers at the center and at its outer tip.
-      const bend = Math.sin(Math.PI * t);
-      if (layer < 0.48) {
-        x = -0.32 * t + bend * (0.22 * across - 0.04);
-        y = -0.73 * t;
-        color = across < 0 ? 0 : 1;
-      } else if (layer < 0.70) {
-        x = 0.65 * t;
-        y = -0.55 * t + bend * (0.47 * across + 0.14);
-        color = across > 0 ? 4 : 5;
-      } else if (layer < 0.87) {
-        x = bend * (0.27 * across - 0.04);
-        y = 0.72 * t;
-        color = across < 0 ? 3 : 6;
-      } else {
-        x = -0.73 * t;
-        y = 0.31 * t + bend * (0.53 * across - 0.26);
-        color = across < 0 ? 2 : 3;
+      const thickness = center ? 0.6 : Math.random() < 0.7 ? 1 : 2.4;
+      y += (Math.random() * 2 - 1) * 128 * 0.028 * thickness * (0.08 + 0.92 * arch ** 2);
+      brightness = (thickness > 1 ? 0.38 : 0.84) * Math.min(1, arch * 3);
+      if (!center) {
+        const color = upper ? Math.floor(t * warm.length) : warm.length + Math.floor(t * cool.length);
+        image = palette[starSprites.length + color];
       }
     }
-    orbImages[index] = palette[starSprites.length + color];
+    orbImages[index] = image;
+    orbBrightness[index] = brightness;
     return (time: number, star: Star) => {
       const r = 0.072 + expansion * 0.004;
       const w = 0.32 + expansion * 0.18;
@@ -413,10 +413,14 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const trim = 1 - r / Math.max(r, Math.hypot(dx, dy));
       const ix = sx * w - Math.sign(sx) * dx * trim;
       const iy = sy * h - Math.sign(sy) * dy * trim;
-      const twist = !orb || layer < 0.26 ? 0 : 0.45 * Math.sin(time * 1.5 + t * 4) + 0.18 * Math.sin(time * 0.7);
-      const cos = twist ? Math.cos(twist) : 1, sin = twist ? Math.sin(twist) : 0;
-      star.x = width / 2 + size * (ix * (1 - orb) + orb * 0.235 * (x * cos - y * sin));
-      star.y = height * 0.4 + size * (iy * (1 - orb) + orb * 0.235 * (y * cos + x * sin));
+      const wave = glass || !orb ? 0 : 128 * 0.008 * Math.sin(t * 6.4 + time);
+      const shimmer = glass || !orb ? 0 : 172 * 0.046 * Math.sin(time * 0.45) * arch;
+      const scale = orb * 0.46 / 128;
+      // Counter most of the renderer's ambient drift so the thin ribbons stay distinct.
+      const drift = orb * star.drift * 0.8;
+      const phase = time * star.frequency + star.phase;
+      star.x = width / 2 - drift * Math.cos(phase) + size * (ix * (1 - orb) + scale * (x + shimmer));
+      star.y = height * 0.4 - drift * Math.sin(phase) + size * (iy * (1 - orb) + scale * (y + wave));
     };
   }
 
@@ -549,8 +553,10 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   });
 
   function setIslandColors() {
-    originalImages.forEach((image, i) => {
+    originalStars.forEach(({ image, radius, brightness }, i) => {
       stars[i].image = siri ? orbImages[i] : image;
+      stars[i].radius = siri ? Math.min(3.2, radius * 0.82) : radius;
+      stars[i].brightness = siri ? orbBrightness[i] : brightness;
       // Restore the fixed buffer origin before uploading the new textures.
       stars[i].x = width / 2;
       stars[i].y = height * 0.4;
@@ -574,7 +580,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     }
     tipAnchors.length = 0;
     if (island) {
-      orbImages.length = 0;
+      orbBrightness.length = orbImages.length = 0;
       streams = Array.from({ length: count }, islandStream);
     } else if (shape === "circle" || shape === "horizon") {
       streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
@@ -607,7 +613,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       cells.get(key)!.push(i);
     });
     if (island) {
-      originalImages = stars.slice(0, count).map(star => star.image);
+      originalStars = stars.slice(0, count).map(({ image, radius, brightness }) => ({ image, radius, brightness }));
       setIslandColors();
     } else {
       renderer.resize(stars, width, height);
