@@ -64,7 +64,13 @@ const { id, label } = Astro.props;
     border: 1px solid #333; border-radius: .85rem;
   }
   div[inert] { opacity: 0; visibility: hidden; transform: translateY(-.3rem); pointer-events: none; }
-  div :global(button) { width: 100%; justify-content: flex-start; gap: .75rem; }
+  site-dropdown > div > :global(button.site-button) {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    padding-inline: .75rem;
+    gap: .6rem;
+  }
   @media (prefers-reduced-motion: no-preference) {
     div { transition: opacity 140ms ease, transform 140ms ease, visibility 140ms; }
   }
