@@ -396,7 +396,10 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       x = side * scale * (Math.min(d, 22) + 64 * Math.sin(angle));
       y = bottom * scale * 64 * Math.cos(angle);
       brightness = rim ? 0.85 : 0.42;
-      if (bottom < 0) brightness = rim ? 0.52 : 0.4;
+      if (bottom < 0) {
+        brightness = rim ? 0.48 : 0.4;
+        if (rim && layer < 0.016) brightness = 0;
+      }
     } else {
       const thickness = center ? 0.6 : Math.random() < 0.7 ? 1 : 2.4;
       y += (Math.random() * 2 - 1) * 128 * 0.028 * thickness * (0.08 + 0.92 * arch ** 2);
