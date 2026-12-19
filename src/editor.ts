@@ -157,33 +157,9 @@ export function initEditor(root: HTMLElement) {
   }
   const uploadStatus = root.querySelector<HTMLOutputElement>("#upload-status")!;
   const editorStatus = root.querySelector<HTMLOutputElement>("#editor-status")!;
-  const align = field("align");
-  const options = root.querySelector<HTMLElement>("#alignment-options")!;
-  const alignment = align.parentElement!;
-  const choices = Array.from(options.querySelectorAll("button"));
-  function showAlignment(open: boolean) {
-    options.hidden = !open;
-    align.setAttribute("aria-expanded", String(open));
-  }
-  align.onclick = () => showAlignment(options.hidden);
-  alignment.onfocusout = event => {
-    if (!alignment.contains(event.relatedTarget as Node | null)) showAlignment(false);
-  };
-  alignment.onkeydown = event => {
-    if (event.key === "Escape") {
-      showAlignment(false);
-      align.focus();
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      showAlignment(true);
-      const current = choices.indexOf(document.activeElement as HTMLButtonElement);
-      const next = event.key === "ArrowDown" ? current + 1 : (current <= 0 ? choices.length : current) - 1;
-      choices[next % choices.length].focus();
-    }
-  };
-  for (const choice of choices) {
+  const alignment = root.querySelector<HTMLElement>("#alignment")!;
+  for (const choice of alignment.querySelectorAll<HTMLButtonElement>("button[value]")) {
     choice.onclick = () => {
-      showAlignment(false);
       const edit = formatBlock(body.value, body.selectionStart, body.selectionEnd, choice.value);
       body.focus();
       if (!edit) return;
@@ -221,6 +197,7 @@ export function initEditor(root: HTMLElement) {
     summaryPreview.hidden = true;
     summaryArticle.replaceChildren();
     resizeSummary();
+    alignment.hidden = false;
     body.hidden = false;
     preview.hidden = true;
     preview.querySelector(".markdown-article")!.replaceChildren();
@@ -247,6 +224,7 @@ export function initEditor(root: HTMLElement) {
       return;
     }
     article.replaceChildren(contents.content);
+    alignment.hidden = true;
     body.hidden = true;
     preview.hidden = false;
     field("toggle").setAttribute("aria-pressed", "true");

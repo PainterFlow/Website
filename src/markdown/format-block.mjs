@@ -9,7 +9,7 @@ export function formatBlock(source, start, end, kind) {
   while (top > 0 && lines[top].startsWith(">") && lines[top - 1].startsWith(">")) top--;
   let bottom = last;
   while (bottom + 1 < lines.length && lines[bottom + 1].startsWith(">")) bottom++;
-  const existing = /^>\s*\[!(CENTER|RIGHT)\]$/.test(lines[top]) &&
+  const existing = /^>\s*\[!(LEFT|CENTER|RIGHT)\]$/.test(lines[top]) &&
     lines.slice(top, bottom + 1).every(line => line.startsWith(">"));
   if (existing) {
     first = top;

@@ -6,7 +6,7 @@ const symbols = new Map([
 ]);
 
 const alerts = new Map([
-  ["NOTE", ["Note", "M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M11 11h1v6m-1 0h2M12 7v.25"]],
+  ["NOTE", ["Note", "M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20ZM12 11v5M12 7.5v.1"]],
   ["TIP", ["Tip", "M9 17c0-4-4-4-4-8a7 7 0 0 1 14 0c0 4-4 4-4 8ZM10 21h4"]],
   ["IMPORTANT", ["Important", "M3 3h18v14H9l-6 5ZM12 7v4m0 3v.1"]],
   ["WARNING", ["Warning", "M12 2 1 21h22ZM12 9v5m0 3v.1"]],
@@ -355,7 +355,7 @@ function markedQuote(node, registry) {
   if (first?.tagName !== "p" || first.children[0]?.type !== "text") return;
   const [marker, kind, remainder] = first.children[0].value.match(/^\[!([A-Z]+)\](?:\n|$)([\s\S]*)/) ?? [];
   const alert = alerts.get(kind);
-  if (!marker || (!alert && kind !== "CENTER" && kind !== "RIGHT")) return;
+  if (!marker || (!alert && !["LEFT", "CENTER", "RIGHT"].includes(kind))) return;
 
   const body = [...first.children.slice(1)];
   if (remainder) body.unshift(text(remainder));
@@ -431,7 +431,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 11,
+    version: 12,
     options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,

@@ -117,6 +117,7 @@
   border-inline-start: 3px solid #8a8a8a;
 }
 
+.md-align-left { text-align: left; }
 .md-align-center { text-align: center; }
 .md-align-right { text-align: right; }
 
@@ -132,6 +133,8 @@
   margin-block: 1rem;
 }
 .md-alert > :last-child { margin-bottom: 0; }
+.md-alert-label + * { margin-top: 0; }
+.md-alert-note > .md-alert-label svg { transform: translateY(-.06em); }
 
 .md-alert-label {
   display: flex;
@@ -139,7 +142,7 @@
   gap: .45em;
   color: var(--alert-color);
   font-weight: 600;
-  margin: 0 0 .65rem;
+  margin: 0 0 .35rem;
 }
 
 .md-muted {
