@@ -284,23 +284,27 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
 
 export type Star = ReturnType<typeof makeStar>;
 
-function addSpiral(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number, tilt: number) {
+function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number,
+  tilt: number, kind: "spiral" | "disk" | "ring" = "spiral", tint?: HTMLCanvasElement) {
   const cos = Math.cos(tilt);
   const sin = Math.sin(tilt);
   const count = Math.min(5200, Math.round(radius * 19));
   for (let i = 0; i < count; i++) {
     const star = makeStar(null, width, height, radius, i, null, false);
-    const r = Math.random() ** 1.35;
     const scatter = Math.random() + Math.random() - 1;
-    const angle = r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2);
+    const r = kind === "ring" && i % 5 ? .75 + scatter * .22 : Math.random() ** 1.35;
+    const angle = kind === "spiral"
+      ? r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2)
+      : Math.random() * Math.PI * 2;
     const x = radius * r * Math.cos(angle);
-    const y = radius * r * Math.sin(angle) * .5;
+    const y = radius * r * Math.sin(angle) * (kind === "disk" ? .14 : kind === "ring" ? .76 : .5);
     star.x = cx + x * cos - y * sin;
     star.y = cy + x * sin + y * cos;
     star.delay = .48 * star.x / width + star.depth * .24;
     star.drift *= .35;
-    star.brightness *= .85 * (1 - r * .8);
-    if (r < .12) star.image = amber;
+    star.brightness *= kind === "ring" ? .68 : .85 * (1 - r * .8);
+    if (tint && i % 6) star.image = tint;
+    else if (r < .12) star.image = amber;
     stars.push(star);
   }
 }
@@ -322,6 +326,12 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   let originalStars: Pick<Star, "image" | "radius" | "brightness">[] = [];
   const orbBrightness: number[] = [];
   const missing = !!canvas.dataset.missing;
+  const galaxyColors = missing ? [
+    sprite("#ffb05c", "#e45622", 0, .24, "#ffda99"),
+    sprite("#59e9da", "#058b98", 0, .24, "#baffef"),
+  ] : [];
+  sprites.push(...galaxyColors);
+  let digitCount = 0;
   const homeFace = shape === "face" && !canvas.dataset.shape;
   const vsq = canvas.dataset.shape === "vsq";
   const galaxy = vsq ? sprite("#ffadd4", "#ff489e") : canvas.dataset.shape === "bird" ? sprite("#ffe4f9", "#ffa4df") : null;
@@ -591,7 +601,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       const tick = Math.floor(time * 10);
       const tear = size * (0.13 + 0.045 * Math.sin(tick * 1.7));
       const jump = tick % 23 < 2 ? .085 : .026;
-      for (let i = 0; i < stars.length; i++) {
+      for (let i = 0; i < digitCount; i++) {
         const star = stars[i];
         const row = star.y - height / 2;
         let shift = 0;
@@ -649,8 +659,11 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
     if (missing) {
       const radius = Math.min(width * .36, height * .28);
-      addSpiral(stars, width, height, width * .21, height * .21, radius, -.45);
-      addSpiral(stars, width, height, width * .8, height * .74, radius * .82, -.72);
+      digitCount = count;
+      addGalaxy(stars, width, height, width * .21, height * .21, radius, -.45);
+      addGalaxy(stars, width, height, width * .8, height * .74, radius * .82, -.72);
+      addGalaxy(stars, width, height, width * .79, height * .2, radius * .76, .38, "disk", galaxyColors[0]);
+      addGalaxy(stars, width, height, width * .17, height * .73, radius * .53, 1.08, "ring", galaxyColors[1]);
     }
     if (compact && shape !== "circle") {
       for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
