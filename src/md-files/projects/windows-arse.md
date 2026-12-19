@@ -58,3 +58,13 @@ So I had to modify the Desktop Window Manager, or DWM, to add a new Liquid Glass
 - Liquid Glass effects with real-time background rendering.
 - Keyboard shortcuts for navigating Spotlight and managing Codex chats.
 - Built with Rust, Preact and WebView2.
+
+## Dynamic Island
+
+I hover over the island to expand it, then scroll to switch between the clock, media controls and hardware monitor.
+
+@dynamic-island-clock
+
+@dynamic-island-media
+
+@dynamic-island

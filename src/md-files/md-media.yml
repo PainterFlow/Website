@@ -5,6 +5,16 @@ images:
   vanilla-squared:
     src: /cdn/vanilla-squared.png
     alt: Bookshelves and an enchanting table on a sandy riverbank in Vanilla Squared
+  dynamic-island-clock:
+    src: /cdn/dynamic-island-clock.webp
+    width: 1920
+    height: 1080
+    alt: Dynamic Island clock with the date and local weather
+  dynamic-island-media:
+    src: /cdn/dynamic-island-media.webp
+    width: 1920
+    height: 1080
+    alt: Playback and volume controls for Sweden by C418 in Spotify
   dynamic-island:
     src: /cdn/dynamic-island.webp
     width: 1920
