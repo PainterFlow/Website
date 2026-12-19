@@ -64,13 +64,13 @@ import "../styles/markdown.css";
         current = (selected + cards.length) % cards.length;
         cards.forEach((card, index) => {
           const offset = (index - current + cards.length) % cards.length;
-          card.dataset.side = offset === 0 ? "front" : offset === 1 ? "left" : offset === cards.length - 1 ? "right" : "hidden";
+          card.dataset.side = offset === 0 ? "front" : offset === 1 ? "left" : "hidden";
           card.inert = card.dataset.side === "hidden";
           const content = card.querySelector<HTMLElement>(".news-content")!;
           content.inert = offset !== 0;
           if (offset !== 0) card.querySelector("video")?.pause();
           const template = card.querySelector("template");
-          if (template && (offset <= 2 || offset >= cards.length - 2)) {
+          if (template && (offset <= 2 || offset === cards.length - 1)) {
             template.before(template.content);
             template.remove();
           }
@@ -80,42 +80,46 @@ import "../styles/markdown.css";
       startSpoilers();
       refreshSpoilers();
       if (cards.length < 2) return;
+      const previous = document.createElement("button");
+      previous.type = "button";
+      previous.dataset.side = "right";
+      previous.setAttribute("aria-label", "Show previous post");
+      this.prepend(previous);
+
       const motion = matchMedia("(prefers-reduced-motion: no-preference)");
       let cycle: Animation[] = [];
       const move = (step: number) => {
-        const outgoing = cards[current];
-        const next = cards[(current + step + cards.length) % cards.length];
-        if (next === outgoing) return;
         for (const animation of cycle) animation.cancel();
-        const fromLeft = next.dataset.side === "left";
-        const startTransform = getComputedStyle(next).transform;
+        const outgoing = cards[current];
         select(current + step);
         if (!motion.matches) {
           refreshSpoilers();
           return;
         }
 
-        // Slide the new face over the old one as it settles into its side slot.
-        const timing = { duration: 360, easing: "cubic-bezier(.22, .65, .3, 1)" };
-        const arrive = next.animate([
-          { transform: startTransform },
-          { transform: "none" },
+        // The same card travels between the left slot and the front in either direction.
+        const face = step > 0 ? cards[current] : outgoing;
+        const timing: KeyframeAnimationOptions = {
+          duration: 360,
+          direction: step > 0 ? "normal" : "reverse",
+          easing: "cubic-bezier(.22, .65, .3, 1)",
+        };
+        const slide = face.animate([
+          { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)", zIndex: 3 },
+          { transform: "none", zIndex: 3 },
         ], timing);
-        const depart = outgoing.animate([
-          { transform: "none", zIndex: 1 },
-          { transform: getComputedStyle(outgoing).transform, zIndex: 1 },
-        ], timing);
-        const shade = outgoing.querySelector(":scope > button")!.animate([
-          { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 },
-        ], timing);
-        next.style.setProperty("--entry-direction", fromLeft ? "to right" : "to left");
-        const reveal = next.animate([
-          { opacity: 1, backgroundPosition: fromLeft ? "0% 0" : "100% 0" },
-          { opacity: 1, backgroundPosition: fromLeft ? "100% 0" : "0% 0" },
+        const reveal = face.animate([
+          { opacity: 1, backgroundPosition: "0% 0" },
+          { opacity: 1, backgroundPosition: "100% 0" },
         ], { ...timing, pseudoElement: "::after" });
-        cycle = [depart, shade, arrive, reveal];
+        cycle = [slide, reveal];
+        if (step < 0) {
+          const shade = outgoing.querySelector(":scope > button")!;
+          cycle.push(shade.animate([{ opacity: 1 }, { opacity: 0, offset: .2 }, { opacity: 0 }], timing));
+        }
         refreshSpoilers(cycle);
       };
+      previous.addEventListener("click", () => move(-1));
       this.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
@@ -136,9 +140,9 @@ import "../styles/markdown.css";
         }
         start = undefined;
       });
-      cards.forEach((card, index) => {
+      cards.forEach(card => {
         card.querySelector<HTMLButtonElement>(":scope > button")!.addEventListener("click", () => {
-          move(index - current);
+          move(1);
           card.querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });
         });
       });
@@ -164,7 +168,7 @@ import "../styles/markdown.css";
     align-content: start;
     touch-action: pan-y pinch-zoom;
   }
-  news-stack article {
+  news-stack article, news-stack [data-side="right"] {
     grid-area: 1 / 1;
     width: calc(100% - 2 * var(--edge));
     position: relative;
@@ -181,12 +185,12 @@ import "../styles/markdown.css";
   news-stack [data-side="hidden"] { visibility: hidden; }
   news-stack [data-side="front"] { z-index: 2; pointer-events: auto; opacity: 1; }
   news-stack [data-side="front"] > button { display: none; }
-  news-stack [data-side="front"]::after {
+  news-stack article::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(var(--entry-direction), #171717 25%, transparent 50%) no-repeat;
+    background: linear-gradient(to right, #171717 25%, transparent 50%) no-repeat;
     background-size: 200% 100%;
     opacity: 0;
   }
@@ -194,14 +198,15 @@ import "../styles/markdown.css";
     pointer-events: auto;
     opacity: 1;
     transform: translateX(calc(-1 * var(--shift))) scaleY(.91);
-    --fade-direction: to right;
   }
   news-stack [data-side="right"] {
     transform: translateX(var(--shift)) scaleY(.91);
-    --fade-direction: to left;
+    border: 0;
+    cursor: pointer;
+    background: linear-gradient(to left, #202020, #171717 var(--shift));
   }
-  news-stack :is([data-side="left"], [data-side="right"]) > button {
-    background: linear-gradient(var(--fade-direction), #17171722, #171717 var(--shift));
+  news-stack [data-side="left"] > button {
+    background: linear-gradient(to right, #17171722, #171717 var(--shift));
   }
   @media (max-width: 32rem) {
     news-stack { --news-height: 21.5rem; }
