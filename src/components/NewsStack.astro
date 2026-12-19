@@ -111,21 +111,23 @@ import "../styles/markdown.css";
         const timing: KeyframeAnimationOptions = {
           duration: 360,
           direction: step > 0 ? "normal" : "reverse",
-          easing: "ease-in-out",
+          easing: "cubic-bezier(.22, .65, .3, 1)",
         };
         const slide = face.animate([
-          { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)",
-            clipPath: "inset(0 calc(100% - var(--shift)) 0 0)", zIndex: 3 },
-          { transform: "none", clipPath: "inset(0 0% 0 0)", zIndex: 3 },
+          { transform: "translateX(calc(-1 * var(--shift))) scaleY(.91)", zIndex: 3 },
+          { transform: "none", zIndex: 3 },
         ], timing);
-        // Keep the previous post underneath until the moving edge covers it.
+        const reveal = face.animate([
+          { opacity: 1, backgroundPosition: "0% 0" },
+          { opacity: 1, backgroundPosition: "100% 0" },
+        ], { ...timing, pseudoElement: "::after" });
         const still = { transform: "none", visibility: "visible", opacity: 1, zIndex: 2 };
-        const overlay = { ...timing, pseudoElement: "::after" };
         cycle = [
-          slide,
+          slide, reveal,
           base.animate([still, still], timing),
-          base.animate([{ opacity: 0 }, { opacity: 0 }], overlay),
-          face.animate([{ opacity: 1 }, { opacity: 0, offset: .3 }, { opacity: 0 }], overlay),
+          ...[face, base].map(card => card.querySelector(":scope > button")!.animate([
+            { opacity: 0 }, { opacity: 0 },
+          ], timing)),
         ];
         refreshSpoilers(cycle, { face, base, slide });
       };
@@ -212,9 +214,12 @@ import "../styles/markdown.css";
     inset: 0;
     pointer-events: none;
     opacity: 0;
+    background: linear-gradient(to right, #171717 25%, transparent 50%) no-repeat;
+    background-size: 200% 100%;
+  }
+  news-stack [data-side="left"] > button {
     background: linear-gradient(to right, #17171722, #171717 var(--shift));
   }
-  news-stack [data-side="left"]::after { opacity: 1; }
   @media (max-width: 32rem) {
     news-stack { --news-height: 21.5rem; }
     news-stack .attachment-slot {
