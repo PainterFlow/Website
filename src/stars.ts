@@ -286,7 +286,7 @@ export type Star = ReturnType<typeof makeStar>;
 
 const galaxies = [
   { kind: "spiral", scale: 1, tilt: -.45, ratio: .5 },
-  { kind: "spiral", scale: .92, tilt: -.72, ratio: .5, upperLeft: true },
+  { kind: "barred", scale: .92, tilt: -.72, ratio: .5, upperLeft: true },
   { kind: "disk", scale: .76, tilt: .38, ratio: .14 },
   { kind: "ring", scale: .53, tilt: 1.08, ratio: .76 },
 ];
@@ -302,7 +302,8 @@ function galaxyLayout(width: number, height: number, size: number, samples: numb
     const { scale, kind } = galaxy;
     const narrow = width < height * 2;
     const tilt = galaxy.tilt * (narrow ? .25 + samples[offset + index] * .38 : 1);
-    const ratio = galaxy.ratio * (narrow && kind === "spiral" ? .7 : 1);
+    const spiral = kind === "spiral" || kind === "barred";
+    const ratio = galaxy.ratio * (narrow && spiral ? .7 : 1);
     // Project the tilted ellipse onto each axis, including its outermost stars.
     const w = Math.hypot(Math.cos(tilt), ratio * Math.sin(tilt));
     const h = Math.hypot(Math.sin(tilt), ratio * Math.cos(tilt));
@@ -351,17 +352,26 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
   for (let i = 0; i < count; i++) {
     const star = makeStar(null, width, height, radius, i, null, false);
     const scatter = Math.random() + Math.random() - 1;
-    const r = kind === "ring" && i % 5 ? .75 + scatter * .22 : Math.random() ** 1.35;
-    const angle = kind === "spiral"
-      ? r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2)
-      : Math.random() * Math.PI * 2;
+    let r = kind === "ring" && i % 5 ? .75 + scatter * .22 : Math.random() ** 1.35;
+    let angle;
+    if (kind === "barred") {
+      // Keep the inner stars in a straight bar, then curl both ends into arms.
+      r = Math.random();
+      const arm = Math.max(0, (r - .38) / .62);
+      const spread = .055 / Math.max(r, .06) + arm * .28;
+      angle = .6 + (i % 2) * Math.PI - arm * 3.9 + scatter * spread;
+    } else if (kind === "spiral") {
+      angle = r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2);
+    } else {
+      angle = Math.random() * Math.PI * 2;
+    }
     const x = radius * r * Math.cos(angle);
     const y = radius * r * Math.sin(angle) * ratio;
     star.x = cx + x * cos - y * sin;
     star.y = cy + x * sin + y * cos;
     star.delay = .48 * star.x / width + star.depth * .24;
     star.drift *= .35;
-    star.brightness *= kind === "ring" ? .68 : .85 * (1 - r * .8);
+    star.brightness *= kind === "ring" ? .68 : kind === "barred" ? 1 - r * .54 : .85 * (1 - r * .8);
     if (tint && i % 6) star.image = tint;
     else if (r < .12) star.image = amber;
     stars.push(star);
