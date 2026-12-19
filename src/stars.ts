@@ -286,7 +286,7 @@ export type Star = ReturnType<typeof makeStar>;
 
 const galaxies = [
   { kind: "spiral", scale: 1, tilt: -.45, ratio: .5 },
-  { kind: "barred", scale: .92, tilt: -.72, ratio: .5, upperLeft: true },
+  { kind: "two-arm", scale: .92, tilt: -.72, ratio: .5, upperLeft: true },
   { kind: "disk", scale: .76, tilt: .38, ratio: .14 },
   { kind: "ring", scale: .53, tilt: 1.08, ratio: .76 },
 ];
@@ -302,8 +302,7 @@ function galaxyLayout(width: number, height: number, size: number, samples: numb
     const { scale, kind } = galaxy;
     const narrow = width < height * 2;
     const tilt = galaxy.tilt * (narrow ? .25 + samples[offset + index] * .38 : 1);
-    const spiral = kind === "spiral" || kind === "barred";
-    const ratio = galaxy.ratio * (narrow && spiral ? .7 : 1);
+    const ratio = galaxy.ratio * (narrow && (kind === "spiral" || kind === "two-arm") ? .7 : 1);
     // Project the tilted ellipse onto each axis, including its outermost stars.
     const w = Math.hypot(Math.cos(tilt), ratio * Math.sin(tilt));
     const h = Math.hypot(Math.sin(tilt), ratio * Math.cos(tilt));
@@ -354,12 +353,15 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
     const scatter = Math.random() + Math.random() - 1;
     let r = kind === "ring" && i % 5 ? .75 + scatter * .22 : Math.random() ** 1.35;
     let angle;
-    if (kind === "barred") {
-      // Keep the inner stars in a straight bar, then curl both ends into arms.
-      r = Math.random();
-      const arm = Math.max(0, (r - .38) / .62);
-      const spread = .055 / Math.max(r, .06) + arm * .28;
-      angle = .6 + (i % 2) * Math.PI - arm * 3.9 + scatter * spread;
+    if (kind === "two-arm") {
+      // Mix a diffuse disk and central bulge with loosely clustered spiral arms.
+      if (Math.random() < .44) {
+        angle = Math.random() * Math.PI * 2;
+      } else {
+        r = .09 + .91 * Math.random() ** 1.25;
+        const winding = 2.8 * Math.log1p(5 * r);
+        angle = (i % 2) * Math.PI - winding + scatter * (.62 + .45 * r);
+      }
     } else if (kind === "spiral") {
       angle = r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2);
     } else {
@@ -371,8 +373,9 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
     star.y = cy + x * sin + y * cos;
     star.delay = .48 * star.x / width + star.depth * .24;
     star.drift *= .35;
-    star.brightness *= kind === "ring" ? .68 : kind === "barred" ? 1 - r * .54 : .85 * (1 - r * .8);
-    if (tint && i % 6) star.image = tint;
+    star.brightness *= kind === "ring" ? .68 : .85 * (1 - r * .8);
+    if (kind === "two-arm" && r < .14 && Math.random() > r / .14) star.image = amber;
+    else if (tint && i % 6) star.image = tint;
     else if (r < .12) star.image = amber;
     stars.push(star);
   }
@@ -734,7 +737,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       galaxyLayout(width, height, size, samples).forEach(position => {
         if (!position) return;
         const { x, y, radius } = position;
-        const tint = position.upperLeft ? galaxyColors[0]
+        const tint = position.kind === "two-arm" ? galaxyColors[0]
           : position.kind === "disk" ? galaxyColors[1] : position.kind === "ring" ? galaxyColors[2] : undefined;
         addGalaxy(stars, width, height, x, y, radius, position, tint);
       });
