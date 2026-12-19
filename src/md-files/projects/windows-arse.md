@@ -61,7 +61,7 @@ So I had to modify the Desktop Window Manager, or DWM, to add a new Liquid Glass
 
 ## Dynamic Island
 
-I hover over the island to expand it, then scroll to switch between the clock, media controls and hardware monitor.
+You can hover over the island to expand it, then scroll to switch between the clock, media controls and hardware monitor.
 
 @dynamic-island-clock
 
@@ -71,20 +71,20 @@ I hover over the island to expand it, then scroll to switch between the clock, m
 
 ## Spotlight
 
-I type an app or file name into Spotlight and use the arrow keys to pick a result.
+You can type an app or file name into Spotlight and use the arrow keys to pick a result.
 
 @spotlight-search
 
-Clicking the gear opens a ring of settings around the search bar.
+You can click the gear to open a ring of settings around the search bar.
 
 @spotlight-settings
 
 ## Codex
 
-I press Ctrl + Tab in Spotlight to open my Codex chats.
+You can press Ctrl + Tab in Spotlight to open your Codex chats.
 
 @spotlight-codex-chats
 
-I can read the reply in Dynamic Island and expand the command list to see what Codex ran.
+You can read the reply in Dynamic Island and expand the command list to see what Codex ran.
 
 @dynamic-island-codex-chat
