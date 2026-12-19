@@ -6,85 +6,84 @@ order: 1
 homepage: true
 preview: blobui
 flag: outdated
-description: BlobUI is a App to add Notion features to Anytype, add integrations for other platforms and customize Anytype.
+description: BlobUI is an app that lets you add Notion features to Anytype, add integrations for other platforms and customize Anytype.
 ---
 
-BlobUI runs on Rust + ReactJS, it is supposed to improve Anytype through the use of a API key and custom css.
-However it will soon be feature complete as I have implemented almost everything I wanted to implement.
-BlobUI was supposed to show me how app development works and how to do good UI design.
+BlobUI runs on Rust and React. It's supposed to improve Anytype using an API key and custom CSS.
+However, it will soon be feature complete as I have implemented almost everything I wanted to implement.
+BlobUI was supposed to show me how app development works and how to design a good UI.
 
-# [Use Anyblob light instead](../anyblob-light)
+# [Use Anyblob Light instead](../anyblob-light)
 
 ## Features
 
 ### Personalization
 
 - Change the accent color of Anytype.
-- Change the font & code font individually.
+- Change the regular font and the code font separately.
 - Add a custom banner to the header of your spaces.
-- You can remove the annoying hover effects of tabs, object mentions and links.
-- You can also have custom themes based of a single color, with presets available.
+- You can remove the annoying hover effects on tabs, object mentions and links.
+- You can also have custom themes based on a single color, with presets available.
 
-#### Kanban Views
+#### Kanban views
 
 - You can now adjust how Kanban views should render.
-	- **Compact:** very small spacing, properties also no longer each have their own new line.
-	- **Balanced:** Properties still each have their own line, but the UI just isn't as spacious as Anytypes default look.
-	- **Default:** Anytypes default look.
-- You can also toggle whether you want the individual categories to collapse on mouse hover. (Works inline too)
+	- **Compact** uses very little spacing, and properties no longer get a line each.
+	- **Balanced** still gives each property its own line, but the UI just isn't as spacious as Anytype's default look.
+	- **Default** is Anytype's usual look.
+- You can also toggle whether you want the individual categories to collapse when you hover over them. This works inline too.
 
-#### Colored Calendar Events
+#### Colored calendar events
 
-- You can now color calendar events by their properties, supported properties are:
+- You can now color calendar events based on the following property types.
 	- Single-selection properties.
 	- Boolean/checkmark properties.
 	- Multi-selection properties.
-- You can also have per-calendar view overrides for coloring the calendar events by their properties.
-- You can also still create a Calendar Color text property and assign that to an object and set a color with that.
+- You can also override the color settings for each calendar view.
+- You can still create a Calendar Color text property, assign it to an object and use it to set a color.
 
-### Kanban View Formulas
+### Kanban view formulas
 
-- You can use LaTeX code to create custom formulas for kanban views.
+- You can use LaTeX code to create custom formulas for Kanban views.
 	- You can also have per-card calculations.
 	- You can also insert properties of the number or checkmark type.
 	- Ternary and Boolean operators are supported.
 	- You can also insert the card count.
-	- Per-Category calculations.
-- You can also choose how the results are displayed:
-	- Balanced: Displays them on the same line as the name of the category.
-	- Spacious: Always displays results a line below the name of the category.
+	- You can run calculations per category.
+- You can also choose how the results are displayed.
+	- **Balanced** displays them on the same line as the name of the category.
+	- **Spacious** always displays results one line below the name of the category.
 
-### Text Effects
+### Text effects
 
-- BlobUI also supports a variety of text effects, to use text effects, just hyperlink text with one of the following links:
-	- `blob://text.sfx/spoiler` — Text that is hidden behind a box and only appears on mouse hover.
-	- `blob://text.sfx/glitchy` — Glitchy text.
-	- `blob://text.sfx/jumping` — Makes the text happy.
-	- `blob://text.sfx/rgb` — Animated RGB wave.
-	- `blob://text.sfx/neon` — Animated neon wave.
-- Text Effects can be toggled in accessibility settings under "Reduced Motion" or just disable "Reduced Motion" in your windows settings.
+- BlobUI also supports a variety of text effects. To use one, just turn your text into a link using one of these URLs.
+	- `blob://text.sfx/spoiler` hides the text behind a box until you hover over it.
+	- `blob://text.sfx/glitchy` makes the text glitchy.
+	- `blob://text.sfx/jumping` makes the text happy.
+	- `blob://text.sfx/rgb` adds an animated RGB wave.
+	- `blob://text.sfx/neon` adds an animated neon wave.
+- You can toggle text effects in the accessibility settings under "Reduced Motion" or just disable "Reduced Motion" in your Windows settings.
 
-### Anyblob (Codex Integration)
+### Anyblob integration with Codex
 
 - There are in-app guides for installing Anyblob.
 - You can now integrate Anytype with Codex through Anyblob.
-- Anyblob is a codex integration that is completely built on Anytypes API v2, allowing you to sit directly at the source,
-unlike API v1 where u need to give Read-Write access to all spaces.
-- Anyblob allows per-space permissions and also allows you to choose between 3 levels of approval.
-- The configurable permissions are:
-	- **Read only:** Only allows the AI to read properties, objects, etc. and search for them.
-	- **Read-Write:** Allows the AI to edit objects, properties, views, send chat messages, etc..
-	- **Create-Delete:** Allows the AI to create and delete objects, properties, etc. on top of the Read-Write permissions, it won't delete stuff permanently though.
-- Additionally you can also toggle whether the AI should be able to upload files.
-- The configurable approval levels are:
-	- **Always Ask:** The AI asks everytime.
-	- **Approve for me:** The AI only asks when creating, deleting and uploading files and when doing irreversible actions.
-	- **Never Ask:** The AI will never ask.
-- Another thing you can do is writing a guide for the agent, for your Anytype space, when toggled on, the agent is forced to read all objects with the name "agents guide" before using any other Anyblob MCP tools. The tools are literally locked until the agent does it. This is enforced per-space
-- You can also mention objects in Anytype. The search results can be filtered in the App.
-	- You can filter by space, object type and additionally you can also filter out any completed tasks.
+- I built Anyblob entirely on Anytype's API v2. With API v1, you had to give Codex read and write access to all your spaces.
+- Anyblob lets you set permissions for each space and choose between three levels of approval.
+- Here's what each permission lets the AI do.
+	- **Read only** lets the AI read and search for properties, objects and so on.
+	- **Read-Write** lets the AI edit objects, properties and views, send chat messages and more.
+	- **Create-Delete** allows the AI to create and delete objects, properties, etc. on top of the Read-Write permissions. It won't delete stuff permanently, though.
+- You can also choose whether the AI should be able to upload files.
+- Here's when the AI asks for approval.
+	- **Always Ask** means the AI asks every time.
+	- **Approve for me** means the AI only asks before creating, deleting or uploading files or doing anything irreversible.
+	- **Never Ask** means the AI will never ask.
+- Another thing you can do is write a guide for the agent in your Anytype space. If you turn this on, the agent has to read all objects named "agents guide" before using any other Anyblob MCP tools. The tools are literally locked until the agent does it. This applies to each space separately.
+- You can also mention objects in Anytype. The search results can be filtered in the app.
+	- You can filter by space and object type. You can also filter out any completed tasks.
 
-### Blob Pages (Browser Extension)
+### Blob Pages browser extension
 
-- Sync Bookmarks with Anytype.
+- Syncs bookmarks with Anytype.
 - Fixes a bunch of issues with Anytype pages and adds dark mode.

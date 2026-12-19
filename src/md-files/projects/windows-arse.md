@@ -10,41 +10,51 @@ preview:
   width: 1088
   height: 612
 flag: private
-description: Windows Arse pots MacOS dynamic island and spotlight to windows and makes it better.
+description: Windows Arse ports Dynamic Island and Spotlight to Windows and makes them better.
 ---
 
-Windows Arse is a private project that ports the dynamic island and spotlight feature from MacOS to Windows.
-It also implements faithful liquid glass bending effects, by modifying Windows(*more on that later*).
-And to top it all of, it also implements a fully functioning codex version into spotlight.
+Windows Arse is a private project that ports Dynamic Island and Spotlight from macOS to Windows.
+It also modifies Windows to recreate the way Liquid Glass bends light. *More on that later.*
+And to top it all off, I built a fully working version of Codex right into Spotlight.
 
 ## But why?
 
-There are a variety of issues with the current workflow of windows.
-You see imagine a room with a desk for every possible job/hobby.
+There are a few issues with the way we work in Windows.
+You see, imagine a room with a desk for every possible job or hobby.
 Woodcutting, cooking, programming, engineering and so on.
-And then there is you, you are sitting on a chair with rolls and you gotta roll between the desks.
+And then there's you. You're sitting in a chair with wheels, and you gotta roll between the desks.
 
-To save time, we can first of all move desks that are commonly used together, closer to each other.
-That's basically tabs or workspaces on a PC.
+To save time, we can start by moving the desks we often use together closer to each other.
+That's basically what tabs or workspaces on a PC do.
 
-But we can also save time working at desks by improving them, which effectively is good UI design.
+But we can also save time by making the desks themselves easier to work at. That's basically good UI design.
 And when we start combining apps, we get great programs like Notion, Slack, Anytype and even Codex.
 Apps that can do multiple jobs at once.
 
-But take codex for example, codex is used in so many groups of desks, we always have to go to codex.
-Well what if codex was attached to your chair, like an iPad.
-And thats spotlight & the dynamic island basically, you don't even have to switch tab, waste much RAM or anything similar.
-The dynamic island is designed to be the place where you read, spotlight is the space where you act.
-That is the idea I had when designing these 2, I wanted to copy apple, but copy them in my way.
+But take Codex, for example. We use it at so many different desks, and every time we need it, we gotta roll back to the Codex desk.
+Well, what if you had Codex attached to your chair like an iPad?
+And that's basically Spotlight and Dynamic Island. You don't even have to switch tabs or waste much RAM.
+Dynamic Island is where you read, and Spotlight is where you act.
+That was the idea I had when I designed the two. I wanted to copy Apple, but do it my way.
 
 ## Features
 
-There are 3 important principles for Windows Arse:
+I had three things in mind when designing Windows Arse.
 
-1. Good performance (*50mb when it's doing nothing and ~300mb when codex is doing something*).
-2. Keyboard control for everything so you don't have to touch your mouse at any point.
-3. All input has to be always saved, the user should be able to close spotlight at any point regardless of what is happening right now and when they open it, they are just back at where they last left off.
+1. It has to run well. It uses *50 MB when it's doing nothing and about 300 MB when Codex is doing something*.
+2. You have to be able to do everything with the keyboard so you don't have to touch your mouse at any point.
+3. It has to save everything you type. You should be able to close Spotlight at any point, regardless of what's going on. When you open it again, you're right back where you left off.
 
-A few other things to note are that spotlights UI and features are 100% re-usable.
-The live liquid glass effects required a DWM(*Desktop Window Manager*) to provide a new liquid glass material, as Windows does not provide the backdrop(*the stuff behind your app*) to apps and you are only able to use the default backdrop materials that windows provides.
+A couple of other things are worth mentioning. Spotlight's UI and features are 100% reusable.
 
+Remember how I said I had to modify Windows to get the live Liquid Glass effects?
+Windows doesn't give apps access to the backdrop, *the stuff behind your app*. You can only use the default backdrop materials Windows provides.
+So I had to modify the Desktop Window Manager, or DWM, to add a new Liquid Glass material.
+
+- Dynamic Island with an expandable clock, media controls and hardware monitoring.
+- Spotlight launcher for searching local files and launching applications.
+- Native Codex integration with chat history, project selection and model switching.
+- Live Codex activity, command previews and usage tracking directly in the island.
+- Liquid Glass effects with real-time background rendering.
+- Keyboard shortcuts for navigating Spotlight and managing Codex chats.
+- Built with Rust, Preact and WebView2.
