@@ -9,7 +9,7 @@ const { missing = false } = Astro.props;
   <canvas role="img" data-missing={missing ? "true" : undefined}
     aria-label={missing ? "404, page not found" : "PainterFlow11 smiling face made of stars"}></canvas>
 </div>
-<a class="skip" href={missing ? "/" : "#work"}>
+<a class="skip" class:list={{ home: missing }} href={missing ? "/" : "#work"}>
   {missing ? "Home" : "Projects"} <Arrow direction={missing ? "right" : "down"} />
 </a>
 
@@ -23,6 +23,11 @@ const { missing = false } = Astro.props;
 <style>
   .skip { color: #bcbcbc; text-decoration: none; white-space: nowrap; }
   .skip:hover { color: white; }
+  .home {
+    display: inline-flex;
+    align-items: center;
+    gap: .3em;
+  }
   .skip {
     position: absolute;
     top: 89dvh;

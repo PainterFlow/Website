@@ -284,6 +284,27 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
 
 export type Star = ReturnType<typeof makeStar>;
 
+function addSpiral(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number, tilt: number) {
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  const count = Math.min(5200, Math.round(radius * 19));
+  for (let i = 0; i < count; i++) {
+    const star = makeStar(null, width, height, radius, i, null, false);
+    const r = Math.random() ** 1.35;
+    const scatter = Math.random() + Math.random() - 1;
+    const angle = r * 5 + (i % 3) * Math.PI * 2 / 3 + scatter * (i % 4 ? .55 : 2);
+    const x = radius * r * Math.cos(angle);
+    const y = radius * r * Math.sin(angle) * .5;
+    star.x = cx + x * cos - y * sin;
+    star.y = cy + x * sin + y * cos;
+    star.delay = .48 * star.x / width + star.depth * .24;
+    star.drift *= .35;
+    star.brightness *= .85 * (1 - r * .8);
+    if (r < .12) star.image = amber;
+    stars.push(star);
+  }
+}
+
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [...starSprites];
   const island = shape === "dynamic island";
@@ -577,7 +598,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
         if (!motion.matches) {
           if (Math.abs(row - size * .09 * Math.sin(tick * .43)) < size * .009) shift = size * jump;
           else if (Math.abs(row + tear * .52) < size * .005) shift = -size * jump * 1.6;
-          else if (Math.abs(row % 93) < 3) shift = 9 * Math.sin(tick);
+          else if (Math.abs((row + tick * 7) % 73) < 4) shift = 14 * Math.sin(tick);
         }
         positions[i * 2] = star.dx + shift;
       }
@@ -626,6 +647,11 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const count = island ? Math.round(size ** 2 / 38) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
     const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
     stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
+    if (missing) {
+      const radius = Math.min(width * .36, height * .28);
+      addSpiral(stars, width, height, width * .21, height * .21, radius, -.45);
+      addSpiral(stars, width, height, width * .8, height * .74, radius * .82, -.72);
+    }
     if (compact && shape !== "circle") {
       for (let i = 0; i < count; i++) stars[i].y -= height * 0.1;
     }
