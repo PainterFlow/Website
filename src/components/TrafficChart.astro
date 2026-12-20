@@ -1,6 +1,7 @@
 ---
 import Button from "./Button.astro";
 import Dropdown from "./Dropdown.astro";
+import * as flags from "country-flag-icons/string/3x2";
 import type { trafficHistory } from "../server/traffic";
 
 interface Props { periods: NonNullable<Awaited<ReturnType<typeof trafficHistory>>> }
@@ -24,6 +25,7 @@ const number = (value: number) => value.toLocaleString("en-US");
     </div>
   </header>
   {periods.map(({ label, points, country, unavailable }, index) => {
+    const flag = flags[points[0].country as keyof typeof flags];
     const peak = Math.max(...points.map(p => Math.max(p.views, p.bots)));
     const step = Math.max(1, Math.ceil(peak / 4));
     const x = (i: number) => points.length === 1 ? 300 : i * 600 / (points.length - 1);
@@ -43,7 +45,7 @@ const number = (value: number) => value.toLocaleString("en-US");
             <span>Views {number(points.reduce((sum, p) => sum + p.views, 0))}</span>
             <span>Bot views {number(points.reduce((sum, p) => sum + p.bots, 0))}</span>
           </div>
-          <p>Top country <strong>{country ?? "Unavailable"}</strong></p>
+          <p>Top country <strong>{flag && <span class="flag" aria-hidden="true" set:html={flag} />}{country ?? "Unavailable"}</strong></p>
           {peak === 0 ? <p>No views recorded for this period.</p> : <>
             <div class="plot" role="img" aria-label={points.map((p, i) => dates[i] + ", " + p.views + " views, " + p.bots + " bot views").join(". ")}>
               <div class="axis">{[4, 3, 2, 1, 0].map(n => <span>{number(n * step)}</span>)}</div>
@@ -92,6 +94,8 @@ const number = (value: number) => value.toLocaleString("en-US");
   .legend span + span::before { border-top: 3px dashed #f0b575; }
   p, .dates, .axis { color: #bcbcbc; font-size: .88rem; }
   strong { margin-left: .35rem; color: #fafafa; }
+  .flag { display: inline-block; width: 1.35rem; margin-right: .4rem; vertical-align: middle; overflow: hidden; border-radius: 2px; }
+  .flag :global(svg) { display: block; width: 100%; }
   .plot {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
