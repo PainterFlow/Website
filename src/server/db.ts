@@ -38,3 +38,12 @@ export async function hasPostRedirects() {
   redirectsReady = row.ready;
   return redirectsReady;
 }
+
+let trafficReady = false;
+export async function hasTraffic() {
+  if (!trafficReady) {
+    const [row] = await db()`SELECT to_regclass('site_traffic') IS NOT NULL AS ready`;
+    trafficReady = row.ready;
+  }
+  return trafficReady;
+}

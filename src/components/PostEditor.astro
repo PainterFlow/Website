@@ -18,7 +18,7 @@ const wrapped = marker && lines.length > 1 && lines.slice(1).every(line => line.
 const alignment = wrapped ? marker[1].toLowerCase() : post?.alignment ?? "left";
 const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join("\n") : post?.body;
 ---
-<div id="editor" data-alignment={alignment} data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
+<div id="editor" class:list={{ modal }} data-alignment={alignment} data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
   <nav class="post-manager" aria-label="Manage posts">
     {!modal && <Button href="/admin/posts/" variant="quiet">New post</Button>}
     {!modal && <Button href="/dashboard/" variant="quiet">Dashboard</Button>}
@@ -62,12 +62,14 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     </div>
   </div>
   <output id="editor-status" aria-live="polite"></output>
-  <div class="tag-field"><textarea id="title" rows="1" placeholder="Title" aria-label="Title" maxlength="200">{post?.title}</textarea></div>
-  <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
-  <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
-  <div class="writing-area">
-    <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{body}</textarea></div>
-    <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
+  <div class="post-fields">
+    <div class="tag-field"><textarea id="title" rows="1" placeholder="Title" aria-label="Title" maxlength="200">{post?.title}</textarea></div>
+    <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
+    <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
+    <div class="writing-area">
+      <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{body}</textarea></div>
+      <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
+    </div>
   </div>
   <EditorDialog id="attachment-dialog" title="Attachments" wide>
     <div id="library">
@@ -148,6 +150,33 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
   #title, #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
   #summary { min-height: 3.7rem; }
   .writing-area { margin-top: .75rem; }
+  #editor.modal {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .post-fields { display: contents; }
+  .modal .post-fields > :is(.tag-field, #summary-preview), .modal #editor-status {
+    max-height: 12dvh;
+    overflow: auto;
+    flex: none;
+  }
+  .modal .writing-area {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border-top: 1px solid #393939;
+  }
+  .modal .writing-area .tag-field, .modal #body:not([hidden]), .modal #preview { min-height: 100%; }
+  @media (max-height: 36rem) {
+    .modal .post-manager, .modal .actions { margin-bottom: .2rem; }
+    .modal .post-fields { display: block; min-height: 0; overflow: auto; }
+    .modal .post-fields > :is(.tag-field, #summary-preview) { max-height: none; }
+    .modal .writing-area { margin-top: .2rem; overflow: visible; }
+  }
   .tag-field { position: relative; }
   .tag-field:has(textarea[hidden]) { display: none; }
   .tag-field :global(.tag-mirror) {

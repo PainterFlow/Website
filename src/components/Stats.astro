@@ -1,10 +1,10 @@
 ---
-interface Props { items: { label: string; value: number }[] }
+interface Props { items: { label: string; value: number | null }[] }
 const { items } = Astro.props;
 ---
 <dl>
   {items.map(({ label, value }) => (
-    <div><dt>{label}</dt><dd>{value.toLocaleString("en-US")}</dd></div>
+    <div><dt>{label}</dt><dd>{value?.toLocaleString("en-US") ?? "N/A"}</dd></div>
   ))}
 </dl>
 <style>

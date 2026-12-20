@@ -1,4 +1,4 @@
-import { deviceLabel } from "../../server/device";
+import { deviceLabel, sessionNetwork } from "../../server/device";
 import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { allowed, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
@@ -56,11 +56,14 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
 
   const token = nonce();
   const sql = db();
-  // Keep login available during the rollout of migration 007.
+  // Keep login available during the rollout of migrations 007 and 008.
   const [schema] = await sql`SELECT EXISTS (SELECT FROM pg_attribute
-    WHERE attrelid = 'editor_sessions'::regclass AND attname = 'device' AND NOT attisdropped) AS ready`;
+    WHERE attrelid = 'editor_sessions'::regclass AND attname = 'device' AND NOT attisdropped) AS ready,
+    EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'editor_sessions'::regclass
+      AND attname = 'ip' AND NOT attisdropped) AS network`;
   const session = {
     token_hash: hash(token), github_id: id, expires_at: new Date(Date.now() + 43200000),
+    ...(schema.network && sessionNetwork(request.headers)),
     ...(schema.ready && { device: deviceLabel(request.headers.get("user-agent") ?? "") }),
   };
   await sql`INSERT INTO editor_sessions ${sql(session)}`;

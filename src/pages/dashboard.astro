@@ -7,7 +7,7 @@ import Stats from "../components/Stats.astro";
 import DeviceList from "../components/DeviceList.astro";
 import CreatePost from "../components/CreatePost.astro";
 import { editor, hash, privateHeaders } from "../server/auth";
-import { db } from "../server/db";
+import { db, hasTraffic } from "../server/db";
 import { deviceLabel } from "../server/device";
 import { limited } from "../server/limit";
 
@@ -23,14 +23,23 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
 const sql = db();
 const current = hash(Astro.cookies.get("editor")!.value);
 const sessions = await sql`SELECT token_hash = ${current} AS active,
+    encode(sha256(convert_to(token_hash, 'UTF8')), 'hex') AS id,
+    to_jsonb(s)->>'ip' AS ip, to_jsonb(s)->>'location' AS location,
     to_jsonb(s)->>'device' AS device, CASE WHEN isfinite(expires_at) THEN expires_at END AS expires
   FROM editor_sessions s WHERE github_id = ${user} AND expires_at > now()
   ORDER BY active DESC, expires_at DESC`;
 const devices = sessions.map(row => ({
+  id: row.id,
+  network: [row.ip, row.location].filter(Boolean).join(' · '),
   current: row.active,
   label: row.device ?? (row.active ? deviceLabel(Astro.request.headers.get("user-agent") ?? "") : "Unknown device"),
   expires: row.expires?.toISOString() ?? null,
 }));
+const traffic = await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
+const hits = (bot: boolean) => {
+  const row = traffic.find(row => row.bot === bot);
+  return row ? Number(row.hits) : null;
+};
 const [posts] = await sql`SELECT count(*) FILTER (WHERE NOT privat)::int AS published,
     count(*) FILTER (WHERE privat)::int AS drafts FROM posts WHERE author_id = ${user}`;
 ---
@@ -42,6 +51,8 @@ const [posts] = await sql`SELECT count(*) FILTER (WHERE NOT privat)::int AS publ
       <Button href="/posts/" variant="quiet">All posts</Button>
     </nav>
     <Stats items={[
+      { label: "Views", value: hits(false) },
+      { label: "Bot views", value: hits(true) },
       { label: "Published", value: posts.published },
       { label: "Drafts", value: posts.drafts },
       { label: "Sessions", value: devices.length },

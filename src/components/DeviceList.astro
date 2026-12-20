@@ -1,19 +1,42 @@
 ---
-interface Props { devices: { label: string; current: boolean; expires: string | null }[] }
+import Button from "./Button.astro";
+
+interface Props {
+  devices: { id: string; network: string; label: string; current: boolean; expires: string | null }[];
+}
 const { devices } = Astro.props;
 ---
 <section>
-  <h2>Signed-in devices</h2>
+  <h2>Active devices</h2>
   <ul>
-    {devices.map(device => (
-      <li>
-        <div>
-          <strong>{device.label}</strong>
-          {device.current && <span>This session</span>}
-        </div>
-        {device.expires && <small>Expires <time data-expiry datetime={device.expires}>{device.expires}</time></small>}
-      </li>
-    ))}
+    {devices.map(device => {
+      const [browser, platform] = device.label.split(" on ");
+      const mobile = platform === "iPhone" || platform === "Android" || platform === "iPad";
+      return (
+        <li>
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            {mobile ? <>
+              <rect x={platform === "iPad" ? 4 : 6} y="2" width={platform === "iPad" ? 16 : 12} height="20" rx="2.5" />
+              <path d="M11 19h2" />
+            </> : <>
+              <rect x="3" y="4" width="18" height="13" rx="2" />
+              <path d="M1 20h22" />
+            </>}
+          </svg>
+          <div>
+            <strong>{platform ?? browser}</strong>
+            {device.current && <span>This device</span>}
+            {platform && <small>{browser}</small>}
+            {device.network && <small>{device.network}</small>}
+            {device.expires && <small>Expires <time data-expiry datetime={device.expires}>{device.expires}</time></small>}
+          </div>
+          <form method="post" action={device.current ? "/api/github" : "/api/session"}>
+            {!device.current && <input type="hidden" name="session" value={device.id} />}
+            <Button type="submit" variant="quiet" aria-label={"Log out " + (device.current ? "this device" : device.label)}>Log out</Button>
+          </form>
+        </li>
+      );
+    })}
   </ul>
 </section>
 <script>
@@ -24,8 +47,9 @@ const { devices } = Astro.props;
 <style>
   h2 { font-size: 1.3rem; margin: 0; }
   ul { list-style: none; padding: 0; }
-  li, div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .8rem; }
-  li { justify-content: space-between; padding: 1rem 0; border-top: 1px solid #333; }
-  span { color: #82dcb0; font-size: .85rem; }
-  small { color: #bcbcbc; }
+  li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(.5rem, 3vw, 1rem); padding: 1rem 0; border-top: 1px solid #333; }
+  svg { color: #ccc; }
+  span { display: inline-block; margin-left: .6rem; color: #82dcb0; font-size: .85rem; }
+  small { overflow-wrap: anywhere; display: block; margin-top: .2rem; color: #bcbcbc; }
+  form :global(button) { color: #ffa8a1; }
 </style>

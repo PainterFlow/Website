@@ -33,6 +33,8 @@ const { title, description, article = false, buttons } = Astro.props;
       </slot>
       {Astro.slots.has("default") && <div class="page-content"><slot /></div>}
     </main>
+    {!/^\/(admin|dashboard|posts\/drafts|404|embed-tests)(\/|$)/.test(Astro.url.pathname) &&
+      <img hidden width="1" height="1" alt="" src="/api/view" />}
     <script>
       import { startVideoControls } from "../video-controls";
 

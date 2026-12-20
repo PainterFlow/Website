@@ -103,10 +103,10 @@ function animatedClose(dialog: HTMLDialogElement) {
 
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    if (!dialog.inert) void close();
+    if (event.target === dialog && !dialog.inert) void close();
   });
   dialog.addEventListener("submit", event => {
-    if (!(event.target instanceof HTMLFormElement) || event.target.method !== "dialog") return;
+    if (!(event.target instanceof HTMLFormElement) || event.target.method !== "dialog" || event.target.closest("dialog") !== dialog) return;
     event.preventDefault();
     void close(event.submitter instanceof HTMLButtonElement ? event.submitter.value : "");
   });
@@ -114,6 +114,8 @@ function animatedClose(dialog: HTMLDialogElement) {
 }
 
 export function initEditor(root: HTMLElement) {
+  const composer = root.closest("dialog");
+  if (composer) animatedClose(composer);
   const field = (id: string) => root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("#" + id)!;
   const picker = root.querySelector<HTMLInputElement>("#file")!;
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
