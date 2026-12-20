@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:dashboard": "node scripts/editor.mjs --dashboard",
     "dev:editor": "node scripts/editor.mjs",
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev --host localhost --port 3000 --strictPort",
     "build": "astro build",

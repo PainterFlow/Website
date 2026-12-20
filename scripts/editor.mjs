@@ -14,13 +14,35 @@ await db.exec(await readFile(new URL("../db/005-post-redirects.sql", import.meta
 await db.exec(await readFile(new URL("../db/006-post-alignment.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/007-session-device.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/008-traffic.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/009-daily-traffic.sql", import.meta.url), "utf8"));
+const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
 await db.query("INSERT INTO editor_sessions VALUES ($1, 1, 'infinity')", [hash]);
 
+if (dashboard) {
+  await db.exec(`
+    UPDATE editor_sessions SET device = 'Firefox 162.0 on Windows', ip = '192.0.2.10', location = 'Berlin, Germany';
+    INSERT INTO editor_sessions (token_hash, github_id, expires_at, device, ip, location) VALUES
+      ('tablet', 1, now() + interval '9 hours', 'Chrome 159 on iPad', '2001:db8::10', 'Frankfurt, Germany'),
+      ('phone', 1, now() + interval '2 hours', 'Safari 26 on iPhone', '192.0.2.12', 'Paris, France');
+  `);
+  if (!process.argv.includes("--empty")) {
+    await db.exec(`
+      INSERT INTO daily_traffic
+      SELECT (now() AT TIME ZONE 'UTC')::date - n, bot,
+        CASE WHEN n = 4 THEN 0 WHEN bot THEN 5 + n * 13 % 47 ELSE 70 + n * 67 % 170 END
+      FROM generate_series(0, 364) n CROSS JOIN (VALUES (true), (false)) flags(bot);
+      DELETE FROM site_traffic;
+      INSERT INTO site_traffic SELECT bot, sum(hits) FROM daily_traffic GROUP BY bot;
+    `);
+  }
+}
+
 const socket = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 5 });
 await socket.start();
-const host = "localhost:3001";
+const port = dashboard ? 3002 : 3001;
+const host = "localhost:" + port;
 Object.assign(process.env, {
   DATABASE_URL: "postgres://postgres:postgres@" + socket.getServerConn() + "/postgres",
   EDITOR_GITHUB_IDS: "1",
@@ -33,7 +55,7 @@ Object.assign(process.env, {
 
 // Inject a real session only in this process, without changing production authentication.
 await dev({
-  server: { host: "localhost", port: 3001 },
+  server: { host: "localhost", port },
   vite: {
     server: { strictPort: true },
     plugins: [{
@@ -51,4 +73,4 @@ await dev({
     }],
   },
 });
-console.log("Temporary editor at http://localhost:3001/admin/posts/ . Stopping the server clears all test data.");
+console.log("Temporary preview at http://" + host + (dashboard ? "/dashboard/" : "/admin/posts/"));

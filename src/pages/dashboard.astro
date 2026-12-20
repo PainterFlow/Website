@@ -3,6 +3,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Button from "../components/Button.astro";
+import TrafficChart from "../components/TrafficChart.astro";
+import { trafficHistory } from "../server/traffic";
 import Stats from "../components/Stats.astro";
 import DeviceList from "../components/DeviceList.astro";
 import CreatePost from "../components/CreatePost.astro";
@@ -35,6 +37,7 @@ const devices = sessions.map(row => ({
   label: row.device ?? (row.active ? deviceLabel(Astro.request.headers.get("user-agent") ?? "") : "Unknown device"),
   expires: row.expires?.toISOString() ?? null,
 }));
+const history = await trafficHistory();
 const traffic = await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
 const hits = (bot: boolean) => {
   const row = traffic.find(row => row.bot === bot);
@@ -52,6 +55,7 @@ const hits = (bot: boolean) => {
       { label: "Views", value: hits(false), color: "#82dcb0" },
       { label: "Bot views", value: hits(true), color: "#f0b575" },
     ]} />
+    {history && <TrafficChart rows={history} />}
     <DeviceList {devices} />
     <CreatePost />
   </section>

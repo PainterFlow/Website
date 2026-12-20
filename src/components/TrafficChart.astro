@@ -1,0 +1,97 @@
+---
+import IconButton from "./IconButton.astro";
+interface Props {
+  rows: { period: string; start: string; views: number; bots: number }[];
+}
+const { rows } = Astro.props;
+const periods = [
+  { unit: "day", label: "Daily" },
+  { unit: "week", label: "Weekly" },
+  { unit: "month", label: "Monthly" },
+];
+const number = (value: number) => value.toLocaleString("en-US");
+---
+<section data-traffic>
+  <header>
+    <h2>Traffic history</h2>
+    <div role="group" aria-label="Group traffic by">
+      {periods.map(({ unit, label }) => (
+        <IconButton label={label} aria-controls={"traffic-" + unit} aria-pressed={unit === "day"}>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="2.5" y="4" width="19" height="18" rx="3" />
+            <path d="M3 9h18M7 2v4M17 2v4" stroke-linecap="round" />
+            <text x="12" y="19" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="bold">{label[0]}</text>
+          </svg>
+        </IconButton>
+      ))}
+    </div>
+  </header>
+  <div class="legend"><span>Views</span><span>Bot views</span></div>
+  {periods.map(({ unit, label }) => {
+    const points = rows.filter(row => row.period === unit);
+    const peak = Math.max(...points.map(p => Math.max(p.views, p.bots)));
+    const dates = points.map(p => new Date(p.start + "T00:00:00Z").toLocaleDateString("en-US", {
+      month: "short", day: unit === "month" ? undefined : "numeric", year: "numeric", timeZone: "UTC",
+    }));
+    return (
+      <div id={"traffic-" + unit} hidden={unit !== "day"}>
+        <p>{label} traffic in UTC · {dates[0]} to today</p>
+        {peak === 0 ? <p>No views recorded for this period.</p> : <>
+          <div class="plot" aria-hidden="true">
+            <div class="axis"><span>{number(peak)}</span><span>0</span></div>
+            {points.map((point, index) => (
+              <div class="pair" title={dates[index] + " · " + number(point.views) + " views · " + number(point.bots) + " bot views"}>
+                <span style={{ height: point.views / peak * 100 + "%" }}></span>
+                <span style={{ height: point.bots / peak * 100 + "%" }}></span>
+              </div>
+            ))}
+          </div>
+          <div class="dates" aria-hidden="true">{[0, 5, 11].map(i => <span>{dates[i]}</span>)}</div>
+          <details>
+            <summary>View data</summary>
+            <table aria-label={label + " traffic in UTC"}>
+              <thead><tr><th>Period start</th><th>Views</th><th>Bot views</th></tr></thead>
+              <tbody>{points.map((point, i) => <tr>
+                <th scope="row">{dates[i]}</th><td>{number(point.views)}</td><td>{number(point.bots)}</td>
+              </tr>)}</tbody>
+            </table>
+          </details>
+        </>}
+      </div>
+    );
+  })}
+</section>
+<script>
+  for (const chart of document.querySelectorAll("[data-traffic]")) {
+    const controls = chart.querySelectorAll("button[aria-controls]");
+    for (const button of controls) {
+      button.addEventListener("click", () => {
+        for (const control of controls) {
+          control.setAttribute("aria-pressed", String(control === button));
+          document.getElementById(control.getAttribute("aria-controls")!)!.hidden = control !== button;
+        }
+      });
+    }
+  }
+</script>
+<style>
+  section { margin-bottom: 3rem; font-variant-numeric: tabular-nums; }
+  header, .dates { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  h2 { font-size: 1.3rem; margin: 0; }
+  [role="group"] { display: flex; gap: .25rem; }
+  .legend { display: flex; gap: 1.25rem; margin-top: .75rem; }
+  .legend span::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .4rem; border-radius: 50%; background: #82dcb0; }
+  .legend span + span::before { background: #f0b575; }
+  p, .dates, .axis { color: #bcbcbc; font-size: .88rem; }
+  .plot { height: 11rem; display: flex; margin-top: 1.5rem; }
+  .axis { display: flex; flex-direction: column; justify-content: space-between; padding-right: .55rem; }
+  .pair { flex: 1; display: flex; align-items: end; justify-content: center; gap: 5%; border-bottom: 1px solid #888; background: linear-gradient(#444 1px, transparent 1px) 0 0 / 100% 50%; }
+  .pair:hover { background-color: #292929; }
+  .pair span { width: 32%; max-width: 1rem; background: #82dcb0; border-radius: 3px 3px 0 0; }
+  .pair span + span { background: #f0b575; }
+  .dates { margin: .55rem 0 1rem; }
+  summary { cursor: pointer; }
+  table { width: 100%; margin-top: .75rem; border-collapse: collapse; }
+  th, td { padding: .5rem 0; text-align: right; border-bottom: 1px solid #333; }
+  th:first-child { text-align: left; }
+</style>
