@@ -1,0 +1,57 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+import StarHeader from "../components/StarHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Button from "../components/Button.astro";
+import Stats from "../components/Stats.astro";
+import DeviceList from "../components/DeviceList.astro";
+import CreatePost from "../components/CreatePost.astro";
+import { editor, hash, privateHeaders } from "../server/auth";
+import { db } from "../server/db";
+import { deviceLabel } from "../server/device";
+import { limited } from "../server/limit";
+
+export const prerender = false;
+const blocked = await limited(Astro.request, "read");
+if (blocked) return blocked;
+const user = await editor(Astro.cookies);
+if (!user) return new Response(null, {
+  status: 303, headers: { ...privateHeaders, Location: "/api/github?returnTo=/dashboard/" },
+});
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+
+const sql = db();
+const current = hash(Astro.cookies.get("editor")!.value);
+const sessions = await sql`SELECT token_hash = ${current} AS active,
+    to_jsonb(s)->>'device' AS device, CASE WHEN isfinite(expires_at) THEN expires_at END AS expires
+  FROM editor_sessions s WHERE github_id = ${user} AND expires_at > now()
+  ORDER BY active DESC, expires_at DESC`;
+const devices = sessions.map(row => ({
+  current: row.active,
+  label: row.device ?? (row.active ? deviceLabel(Astro.request.headers.get("user-agent") ?? "") : "Unknown device"),
+  expires: row.expires?.toISOString() ?? null,
+}));
+const [posts] = await sql`SELECT count(*) FILTER (WHERE NOT privat)::int AS published,
+    count(*) FILTER (WHERE privat)::int AS drafts FROM posts WHERE author_id = ${user}`;
+---
+<SiteLayout title="Dashboard">
+  <StarHeader slot="intro" title="Dashboard" shape="red blobface" />
+  <section class="dashboard">
+    <nav aria-label="Manage posts">
+      <Button href="/admin/posts/" variant="primary" aria-haspopup="dialog" aria-controls="create-post">New post</Button>
+      <Button href="/posts/" variant="quiet">All posts</Button>
+    </nav>
+    <Stats items={[
+      { label: "Published", value: posts.published },
+      { label: "Drafts", value: posts.drafts },
+      { label: "Sessions", value: devices.length },
+    ]} />
+    <DeviceList {devices} />
+    <CreatePost />
+  </section>
+  <SiteFooter />
+</SiteLayout>
+<style>
+  .dashboard { width: min(100%, 42rem); margin: clamp(2rem, 6vw, 4rem) auto; }
+  nav { display: flex; gap: .5rem; flex-wrap: wrap; }
+</style>

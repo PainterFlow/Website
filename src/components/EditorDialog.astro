@@ -39,6 +39,15 @@ const heading = id + "-title";
     border: 0;
     border-radius: .85rem;
   }
+  #create-post {
+    width: min(46rem, calc(100% - 2rem));
+    border: 1px solid #ffffff1a;
+    box-shadow: 0 16px 48px #0005;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #create-post[open] { animation: compose-in 260ms cubic-bezier(.2,.85,.3,1.1); }
+  }
+  @keyframes compose-in { from { opacity: 0; transform: scale(.9); } }
   dialog.wide { width: min(37rem, calc(100% - 2rem)); }
   header {
     position: sticky;

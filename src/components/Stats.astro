@@ -1,0 +1,15 @@
+---
+interface Props { items: { label: string; value: number }[] }
+const { items } = Astro.props;
+---
+<dl>
+  {items.map(({ label, value }) => (
+    <div><dt>{label}</dt><dd>{value.toLocaleString("en-US")}</dd></div>
+  ))}
+</dl>
+<style>
+  dl { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 2rem 0 3rem; }
+  div { flex: 1 1 5rem; }
+  dt { color: #bcbcbc; font-size: .95rem; }
+  dd { margin: .25rem 0 0; font-size: 2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+</style>

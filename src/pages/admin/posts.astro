@@ -1,15 +1,10 @@
 ---
 import { limited } from "../../server/limit";
-import { siMarkdown } from "simple-icons";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
-import MarkdownArticle from "../../components/MarkdownArticle.astro";
 import Button from "../../components/Button.astro";
-import ExpandableSearch from "../../components/ExpandableSearch.astro";
-import EditorDialog from "../../components/EditorDialog.astro";
-import Dropdown from "../../components/Dropdown.astro";
-import IconButton from "../../components/IconButton.astro";
+import PostEditor from "../../components/PostEditor.astro";
 import { editor, privateHeaders } from "../../server/auth";
 import { localEditor } from "../../server/db";
 import { findPost } from "../../server/posts";
@@ -22,196 +17,19 @@ const user = await editor(Astro.cookies);
 const slug = Astro.url.searchParams.get("edit");
 const post = user && slug ? await findPost(slug, "editor", false) : undefined;
 if (user && slug && !post) return new Response("Post not found", { status: 404, headers: privateHeaders });
-// Lift a single legacy alignment block into the editor setting. Keep mixed layouts intact.
-const lines = post?.body.split(/\r?\n/) ?? [];
-const marker = lines[0]?.match(/^> \[!(LEFT|CENTER|RIGHT)\]$/);
-const wrapped = marker && lines.length > 1 && lines.slice(1).every(line => line.startsWith(">"));
-const alignment = wrapped ? marker[1].toLowerCase() : post?.alignment ?? "left";
-const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join("\n") : post?.body;
 ---
 <SiteLayout title={post ? "Edit post" : "Write a post"}>
   <StarHeader slot="intro" title={post ? "Edit post" : "Write a post"} shape="red blobface" />
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
-    {!user ? <div class="sign-in"><Button href="/api/github" variant="primary">Sign in with GitHub</Button></div> : <>
-      <div id="editor" data-alignment={alignment} data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
-        <nav class="post-manager" aria-label="Manage posts">
-          <Button href="/admin/posts/" id="new-post" variant="quiet">New post</Button>
-          <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
-          {localEditor ? <span class="muted">Local editor</span> : <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>}
-        </nav>
-        <div class="actions">
-          <div class="tools" role="group" aria-label="Writing tools">
-            <IconButton id="attach" label="Manage attachments" aria-haspopup="dialog" aria-controls="attachment-dialog">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m20.5 11.5-8.3 8.3a5 5 0 0 1-7.1-7.1l9.1-9.1a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.4-8.4" />
-              </svg>
-            </IconButton>
-            <Dropdown id="alignment" label="Align post text">
-              <svg slot="trigger" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-                <path d="M2 4h16M2 8h10M2 12h16M2 16h10" />
-              </svg>
-              {["Left", "Center", "Right"].map((label, index) => (
-                <Button variant="quiet" value={label.toLowerCase()}>
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-                    <path d={`M2 4h16M${2 + index * 3} 8h10M2 12h16M${2 + index * 3} 16h10`} />
-                  </svg>
-                  {label}
-                </Button>
-              ))}
-            </Dropdown>
-            <IconButton id="toggle" label="Toggle Markdown preview" aria-pressed="false" aria-controls="summary summary-preview body preview">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d={siMarkdown.path} />
-              </svg>
-            </IconButton>
-            {post && <IconButton id="delete-post" label={post.privat ? "Delete draft" : "Delete post"}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7" />
-              </svg>
-            </IconButton>}
-          </div>
-          <div class="save-actions">
-            <Button id="draft">{post && !post.privat ? "Move to drafts" : "Save draft"}</Button>
-            <Button id="publish" variant="primary">{post && !post.privat ? "Update post" : "Publish"}</Button>
-          </div>
-        </div>
-        <output id="editor-status" aria-live="polite"></output>
-        <div class="tag-field"><textarea id="title" rows="1" placeholder="Title" aria-label="Title" maxlength="200">{post?.title}</textarea></div>
-        <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
-        <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
-        <div class="writing-area">
-          <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{body}</textarea></div>
-          <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
-        </div>
-        <EditorDialog id="attachment-dialog" title="Attachments" wide>
-          <div id="library">
-            <div class="file-row">
-              <ExpandableSearch id="filter-files" label="Search files" target="files" local />
-              <Button id="choose-file" variant="primary">Upload file</Button>
-            </div>
-            <div id="files" class="draft-list" aria-live="polite"></div>
-            <Button id="more-files" variant="quiet" hidden>Load more</Button>
-            <template id="file-template">
-              <div class="file-entry">
-                <Button variant="quiet" class="insert-file"><strong></strong><small></small></Button>
-                <Button variant="quiet" class="copy-file">Copy handle</Button>
-                <Button variant="quiet" class="edit-file">Edit</Button>
-                <Button variant="quiet" class="delete-file">Delete</Button>
-              </div>
-            </template>
-          </div>
-          <form id="upload" hidden>
-            <input type="file" id="file" hidden />
-            <div id="file-name" class="muted"></div>
-            <label for="attachment-mention">Handle</label>
-            <div class="text-field"><span aria-hidden="true">@</span><input id="attachment-mention" required pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}" maxlength="64" autocomplete="off" /></div>
-            <label for="alt">Description or download label</label>
-            <div class="text-field"><input id="alt" required maxlength="500" autocomplete="off" /></div>
-            <div class="save-actions">
-              <Button id="cancel-upload" variant="quiet">Cancel</Button>
-              <Button id="submit-upload" type="submit" variant="primary">Upload and insert</Button>
-            </div>
-          </form>
-          <output id="upload-status" aria-live="polite"></output>
-        </EditorDialog>
-        <EditorDialog id="drafts-dialog" title="Drafts">
-          <template id="draft-template"><Button href="/admin/posts/" variant="quiet" /></template>
-          <nav class="draft-list" aria-label="Your drafts and posts" aria-live="polite"></nav>
-          <Button id="more-posts" variant="quiet" hidden>Load more</Button>
-        </EditorDialog>
-        <EditorDialog id="confirm-dialog" title="Confirm changes">
-          <p id="confirm-message"></p>
-          <form method="dialog" class="save-actions">
-            <Button type="submit" variant="quiet" autofocus>Cancel</Button>
-            <Button type="submit" id="confirm-action" value="accept" variant="primary">Confirm</Button>
-          </form>
-        </EditorDialog>
-      </div>
-    </>}
+    {!user ? <div class="sign-in"><Button href="/api/github" variant="primary">Sign in with GitHub</Button></div> : <PostEditor {post} />}
   </section>
   <div class="editor-footer"><SiteFooter /></div>
 </SiteLayout>
-<script>
-  import { initEditor } from "../../editor";
-  const editor = document.querySelector<HTMLElement>("#editor");
-  if (editor) initEditor(editor);
-</script>
 <style>
   :global(html) { scrollbar-gutter: stable; }
   .post-editor { width: min(100%, 42rem); margin: clamp(1.75rem, 5vw, 3rem) auto 0; line-height: 1.5; }
   .sign-in { text-align: center; }
   .editor-footer { margin-top: clamp(2rem, 6vw, 4rem); }
-  .muted, #summary + :global(.tag-mirror) { color: #bcbcbc; }
-  p.muted { font-size: .9rem; }
-  textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
-  textarea:focus, #preview:focus { outline: none; }
-  textarea:focus::placeholder { color: #bcbcbc; }
-  textarea::placeholder { color: #999; opacity: 1; }
-  #title, #summary, #title + :global(.tag-mirror), #summary + :global(.tag-mirror) { padding: .35rem 0; min-width: 0; overflow-wrap: anywhere; }
-  #title, #title + :global(.tag-mirror) { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
-  #title, #summary, #body:not([hidden]) { display: block; field-sizing: content; overflow: hidden; resize: none; }
-  #summary { min-height: 3.7rem; }
-  .writing-area { margin-top: .75rem; }
-  .tag-field { position: relative; }
-  .tag-field:has(textarea[hidden]) { display: none; }
-  .tag-field :global(.tag-mirror) {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    overflow: hidden;
-  }
-  .tag-field :global(.tag-mirror span) { color: var(--accent); }
-  .tag-field textarea:has(+ :global(.tag-mirror)) { color: transparent; caret-color: #fafafa; }
-  #body, #preview, #body + :global(.tag-mirror) { min-height: 15rem; padding: .4rem 0; overflow-wrap: anywhere; }
-  #editor-status:not(:empty) { margin-bottom: .65rem; }
-  .actions, .tools, .save-actions, .post-manager, .file-row {
-    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
-  }
-  .actions { justify-content: space-between; margin-bottom: 1.15rem; }
-  .save-actions { justify-content: flex-end; }
-  .tools :global(#delete-post) { color: #ff6969; }
-  .tools :global(#delete-post:hover) { color: #d9b8b8; background: #533838; }
-  .tools :global(#delete-post:focus-visible) { color: #d9b8b8; background: #444; }
-  @media (max-width: 32rem) {
-    .actions > .save-actions { width: 100%; }
-    .actions > .save-actions :global(button) { flex: 1 1 max-content; }
-    .tools :global(button) { min-height: 44px; flex-basis: 44px; }
-  }
-  #files { margin-top: .85rem; }
-  .file-entry { display: flex; align-items: center; flex-wrap: wrap; padding: .5rem 0; border-top: 1px solid #333; }
-  .file-entry :global(.insert-file) {
-    display: block; flex: 1; min-width: 9rem; text-align: left;
-    color: inherit; overflow-wrap: anywhere;
-  }
-  .file-entry small { display: block; color: #bcbcbc; }
-  .file-entry :global(.site-button:not(.insert-file)) { font-size: .88rem; padding-inline: .55rem; }
-  .file-entry :global(.delete-file) { color: #ff9a94; }
-  @media (max-width: 34rem) { .file-entry :global(.insert-file) { flex-basis: 100%; } }
-  output { display: block; color: #ffb1a9; overflow-wrap: anywhere; }
-  output:not(:empty) { padding-top: .65rem; }
-  .post-manager { margin-bottom: .5rem; overflow-wrap: anywhere; }
-  .post-manager form { margin-left: auto; }
-  :global(#more-posts), :global(#more-files) { margin-top: .75rem; }
-  :global(#editor button[hidden]) { display: none; }
-  .draft-list :global(a) {
-    width: 100%; justify-content: flex-start; color: inherit; line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  .draft-list :global(a + a) { margin-top: .25rem; }
-  .draft-list :global(a[aria-current]) { text-decoration: underline; text-underline-offset: .35em; }
-  .draft-list :global(h3) { margin: 1rem .85rem .35rem; font-size: .95rem; color: #bcbcbc; }
-  #upload label { display: block; margin: 1rem 0 .35rem; font-size: .9rem; color: #bcbcbc; }
-  .file-row { justify-content: space-between; }
-  #upload .text-field {
-    padding-inline: .8rem; gap: .25rem; --field-background: #171717;
-  }
-  #upload .text-field:focus-within { background: #303030; }
-  #upload .text-field span { color: #a3a3a3; }
-  #confirm-message { margin: 0; color: #d3d3d3; }
-  #upload .save-actions, #confirm-message + .save-actions { margin-top: 1.1rem; }
-  #file-name { flex: 1; min-width: 8ch; overflow-wrap: anywhere; font-size: .9rem; }
-  [hidden] { display: none; }
+  .muted { color: #bcbcbc; font-size: .9rem; }
 </style>

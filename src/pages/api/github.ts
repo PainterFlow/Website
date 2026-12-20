@@ -1,3 +1,4 @@
+import { deviceLabel } from "../../server/device";
 import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { allowed, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
@@ -54,7 +55,17 @@ export const GET: APIRoute = async ({ cookies, url, request }) => {
   if (account.login !== "PainterFlow" || !allowed(id)) return denied();
 
   const token = nonce();
-  await db()`INSERT INTO editor_sessions VALUES (${hash(token)}, ${id}, now() + interval '12 hours')`;
+  const sql = db();
+  // Keep login available during the rollout of migration 007.
+  const [schema] = await sql`SELECT EXISTS (SELECT FROM pg_attribute
+    WHERE attrelid = 'editor_sessions'::regclass AND attname = 'device' AND NOT attisdropped) AS ready`;
+  const session = {
+    token_hash: hash(token), github_id: id, expires_at: new Date(Date.now() + 43200000),
+    ...(schema.ready && { device: deviceLabel(request.headers.get("user-agent") ?? "") }),
+  };
+  await sql`INSERT INTO editor_sessions ${sql(session)}`;
+  const previous = cookies.get("editor")?.value;
+  if (previous) await sql`DELETE FROM editor_sessions WHERE token_hash = ${hash(previous)}`;
   cookies.set("editor-present", "1", { ...cookie, httpOnly: false, maxAge: 43200 });
   cookies.set("editor", token, { ...cookie, maxAge: 43200 });
   return redirect(destination(path.join(".")));

@@ -8,6 +8,7 @@ const { home = false, post = false } = Astro.props;
     <a href={home ? "#top" : "/"}>PainterFlow11 {home && <Arrow direction="up" />}</a>
     {post && <a href="/posts/">All posts <Arrow direction="right" /></a>}
   </div>
+  <a href="/dashboard/" hidden>Dashboard</a>
   <form action="/api/github" method="get" data-editor-session>
     <input type="hidden" name="returnTo" value={Astro.url.pathname} />
     <button type="submit">Sign in</button>
@@ -19,6 +20,7 @@ const { home = false, post = false } = Astro.props;
 
 <script>
   for (const form of document.querySelectorAll<HTMLFormElement>("[data-editor-session]")) {
+    const dashboard = form.previousElementSibling as HTMLAnchorElement;
     const button = form.querySelector("button")!;
     form.addEventListener("formdata", event => {
       if (form.method === "get") {
@@ -26,12 +28,14 @@ const { home = false, post = false } = Astro.props;
       }
     });
     async function updateSession() {
+      dashboard.hidden = true;
       form.method = "get";
       button.textContent = "Sign in";
       if (!document.cookie.split("; ").includes("editor-present=1") && !import.meta.env.DEV) return;
       const response = await fetch("/api/session").catch(() => null);
       if (!response?.ok) return;
       const { signedIn } = await response.json();
+      dashboard.hidden = !signedIn;
       form.method = signedIn ? "post" : "get";
       button.textContent = signedIn ? "Sign out" : "Sign in";
     }
@@ -55,6 +59,7 @@ const { home = false, post = false } = Astro.props;
 
   form { display: flex; margin: 0; }
   button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  a[hidden] { display: none; }
   a, button {
     display: inline-flex;
     align-items: center;

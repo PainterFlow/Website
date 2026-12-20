@@ -1,0 +1,31 @@
+---
+interface Props { devices: { label: string; current: boolean; expires: string | null }[] }
+const { devices } = Astro.props;
+---
+<section>
+  <h2>Signed-in devices</h2>
+  <ul>
+    {devices.map(device => (
+      <li>
+        <div>
+          <strong>{device.label}</strong>
+          {device.current && <span>This session</span>}
+        </div>
+        {device.expires && <small>Expires <time data-expiry datetime={device.expires}>{device.expires}</time></small>}
+      </li>
+    ))}
+  </ul>
+</section>
+<script>
+  for (const time of document.querySelectorAll<HTMLTimeElement>("time[data-expiry]")) {
+    time.textContent = new Date(time.dateTime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  }
+</script>
+<style>
+  h2 { font-size: 1.3rem; margin: 0; }
+  ul { list-style: none; padding: 0; }
+  li, div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .8rem; }
+  li { justify-content: space-between; padding: 1rem 0; border-top: 1px solid #333; }
+  span { color: #82dcb0; font-size: .85rem; }
+  small { color: #bcbcbc; }
+</style>

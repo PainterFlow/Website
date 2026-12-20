@@ -12,6 +12,7 @@ await db.exec(await readFile(new URL("../db/003-search-and-limits.sql", import.m
 await db.exec(await readFile(new URL("../db/004-attachment-library.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/005-post-redirects.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/006-post-alignment.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/007-session-device.sql", import.meta.url), "utf8"));
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
 await db.query("INSERT INTO editor_sessions VALUES ($1, 1, 'infinity')", [hash]);

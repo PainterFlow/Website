@@ -1,4 +1,5 @@
 ---
+import CreatePost from "../../components/CreatePost.astro";
 import Button from "../../components/Button.astro";
 import ExpandableSearch from "../../components/ExpandableSearch.astro";
 import PostResults from "../../components/PostResults.astro";
@@ -17,7 +18,7 @@ const { query, canEdit } = search;
     <ExpandableSearch slot="left" value={query} />
     <Fragment slot="right">
       {canEdit && (
-        <Button href="/admin/posts/" variant="quiet" iconOnly aria-label="New post" title="New post">
+        <Button href="/admin/posts/" variant="quiet" iconOnly aria-controls="create-post" aria-haspopup="dialog" aria-label="New post" title="New post">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -26,6 +27,7 @@ const { query, canEdit } = search;
     </Fragment>
   </StarHeader>
   <PostResults {...search} />
+  {canEdit && <CreatePost />}
   <SiteFooter />
 </SiteLayout>
 <style>
