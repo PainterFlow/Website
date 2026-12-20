@@ -31,12 +31,20 @@ const number = (value: number) => value.toLocaleString("en-US");
     const x = (i: number) => points.length === 1 ? 300 : i * 600 / (points.length - 1);
     const y = (value: number) => 180 - value * 45 / step;
     const series = ["views", "bots"] as const;
-    const monthly = label === "All time" || label === "This year";
+    const weekly = label === "All time" || label === "This year";
     const format = new Intl.DateTimeFormat("en-US", {
       timeZone: "UTC", ...(label === "Today" ? { hour: "numeric" }
-        : monthly ? { month: "short", year: "numeric" } : { month: "short", day: "numeric" }),
+        : weekly ? { month: "short", day: "numeric", year: "2-digit" } : { month: "short", day: "numeric" }),
     });
     const dates = points.map(p => format.format(new Date(p.stamp)));
+    const detail = new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
+      ...(label === "Today" && { hour: "numeric", minute: "2-digit" }),
+    });
+    const samples = points.map(p => ({
+      date: detail.formatRange(new Date(p.stamp), new Date(p.end)) + " UTC",
+      views: number(p.views), bots: number(p.bots),
+    }));
     const ticks = points.length < 4 ? points.map((_, i) => i) : [0, Math.floor(points.length / 2), points.length - 1];
     return (
       <div id={"range-" + index} hidden={index !== 0}>
@@ -47,7 +55,7 @@ const number = (value: number) => value.toLocaleString("en-US");
           </div>
           <p>Top country <strong>{flag && <span class="flag" aria-hidden="true" set:html={flag} />}{country ?? "Unavailable"}</strong></p>
           {peak === 0 ? <p>No views recorded for this period.</p> : <>
-            <div class="plot" role="img" aria-label={points.map((p, i) => dates[i] + ", " + p.views + " views, " + p.bots + " bot views").join(". ")}>
+            <div class="plot">
               <div class="axis">{[4, 3, 2, 1, 0].map(n => <span>{number(n * step)}</span>)}</div>
               <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
                 {[0, 45, 90, 135, 180].map(height => (
@@ -61,6 +69,13 @@ const number = (value: number) => value.toLocaleString("en-US");
               {points.length === 1 && series.map(key => (
                 <span class:list={["dot", key]} style={{ top: (y(points[0][key]) / 180 * 100) + "%" }}></span>
               ))}
+              <div class="tracker" data-samples={JSON.stringify(samples)} tabindex="0" role="slider"
+                aria-label={label + " traffic"} aria-valuemin="0" aria-valuemax={points.length - 1} aria-valuenow="0">
+                <div class="guide" hidden></div>
+                <div class="tooltip" hidden aria-hidden="true">
+                  <b></b><span class="views"></span><span class="bots"></span>
+                </div>
+              </div>
               <div class="dates">{ticks.map(i => <span>{dates[i]}{label === "Today" && " UTC"}</span>)}</div>
             </div>
           </>}
@@ -71,6 +86,53 @@ const number = (value: number) => value.toLocaleString("en-US");
 </section>
 <script>
   for (const chart of document.querySelectorAll("[data-traffic]")) {
+    for (const tracker of chart.querySelectorAll<HTMLElement>(".tracker")) {
+      const samples: { date: string; views: string; bots: string }[] = JSON.parse(tracker.dataset.samples!);
+      const guide = tracker.querySelector<HTMLElement>(".guide")!;
+      const tip = tracker.querySelector<HTMLElement>(".tooltip")!;
+      const last = samples.length - 1;
+      let index = 0;
+      function hide() {
+        guide.hidden = tip.hidden = true;
+      }
+      function show(i: number) {
+        index = Math.max(0, Math.min(last, i));
+        const { date, views, bots } = samples[index];
+        tracker.setAttribute("aria-valuenow", String(index));
+        tracker.setAttribute("aria-valuetext", date + ", " + views + " views, " + bots + " bot views");
+        tip.querySelector("b")!.textContent = date;
+        tip.querySelector(".views")!.textContent = "Views " + views;
+        tip.querySelector(".bots")!.textContent = "Bot views " + bots;
+        const ratio = last ? index / last : .5;
+        guide.style.left = ratio * 100 + "%";
+        guide.hidden = tip.hidden = false;
+        const x = ratio * tracker.clientWidth;
+        const width = tip.offsetWidth;
+        const left = ratio < .5 ? x + 10 : x - width - 10;
+        tip.style.left = Math.max(0, Math.min(left, tracker.clientWidth - width)) + "px";
+      }
+      function track(event: PointerEvent) {
+        const rect = tracker.getBoundingClientRect();
+        show(Math.round((event.clientX - rect.left) / rect.width * last));
+      }
+      tracker.onpointermove = track;
+      tracker.onpointerdown = track;
+      tracker.onpointerleave = event => { if (event.pointerType !== "touch") hide(); };
+      tracker.onpointercancel = hide;
+      tracker.onblur = hide;
+      tracker.onfocus = () => { if (tracker.matches(":focus-visible")) show(index); };
+      tracker.onkeydown = event => {
+        if (event.key === "Escape") return hide();
+        const keys: Record<string, number> = {
+          ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1,
+          Home: 0, End: last,
+        };
+        if (Object.hasOwn(keys, event.key)) {
+          event.preventDefault();
+          show(keys[event.key]);
+        }
+      };
+    }
     const controls = chart.querySelectorAll<HTMLButtonElement>("#traffic-range-options button");
     for (const button of controls) {
       button.addEventListener("click", () => {
@@ -102,8 +164,16 @@ const number = (value: number) => value.toLocaleString("en-US");
     grid-template-rows: 12rem auto;
     gap: .9rem .75rem;
     margin-top: 1.75rem;
-    pointer-events: none;
   }
+  .tracker { grid-area: 1 / 2; position: relative; touch-action: pan-y; cursor: crosshair; }
+  .guide { position: absolute; inset-block: 0; width: 1px; background: #ddd; pointer-events: none; }
+  .tooltip {
+    position: absolute; top: .25rem; width: min(12rem, 100%); pointer-events: none;
+    padding: .6rem .8rem; border: 1px solid #444; background: #202020f5;
+    border-radius: .6rem; font-size: .88rem; line-height: 1.5;
+  }
+  .tooltip span { display: block; color: #82dcb0; }
+  .tooltip .bots { color: #f0b575; }
   .axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; line-height: 0; }
   .plot svg { width: 100%; height: 100%; overflow: visible; grid-area: 1 / 2; }
   polyline { stroke: #82dcb0; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }

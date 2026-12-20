@@ -7,7 +7,7 @@ export async function trafficHistory() {
   const hourly = await hasHourlyTraffic();
 
   // All ranges use UTC and an exclusive upper bound. Weeks start on Monday.
-  const rows = await sql<{ label: string; stamp: string; views: number; bots: number; country: string | null }[]>`
+  const rows = await sql<{ label: string; stamp: string; end: string; views: number; bots: number; country: string | null }[]>`
     WITH clock AS (
       SELECT now() AT TIME ZONE 'UTC' AS current_hour
     ), dates AS (
@@ -22,9 +22,8 @@ export async function trafficHistory() {
         (3, 'Today', today, latest, interval '1 hour'),
         (4, 'This month', month_start, today, interval '1 day'),
         (5, 'Last month', month_start - interval '1 month', month_start - interval '1 day', interval '1 day'),
-        (6, 'This year', year_start, month_start, interval '1 month'),
-        (7, 'All time', coalesce((SELECT date_trunc('month', min(day)::timestamp) FROM daily_traffic), month_start),
-          month_start, interval '1 month')
+        (6, 'This year', year_start, today, interval '1 day'),
+        (7, 'All time', coalesce((SELECT min(day)::timestamp FROM daily_traffic), today), today, interval '1 day')
       ) r(id, label, first, last, step)
     ), buckets AS (
       SELECT id, label, step, generate_series(first, last, step) AS stamp FROM ranges
@@ -43,11 +42,13 @@ export async function trafficHistory() {
       SELECT id, label, stamp, bot, hits FROM buckets LEFT JOIN hourly
         ON hour_utc = stamp WHERE step = interval '1 hour'
     )
-    SELECT label, to_char(stamp, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS stamp, country,
+    SELECT label, to_char(min(stamp), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS stamp,
+      to_char(max(stamp), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end, country,
       coalesce(sum(hits) FILTER (WHERE NOT bot), 0)::float8 AS views,
       coalesce(sum(hits) FILTER (WHERE bot), 0)::float8 AS bots
     FROM series LEFT JOIN countries USING (id)
-    GROUP BY id, label, stamp, country ORDER BY id, stamp`;
+    GROUP BY id, label, country, CASE WHEN id IN (6, 7) THEN date_trunc('week', stamp) ELSE stamp END
+    ORDER BY id, min(stamp)`;
 
   const names = new Intl.DisplayNames(["en"], { type: "region" });
   return Array.from(new Set(rows.map(row => row.label)), label => {
