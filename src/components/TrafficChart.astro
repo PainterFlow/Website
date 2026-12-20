@@ -42,7 +42,7 @@ const number = (value: number) => value.toLocaleString("en-US");
       ...(label === "Today" && { hour: "numeric", minute: "2-digit" }),
     });
     const samples = points.map(p => ({
-      date: detail.formatRange(new Date(p.stamp), new Date(p.end)) + " UTC",
+      date: detail.formatRange(new Date(p.stamp), new Date(p.end)),
       views: number(p.views), bots: number(p.bots),
     }));
     const ticks = points.length < 4 ? points.map((_, i) => i) : [0, Math.floor(points.length / 2), points.length - 1];
@@ -53,7 +53,7 @@ const number = (value: number) => value.toLocaleString("en-US");
             <span>Views {number(points.reduce((sum, p) => sum + p.views, 0))}</span>
             <span>Bot views {number(points.reduce((sum, p) => sum + p.bots, 0))}</span>
           </div>
-          <p>Top country <strong>{flag && <span class="flag" aria-hidden="true" set:html={flag} />}{country ?? "Unavailable"}</strong></p>
+          <p>Top country: <strong>{flag && <span class="flag" aria-hidden="true" set:html={flag} />}{country ?? "Unavailable"}</strong></p>
           {peak === 0 ? <p>No views recorded for this period.</p> : <>
             <div class="plot">
               <div class="axis">{[4, 3, 2, 1, 0].map(n => <span>{number(n * step)}</span>)}</div>
@@ -71,12 +71,12 @@ const number = (value: number) => value.toLocaleString("en-US");
               ))}
               <div class="tracker" data-samples={JSON.stringify(samples)} tabindex="0" role="slider"
                 aria-label={label + " traffic"} aria-valuemin="0" aria-valuemax={points.length - 1} aria-valuenow="0">
-                <div class="guide" hidden></div>
-                <div class="tooltip" hidden aria-hidden="true">
+                <div class="guide"></div>
+                <div class="tooltip" aria-hidden="true">
                   <b></b><span class="views"></span><span class="bots"></span>
                 </div>
               </div>
-              <div class="dates">{ticks.map(i => <span>{dates[i]}{label === "Today" && " UTC"}</span>)}</div>
+              <div class="dates">{ticks.map(i => <span>{dates[i]}</span>)}</div>
             </div>
           </>}
         </>}
@@ -88,32 +88,30 @@ const number = (value: number) => value.toLocaleString("en-US");
   for (const chart of document.querySelectorAll("[data-traffic]")) {
     for (const tracker of chart.querySelectorAll<HTMLElement>(".tracker")) {
       const samples: { date: string; views: string; bots: string }[] = JSON.parse(tracker.dataset.samples!);
-      const guide = tracker.querySelector<HTMLElement>(".guide")!;
       const tip = tracker.querySelector<HTMLElement>(".tooltip")!;
       const last = samples.length - 1;
       let index = 0;
       function hide() {
-        guide.hidden = tip.hidden = true;
+        tracker.classList.remove("active");
       }
-      function show(i: number) {
+      function show(i: number, position?: number) {
         index = Math.max(0, Math.min(last, i));
+        const ratio = position ?? (last ? index / last : .5);
+        tracker.style.setProperty("--cursor", ratio * 100 + "%");
+        tracker.classList.toggle("right-half", ratio >= .5);
+        tracker.classList.add("active");
+        if (tracker.getAttribute("aria-valuenow") === String(index) && tracker.hasAttribute("aria-valuetext")) return;
         const { date, views, bots } = samples[index];
         tracker.setAttribute("aria-valuenow", String(index));
         tracker.setAttribute("aria-valuetext", date + ", " + views + " views, " + bots + " bot views");
         tip.querySelector("b")!.textContent = date;
         tip.querySelector(".views")!.textContent = "Views " + views;
         tip.querySelector(".bots")!.textContent = "Bot views " + bots;
-        const ratio = last ? index / last : .5;
-        guide.style.left = ratio * 100 + "%";
-        guide.hidden = tip.hidden = false;
-        const x = ratio * tracker.clientWidth;
-        const width = tip.offsetWidth;
-        const left = ratio < .5 ? x + 10 : x - width - 10;
-        tip.style.left = Math.max(0, Math.min(left, tracker.clientWidth - width)) + "px";
       }
       function track(event: PointerEvent) {
         const rect = tracker.getBoundingClientRect();
-        show(Math.round((event.clientX - rect.left) / rect.width * last));
+        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        show(Math.round(ratio * last), ratio);
       }
       tracker.onpointermove = track;
       tracker.onpointerdown = track;
@@ -166,12 +164,19 @@ const number = (value: number) => value.toLocaleString("en-US");
     margin-top: 1.75rem;
   }
   .tracker { grid-area: 1 / 2; position: relative; touch-action: pan-y; cursor: crosshair; }
-  .guide { position: absolute; inset-block: 0; width: 1px; background: #ddd; pointer-events: none; }
-  .tooltip {
-    position: absolute; top: .25rem; width: min(12rem, 100%); pointer-events: none;
-    padding: .6rem .8rem; border: 1px solid #444; background: #202020f5;
-    border-radius: .6rem; font-size: .88rem; line-height: 1.5;
+  .guide, .tooltip { opacity: 0; }
+  .tracker.active :is(.guide, .tooltip) { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .guide, .tooltip { transition: opacity 140ms ease; }
   }
+  .guide { left: var(--cursor, 0%); position: absolute; inset-block: 0; width: 1px; background: #ddd; pointer-events: none; }
+  .tooltip {
+    position: absolute; top: .25rem; --width: min(10.5rem, 100%);
+    width: var(--width); left: min(calc(var(--cursor, 0%) + 8px), 100% - var(--width)); pointer-events: none;
+    padding: .4rem .6rem; border: 1px solid #444; background: #202020f5;
+    border-radius: .5rem; font-size: .8rem; line-height: 1.4;
+  }
+  .right-half .tooltip { left: max(0px, var(--cursor) - var(--width) - 8px); }
   .tooltip span { display: block; color: #82dcb0; }
   .tooltip .bots { color: #f0b575; }
   .axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; line-height: 0; }

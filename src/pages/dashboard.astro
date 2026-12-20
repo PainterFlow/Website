@@ -2,12 +2,10 @@
 import SiteLayout from "../layouts/SiteLayout.astro";
 import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import Button from "../components/Button.astro";
 import TrafficChart from "../components/TrafficChart.astro";
 import { trafficHistory } from "../server/traffic";
 import Stats from "../components/Stats.astro";
 import DeviceList from "../components/DeviceList.astro";
-import CreatePost from "../components/CreatePost.astro";
 import { editor, hash, privateHeaders } from "../server/auth";
 import { db, hasTraffic } from "../server/db";
 import { deviceLabel } from "../server/device";
@@ -47,21 +45,15 @@ const hits = (bot: boolean) => {
 <SiteLayout title="Dashboard">
   <StarHeader slot="intro" title="Dashboard" shape="red blobface" />
   <section class="dashboard">
-    <nav aria-label="Manage posts">
-      <Button href="/admin/posts/" variant="primary" aria-haspopup="dialog" aria-controls="create-post">New post</Button>
-      <Button href="/posts/" variant="quiet">All posts</Button>
-    </nav>
     <Stats items={[
       { label: "Views", value: hits(false), color: "#82dcb0" },
       { label: "Bot views", value: hits(true), color: "#f0b575" },
     ]} />
     {history && <TrafficChart periods={history} />}
     <DeviceList {devices} />
-    <CreatePost />
   </section>
   <SiteFooter />
 </SiteLayout>
 <style>
   .dashboard { width: min(100%, 42rem); margin: clamp(2rem, 6vw, 4rem) auto; }
-  nav { display: flex; gap: .5rem; flex-wrap: wrap; }
 </style>
