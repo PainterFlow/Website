@@ -18,7 +18,15 @@ const { id, label, align } = Astro.props;
 
 <script>
   class SiteDropdown extends HTMLElement {
+    private events?: AbortController;
+
+    disconnectedCallback() {
+      this.events?.abort();
+    }
+
     connectedCallback() {
+      this.events = new AbortController();
+      const { signal } = this.events;
       const trigger = this.querySelector("button")!;
       const panel = this.querySelector("div")!;
       const choices = Array.from(panel.querySelectorAll("button"));
@@ -34,9 +42,12 @@ const { id, label, align } = Astro.props;
       panel.onclick = event => {
         if (event.target instanceof Element && event.target.closest("button")) show(false);
       };
-      this.onfocusout = event => {
+      document.addEventListener("pointerdown", event => {
+        if (!panel.inert && !event.composedPath().includes(this)) show(false);
+      }, { capture: true, signal });
+      this.addEventListener("focusout", event => {
         if (!this.contains(event.relatedTarget as Node | null)) show(false);
-      };
+      }, { signal });
       this.onkeydown = event => {
         if (event.key === "Escape") {
           show(false);
