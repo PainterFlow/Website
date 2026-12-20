@@ -55,7 +55,7 @@ const hits = (bot: boolean) => {
       { label: "Views", value: hits(false), color: "#82dcb0" },
       { label: "Bot views", value: hits(true), color: "#f0b575" },
     ]} />
-    {history && <TrafficChart rows={history} />}
+    {history && <TrafficChart periods={history} />}
     <DeviceList {devices} />
     <CreatePost />
   </section>

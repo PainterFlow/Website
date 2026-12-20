@@ -1,8 +1,8 @@
 ---
 import Button from "./Button.astro";
 
-interface Props { id: string; label: string }
-const { id, label } = Astro.props;
+interface Props { id: string; label: string; align?: "left" | "right" }
+const { id, label, align } = Astro.props;
 ---
 <site-dropdown {id}>
   <Button variant="quiet" aria-expanded="false" aria-controls={id + "-options"} aria-label={label} title={label}>
@@ -11,7 +11,7 @@ const { id, label } = Astro.props;
       <path d="M2 4l3 3 3-3" />
     </svg>
   </Button>
-  <div id={id + "-options"} role="group" aria-label={label} inert>
+  <div class:list={{ right: align === "right" }} id={id + "-options"} role="group" aria-label={label} inert>
     <slot />
   </div>
 </site-dropdown>
@@ -63,6 +63,7 @@ const { id, label } = Astro.props;
     min-width: 9rem; padding: .3rem; background: #191919;
     border: 1px solid #333; border-radius: .85rem;
   }
+  div.right { left: auto; right: 0; }
   div[inert] { opacity: 0; visibility: hidden; transform: translateY(-.3rem); pointer-events: none; }
   site-dropdown > div > :global(button.site-button) {
     width: 100%;

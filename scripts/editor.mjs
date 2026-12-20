@@ -15,6 +15,7 @@ await db.exec(await readFile(new URL("../db/006-post-alignment.sql", import.meta
 await db.exec(await readFile(new URL("../db/007-session-device.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/008-traffic.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/009-daily-traffic.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/010-hourly-traffic.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
@@ -33,6 +34,15 @@ if (dashboard) {
       SELECT (now() AT TIME ZONE 'UTC')::date - n, bot,
         CASE WHEN n = 4 THEN 0 WHEN bot THEN 5 + n * 13 % 47 ELSE 70 + n * 67 % 170 END
       FROM generate_series(0, 364) n CROSS JOIN (VALUES (true), (false)) flags(bot);
+      INSERT INTO hourly_traffic
+      SELECT day + h * interval '1 hour', bot,
+        CASE WHEN bot THEN '' WHEN day = (now() AT TIME ZONE 'UTC')::date THEN 'DE'
+          WHEN extract(week FROM day)::int % 2 = 0 THEN 'FR' ELSE 'US' END,
+        hits / hours + CASE WHEN h < hits % hours THEN 1 ELSE 0 END
+      FROM daily_traffic
+      CROSS JOIN LATERAL (SELECT CASE WHEN day = (now() AT TIME ZONE 'UTC')::date
+        THEN extract(hour FROM now() AT TIME ZONE 'UTC')::int + 1 ELSE 24 END AS hours) span
+      CROSS JOIN LATERAL generate_series(0, hours - 1) h;
       DELETE FROM site_traffic;
       INSERT INTO site_traffic SELECT bot, sum(hits) FROM daily_traffic GROUP BY bot;
     `);

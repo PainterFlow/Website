@@ -43,7 +43,6 @@ const { devices } = Astro.props;
   img { align-self: start; }
   span { display: inline-block; margin-left: .6rem; color: #82dcb0; font-size: .85rem; }
   small { overflow-wrap: anywhere; display: block; margin-top: .2rem; color: #bcbcbc; }
-  form :global(button.site-button) { background: #482222; color: #ff8989; }
-  form :global(button.site-button:is(:hover, :focus-visible)) { background: #752727; color: #fff; }
-  form :global(button.site-button:focus-visible) { outline: 2px solid #ff8989; }
+  form :global(button.site-button:hover) { background: #482222; color: #ff8989; }
+  form :global(button.site-button:focus-visible) { outline: 2px solid currentColor; }
 </style>
