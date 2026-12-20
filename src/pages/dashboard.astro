@@ -40,8 +40,6 @@ const hits = (bot: boolean) => {
   const row = traffic.find(row => row.bot === bot);
   return row ? Number(row.hits) : null;
 };
-const [posts] = await sql`SELECT count(*) FILTER (WHERE NOT privat)::int AS published,
-    count(*) FILTER (WHERE privat)::int AS drafts FROM posts WHERE author_id = ${user}`;
 ---
 <SiteLayout title="Dashboard">
   <StarHeader slot="intro" title="Dashboard" shape="red blobface" />
@@ -51,11 +49,8 @@ const [posts] = await sql`SELECT count(*) FILTER (WHERE NOT privat)::int AS publ
       <Button href="/posts/" variant="quiet">All posts</Button>
     </nav>
     <Stats items={[
-      { label: "Views", value: hits(false) },
-      { label: "Bot views", value: hits(true) },
-      { label: "Published", value: posts.published },
-      { label: "Drafts", value: posts.drafts },
-      { label: "Sessions", value: devices.length },
+      { label: "Views", value: hits(false), color: "#82dcb0" },
+      { label: "Bot views", value: hits(true), color: "#f0b575" },
     ]} />
     <DeviceList {devices} />
     <CreatePost />

@@ -1,15 +1,33 @@
 ---
-interface Props { items: { label: string; value: number | null }[] }
+interface Props { items: { label: string; value: number | null; color: string }[] }
 const { items } = Astro.props;
+const total = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
 ---
-<dl>
-  {items.map(({ label, value }) => (
-    <div><dt>{label}</dt><dd>{value?.toLocaleString("en-US") ?? "N/A"}</dd></div>
-  ))}
-</dl>
+<section>
+  <h2>All-time traffic</h2>
+  <dl>
+    {items.map(({ label, value, color }) => (
+      <div>
+        <dt><span style={{ backgroundColor: color }}></span>{label}</dt>
+        <dd>
+          {value?.toLocaleString("en-US") ?? "N/A"}
+          {total > 0 && value !== null && <small>{(value / total).toLocaleString("en-US", { style: "percent", maximumFractionDigits: 1 })}</small>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+  <div class="bar" aria-hidden="true">
+    {items.map(({ value, color }) => <span style={{ flex: value ?? 0, backgroundColor: color }}></span>)}
+  </div>
+</section>
 <style>
-  dl { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 2rem 0 3rem; }
-  div { flex: 1 1 5rem; }
-  dt { color: #bcbcbc; font-size: .95rem; }
+  section { margin: 2rem 0 3rem; }
+  h2 { font-size: 1.3rem; margin: 0; }
+  dl { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+  dl div { flex: 1 1 7rem; }
+  dt { display: flex; align-items: center; gap: .5rem; color: #bcbcbc; }
+  dt span { width: .6rem; height: .6rem; border-radius: 50%; }
   dd { margin: .25rem 0 0; font-size: 2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  small { margin-left: .6rem; font-size: .95rem; font-weight: 400; color: #bcbcbc; }
+  .bar { display: flex; height: .75rem; background: #333; border-radius: 1rem; overflow: hidden; }
 </style>

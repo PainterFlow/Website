@@ -14,15 +14,7 @@ const { devices } = Astro.props;
       const mobile = platform === "iPhone" || platform === "Android" || platform === "iPad";
       return (
         <li>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-            {mobile ? <>
-              <rect x={platform === "iPad" ? 4 : 6} y="2" width={platform === "iPad" ? 16 : 12} height="20" rx="2.5" />
-              <path d="M11 19h2" />
-            </> : <>
-              <rect x="3" y="4" width="18" height="13" rx="2" />
-              <path d="M1 20h22" />
-            </>}
-          </svg>
+          <img src={mobile ? "/device-mobile.svg" : "/device-desktop.svg"} width="32" height="32" alt="" />
           <div>
             <strong>{platform ?? browser}</strong>
             {device.current && <span>This device</span>}
@@ -48,7 +40,7 @@ const { devices } = Astro.props;
   h2 { font-size: 1.3rem; margin: 0; }
   ul { list-style: none; padding: 0; }
   li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(.5rem, 3vw, 1rem); padding: 1rem 0; border-top: 1px solid #333; }
-  svg { color: #ccc; }
+  img { align-self: start; }
   span { display: inline-block; margin-left: .6rem; color: #82dcb0; font-size: .85rem; }
   small { overflow-wrap: anywhere; display: block; margin-top: .2rem; color: #bcbcbc; }
   form :global(button) { color: #ffa8a1; }
