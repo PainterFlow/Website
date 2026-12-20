@@ -85,6 +85,8 @@ In Spotlight, press Ctrl + Tab to open your Codex chats.
 
 @spotlight-codex-chats
 
+@dynamic-island-bubble
+
 The reply appears in Dynamic Island. If you want to see what Codex ran, expand the command list.
 
 @dynamic-island-codex-chat

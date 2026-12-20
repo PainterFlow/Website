@@ -35,6 +35,11 @@ images:
     width: 1920
     height: 1080
     alt: Codex chat history in Spotlight with chats for Website and Windows Arse
+  dynamic-island-bubble:
+    src: /cdn/dynamic-island-bubble.webp
+    width: 1920
+    height: 1080
+    alt: Dynamic Island in bubble mode above the empty Spotlight chat on the Windows desktop
   dynamic-island-codex-chat:
     src: /cdn/dynamic-island-codex-chat.webp?v=zoom
     width: 1920
