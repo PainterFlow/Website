@@ -182,9 +182,24 @@ const groups = [
 
       const choices = new Map<string, () => void>();
       const skin = seasonalSkins[new Date().getMonth()];
-      const outfit = outfits[skin];
-      const initial = new Set(["Skins/" + skin, "Capes/" + outfit.cape, "Ears/" + (outfit.ears ?? "Blob")]);
       const loaders = new Map<string, () => Promise<void>>();
+      const pending = new Map<string, Promise<void>>();
+      function load(key: string) {
+        const loader = loaders.get(key);
+        if (!loader) return;
+        if (!pending.has(key)) pending.set(key, loader());
+        return pending.get(key);
+      }
+
+      const nearby = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          nearby.unobserve(entry.target);
+          const button = entry.target as HTMLButtonElement;
+          load(button.parentElement!.dataset.kind + "/" + button.title);
+        }
+      }, { rootMargin: "80px" });
+
       for (const group of root.querySelectorAll<HTMLElement>(".choices")) {
         const kind = group.dataset.kind;
         const buttons = group.querySelectorAll<HTMLButtonElement>("button");
@@ -193,7 +208,13 @@ const groups = [
           image.src = button.dataset.src!;
           const thumb = button.querySelector("canvas")!;
           try {
-            await image.decode();
+            if (kind === "Skins") {
+              // Enable a skin only when its matching accessories are ready.
+              const outfit = outfits[button.title] ?? outfits.Classic;
+              await Promise.all([image.decode(), load("Capes/" + outfit.cape), load("Ears/" + (outfit.ears ?? "Blob"))]);
+            } else {
+              await image.decode();
+            }
             const ctx = thumb.getContext("2d")!;
             const scale = image.width / (kind === "Ears" ? 28 : 64);
             ctx.imageSmoothingEnabled = false;
@@ -233,26 +254,18 @@ const groups = [
             }
             choices.set(`${kind}/${button.title}`, select);
             button.onclick = select;
-            if (kind !== "Skins") button.disabled = false;
+            button.disabled = false;
           } catch {
             status.textContent = `Could not load ${button.title}.`;
           }
         });
       }
-      await Promise.all([...initial].map(key => loaders.get(key)?.()));
-      choices.get(`Skins/${skin}`)?.();
-      for (const button of root.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
+      await load("Skins/" + skin);
+      choices.get("Skins/" + skin)?.();
+      for (const button of stage.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
         button.disabled = !button.onclick;
       }
-
-      // A skin can select a cape and ears. Make those choices available first.
-      await Promise.all([...loaders].map(([key, load]) =>
-        !initial.has(key) && !key.startsWith("Skins/") ? load() : undefined));
-      await Promise.all([...loaders].map(([key, load]) =>
-        !initial.has(key) && key.startsWith("Skins/") ? load() : undefined));
-      for (const button of root.querySelectorAll<HTMLButtonElement>("[data-src]:disabled")) {
-        button.disabled = !button.onclick;
-      }
+      for (const button of root.querySelectorAll("[data-src]:disabled")) nearby.observe(button);
 
       canvas.onkeydown = event => {
         const step = Math.PI / 12;

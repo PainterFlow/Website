@@ -14,7 +14,6 @@ const projects = await getProjects({ homepageOnly: true });
   { label: "Projects", href: "/projects/" },
   { label: "Socials", href: "/socials/" },
 ]}>
-  <link slot="head" rel="preload" href="/api/news" as="fetch" crossorigin="anonymous" />
   <div slot="intro" id="top" class="intro">
     <FullscreenStars />
   </div>

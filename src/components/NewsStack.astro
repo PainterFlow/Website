@@ -40,14 +40,21 @@ import "../styles/markdown.css";
       refreshSpoilers();
     });
 
+    private nearby = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      this.nearby.disconnect();
+      this.loadCards().catch(() => {
+        this.textContent = "News is temporarily unavailable.";
+      }).finally(() => this.setAttribute("aria-busy", "false"));
+    }, { rootMargin: "600px" });
+
     disconnectedCallback() {
+      this.nearby.disconnect();
       this.sizes.disconnect();
     }
 
     connectedCallback() {
-      this.loadCards().catch(() => {
-        this.textContent = "News is temporarily unavailable.";
-      }).finally(() => this.setAttribute("aria-busy", "false"));
+      this.nearby.observe(this);
     }
 
     async loadCards() {
@@ -70,7 +77,7 @@ import "../styles/markdown.css";
           content.inert = offset !== 0;
           if (offset !== 0) card.querySelector("video")?.pause();
           const template = card.querySelector("template");
-          if (template && (offset <= 2 || offset === cards.length - 1)) {
+          if (template && (offset <= 1 || offset === cards.length - 1)) {
             template.before(template.content);
             template.remove();
           }

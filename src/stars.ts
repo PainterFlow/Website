@@ -10,10 +10,11 @@ function facePart(x: number, y: number) {
 
 function insideFace(x: number, y: number) {
   const side = Math.abs(x);
-  if (y < eyeBoundary) return Math.hypot(side - 785, y - 916) < 370;
+  if (y < eyeBoundary) return (side - 785) ** 2 + (y - 916) ** 2 < 370 ** 2;
   // Distance to the lower semicircle, including the two rounded ends.
-  const radius = y < 1800 ? side : Math.hypot(side, y - 1800);
-  return Math.hypot(radius - 770, Math.min(0, y - 1800)) < 324;
+  if (y < 1800) return (side - 770) ** 2 + (y - 1800) ** 2 < 324 ** 2;
+  const radiusSquared = side ** 2 + (y - 1800) ** 2;
+  return radiusSquared > (770 - 324) ** 2 && radiusSquared < (770 + 324) ** 2;
 }
 
 // Each light profile occupies one layer of the WebGL texture array.
@@ -724,7 +725,9 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const scale = Math.min(devicePixelRatio, homeFace ? 2 : 1.5);
+    // Keep the full resolution on small screens and cap high-DPI desktop fill cost.
+    const maxScale = homeFace ? Math.max(1, Math.sqrt(4_000_000 / (width * height))) : 1.5;
+    const scale = Math.min(devicePixelRatio, 2, maxScale);
     canvas.width = width * scale;
     canvas.height = height * scale;
     const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question"].includes(canvas.dataset.shape ?? "");
@@ -787,7 +790,9 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     }
     refresh();
   }
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(() => {
+    if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
+  }).observe(canvas);
 
   let lastPointerX = Infinity, lastPointerY = Infinity;
   let touchPointer: number | null = null;

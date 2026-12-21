@@ -4,3 +4,5 @@ Libron (c) 2026 Nico Verbruggen (https://github.com/nicoverbruggen/libron)
 with Reserved Font Name Libron.
 
 Libron is a modified version of Readerly with reduced serifs.
+
+PainterLatin is a Latin and punctuation subset of Libron under the same SIL Open Font License.

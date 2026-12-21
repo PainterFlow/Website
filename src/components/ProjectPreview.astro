@@ -12,13 +12,15 @@ const images = import.meta.glob<ImageMetadata>("/public/cdn/**/*.{avif,jpg,jpeg,
 <div class="preview" style={{ aspectRatio: `${width} / ${height}` }}>
   {preview?.src === "/cdn/windows-arse.png" ? (
     <div class="spotlight">
-      <Image src={images["/public/cdn/windows-wallpaper.png"]()} width={2178} height={954} alt="" loading="lazy" />
-      <Image src={images["/public/cdn/windows-arse.png"]()} width={825} height={626} alt={preview.alt} loading="lazy" />
+      <Image src={images["/public/cdn/windows-wallpaper.png"]()} widths={[800, 1280, 2178]} sizes="(width < 46rem) 181vw, min(102vw, 82rem)" width={2178} height={954} alt="" loading="lazy" />
+      <Image src={images["/public/cdn/windows-arse.png"]()} widths={[320, 512, 825]} sizes="(width < 46rem) 69vw, min(39vw, 31rem)" width={825} height={626} alt={preview.alt} loading="lazy" />
     </div>
   ) : preview?.type === "image" && (/\.gif(?:[?#]|$)/i.test(preview.src) ? (
     <img src={preview.src} loading="lazy" decoding="async" alt={preview.alt} />
   ) : (
     <Image src={images[`/public${preview.src}`]?.() ?? preview.src}
+      widths={[400, 640, 960, width].filter(w => w <= width)}
+      sizes="(width < 46rem) 90vw, min(51vw, 41rem)"
       {width} {height} fit="cover" {position} loading="lazy" alt={preview.alt} />
   ))}
   {preview?.type === "video" && <video controls playsinline preload="none" src={preview.src} aria-label={preview.alt} />}

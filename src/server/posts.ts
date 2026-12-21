@@ -55,11 +55,12 @@ function linkedFiles(ready: boolean) {
 export async function findPost(slug: string, privat: boolean | "editor", includeHtml = true): Promise<Post | undefined> {
   if (!process.env.DATABASE_URL) return;
   const sql = db();
+  const [alignment, library] = await Promise.all([hasAlignment(), hasLibrary()]);
   const [row] = await sql<Row[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
-      ${await hasAlignment() ? sql`p.alignment` : sql`'left'`} AS alignment,
+      ${alignment ? sql`p.alignment` : sql`'left'`} AS alignment,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
-      ${linkedFiles(await hasLibrary())} AS media
+      ${linkedFiles(library)} AS media
     FROM posts p WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
   if (row) return { ...row, html: includeHtml ? render(row, row.body) : "" };
 }
@@ -82,7 +83,7 @@ type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "re
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
 
-export async function listPosts(before?: string | null, query = "", includeLongPosts = false) {
+async function previewRows(before?: string | null, query = "", includeLongPosts = false) {
   if (!process.env.DATABASE_URL) return { posts: [], next: undefined };
   const sql = db();
   const pageSize = 12;
@@ -95,27 +96,35 @@ export async function listPosts(before?: string | null, query = "", includeLongP
       ? sql`AND ${content} ~* ${"(^|[^a-zA-Z0-9_#])" + term + "([^a-zA-Z0-9_]|$)"}`
       : sql`AND ${content} ILIKE ${pattern} ESCAPE '!'`;
   });
+  const [alignment, library] = await Promise.all([hasAlignment(), hasLibrary()]);
   const rows = await sql<Preview[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
-      ${await hasAlignment() ? sql`p.alignment` : sql`'left'`} AS alignment,
+      ${alignment ? sql`p.alignment` : sql`'left'`} AS alignment,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
-      CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(await hasLibrary())} ELSE '[]' END AS media
+      CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(library)} ELSE '[]' END AS media
     FROM posts p WHERE NOT p.privat
       ${exactLizardSearch ? sql`` : sql`AND NOT (${content} ~* ${lizardTagPattern})`}
       ${filters.length ? filters : sql``}
       ${before ? sql`AND (p.published_at, p.slug) < (
         SELECT published_at, slug FROM posts WHERE slug = ${before} AND NOT privat)` : sql``}
-    ORDER BY p.published_at DESC, p.slug DESC LIMIT ${pageSize + 1}`;
-  const posts = rows.slice(0, pageSize).map(row => ({
-    ...row, privat: false, html: row.body === null ? null : render(row, row.body),
-  }));
+    ORDER BY p.published_at DESC, p.slug DESC LIMIT ${includeLongPosts ? pageSize : pageSize + 1}`;
+  const posts = rows.slice(0, pageSize);
   return { posts, next: rows.length > pageSize ? posts.at(-1)?.slug : undefined };
 }
 
-function newsCards(posts: Awaited<ReturnType<typeof listPosts>>["posts"]) {
-  return posts.map(({ title, slug, date, html, summary, media, body, long_post, alignment }) => {
-    const root = parse(html ?? "");
+export async function listPosts(before?: string | null, query = "") {
+  const { posts, next } = await previewRows(before, query);
+  return { next, posts: posts.map(row => ({
+    ...row, privat: false, html: row.body === null ? null : render(row, row.body),
+  })) };
+}
+
+function newsCards(posts: Preview[]) {
+  return posts.map(row => {
+    const { title, slug, date, summary, media, body, long_post, alignment } = row;
+    const html = body === null ? "" : render(row, body);
+    const root = parse(html);
     const attachments = root.querySelectorAll("img, video");
     const attachment = attachments[0];
     return {
@@ -137,7 +146,7 @@ function newsCards(posts: Awaited<ReturnType<typeof listPosts>>["posts"]) {
 // Reuse only the last batch of previews. Always query public posts first.
 let news: { key: string; cards: ReturnType<typeof newsCards> } | undefined;
 export async function latestNews() {
-  const { posts } = await listPosts(null, "", true);
+  const { posts } = await previewRows(null, "", true);
   const key = JSON.stringify(posts.map(p => [p.slug, p.created, p.revision, p.date, p.media]));
   if (news?.key === key) return news.cards;
   const cards = newsCards(posts);
