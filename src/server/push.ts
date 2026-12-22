@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { origin } from "./auth";
 import { db } from "./db";
 
@@ -14,7 +14,7 @@ export async function notifyPost(slug: string, title: string) {
   for (let i = 0; i < subscribers.length; i += 10) {
     await Promise.all(subscribers.slice(i, i + 10).map(async ({ endpoint, ...keys }) => {
       try {
-        await webpush.sendNotification({ endpoint, keys }, payload, { vapidDetails: vapid, timeout: 5000, TTL: 86400 });
+        await sendNotification({ endpoint, keys }, payload, { vapidDetails: vapid, timeout: 5000, TTL: 86400 });
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) {
