@@ -1,0 +1,65 @@
+---
+import Button from "./Button.astro";
+import { vapid } from "../server/push";
+---
+<Button id="post-bell" variant="quiet" iconOnly aria-label="New post notifications"
+  title="Enable new post notifications" aria-pressed="false" data-key={vapid?.publicKey}>
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8Z" />
+    <path d="M10 20a2.3 2.3 0 0 0 4 0M12 2v1" />
+  </svg>
+</Button>
+
+<script>
+  const bell = document.querySelector<HTMLButtonElement>("#post-bell")!;
+  const key = bell.dataset.key;
+  const supported = "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
+
+  function display(active: boolean) {
+    bell.setAttribute("aria-pressed", String(active));
+    bell.title = (active ? "Disable" : "Enable") + " new post notifications";
+  }
+
+  if (supported && key) {
+    navigator.serviceWorker.getRegistration("/posts/")
+      .then(reg => reg?.pushManager.getSubscription())
+      .then(sub => display(Boolean(sub))).catch(() => display(false));
+  }
+
+  bell.onclick = async () => {
+    if (!supported) return alert("This browser doesn't support push here. On iPhone or iPad, open the site from your Home Screen.");
+    if (!key) return alert("Post notifications aren't configured yet.");
+    bell.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== "granted") {
+        display(false);
+        if (Notification.permission === "denied") alert("Allow notifications in your browser's site settings first.");
+        return;
+      }
+      await navigator.serviceWorker.register("/post-push.js", { scope: "/posts" });
+      const { pushManager } = await navigator.serviceWorker.ready;
+      const current = await pushManager.getSubscription();
+      const sub = current ?? await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const response = await fetch("/api/push", {
+        method: current ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sub),
+      }).catch(() => null);
+      if (!response?.ok) {
+        if (!current) await sub.unsubscribe();
+        throw new Error();
+      }
+      if (current) await current.unsubscribe();
+      display(!current);
+    } catch {
+      alert("Couldn't update post notifications. Please try again.");
+    } finally {
+      bell.disabled = false;
+    }
+  };
+</script>
+
+<style>
+  #post-bell[aria-pressed="true"] svg { fill: currentColor; }
+</style>

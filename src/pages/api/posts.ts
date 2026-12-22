@@ -1,3 +1,5 @@
+import { waitUntil } from "@vercel/functions";
+import { notifyPost } from "../../server/push";
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../server/media";
@@ -160,10 +162,10 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     const deployment = deploymentKey();
     const preview = data.body.length > 500 ? excerpt(html) : "";
     const saved = await sql.begin(async tx => {
-      let current: { slug: string; title: string } | undefined;
+      let current: { slug: string; title: string; published_at: Date | null } | undefined;
       if (data.slug) {
-        const [existing] = await tx<{ slug: string; title: string }[]>`
-          SELECT slug, title FROM posts WHERE slug = ${data.slug}
+        const [existing] = await tx<{ slug: string; title: string; published_at: Date | null }[]>`
+          SELECT slug, title, published_at FROM posts WHERE slug = ${data.slug}
             AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric
           FOR UPDATE`;
         if (!existing) return null;
@@ -200,11 +202,14 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         const links = [...used].map(({ id, name }) => ({ id, name, post_slug: slug, embedded: true }));
         await tx`INSERT INTO post_media ${tx(links, "id", "name", "post_slug", "embedded")}`;
       }
-      return row;
+      return { row, firstPublication: !data.privat && !current?.published_at };
     });
     if (saved === "redirectsMissing") return reply({ error: "Apply database migration 005 before renaming posts." }, 503);
     if (saved === "taken") return reply({ error: "That post URL is reserved by a redirect. Choose another." }, 409);
-    return saved ? reply(saved) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);
+    if (saved?.firstPublication) {
+      waitUntil(notifyPost(saved.row.slug, data.title).catch(() => console.warn("Post notifications failed.")));
+    }
+    return saved ? reply(saved.row) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);
   } catch (error) {
     if (error === expired) return reply({ error: "Upload expired. Reattach the file." }, 409);
     if (error instanceof Error && "code" in error && error.code === "23503")

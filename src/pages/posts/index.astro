@@ -1,4 +1,5 @@
 ---
+import PostBell from "../../components/PostBell.astro";
 import CreatePost from "../../components/CreatePost.astro";
 import Button from "../../components/Button.astro";
 import ExpandableSearch from "../../components/ExpandableSearch.astro";
@@ -15,8 +16,8 @@ const { query, canEdit } = search;
 
 <SiteLayout title="Posts" description="I write about my projects and whatever else I find interesting.">
   <StarHeader slot="intro" title="Posts" shape="bird">
-    <ExpandableSearch slot="left" value={query} />
-    <Fragment slot="right">
+    <div slot="left" class="post-actions">
+      <ExpandableSearch value={query} />
       {canEdit && (
         <Button href="/admin/posts/" variant="quiet" iconOnly aria-controls="create-post" aria-haspopup="dialog" aria-label="New post" title="New post">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -24,12 +25,19 @@ const { query, canEdit } = search;
           </svg>
         </Button>
       )}
-    </Fragment>
+    </div>
+    <PostBell slot="right" />
   </StarHeader>
   <PostResults {...search} />
   {canEdit && <CreatePost />}
   <SiteFooter />
 </SiteLayout>
 <style>
+  .post-actions { display: flex; width: 100%; gap: .35rem; }
+  .post-actions :global(form) { min-width: 0; }
+  @media (max-width: 48rem) {
+    .post-actions { position: relative; }
+    .post-actions :global(.site-button) { position: absolute; top: 2.5rem; left: 0; }
+  }
   :global(html) { scrollbar-gutter: stable; }
 </style>

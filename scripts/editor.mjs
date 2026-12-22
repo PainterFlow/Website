@@ -16,6 +16,7 @@ await db.exec(await readFile(new URL("../db/007-session-device.sql", import.meta
 await db.exec(await readFile(new URL("../db/008-traffic.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/009-daily-traffic.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/010-hourly-traffic.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/011-post-push.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
