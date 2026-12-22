@@ -1,4 +1,5 @@
-import { waitUntil } from "@vercel/functions";
+import { dangerouslyDeleteByTag, waitUntil } from "@vercel/functions";
+import { optimizeImage } from "../../server/images.mjs";
 import { notifyPost } from "../../server/push";
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
@@ -12,6 +13,12 @@ import { editor, origin, privateHeaders } from "../../server/auth";
 import { db, hasAlignment, hasLibrary, hasPostRedirects } from "../../server/db";
 
 export const prerender = false;
+
+async function purgeImages() {
+  if (process.env.VERCEL) {
+    await dangerouslyDeleteByTag("post-images").catch(() => console.warn("Image purge failed. Cache expires in 60 seconds."));
+  }
+}
 
 const attachment = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
@@ -72,6 +79,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       await tx`DELETE FROM posts WHERE slug = ${data.slug}`;
       return true;
     });
+    if (deleted) await purgeImages();
     return deleted ? reply({ deleted }) : reply({ error: "This post changed or was deleted. Reload before trying again." }, 409);
   }
   if (data.action === "upload") {
@@ -99,9 +107,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   try {
     if (data.action === "deleteFile") {
       const removed = await sql.begin(async tx => {
-        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} RETURNING id, poster`;
+        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} RETURNING id, poster, webp`;
         if (!file) return false;
-        const deleted = [file.id, file.poster].filter(Boolean).map(id => ({ id, expires_at: new Date(0) }));
+        const deleted = [file.id, file.poster, file.webp].filter(Boolean).map(id => ({ id, expires_at: new Date(0) }));
         await tx`INSERT INTO pending_uploads ${tx(deleted, "id", "expires_at")}`;
         return true;
       });
@@ -139,6 +147,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         await tx`INSERT INTO media_files (id, name, alt, mime, filename, poster)
           VALUES (${data.id}, ${data.name}, ${data.alt}, ${data.mime}, ${data.filename}, ${data.poster ?? null})`;
       });
+      await optimizeImage(sql, data, localUploads).catch(() => console.warn("Using original upload until image optimization succeeds."));
       return reply({ id: data.id });
     }
     const names = [...new Set(Array.from(data.body.matchAll(/@([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
@@ -206,6 +215,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     });
     if (saved === "redirectsMissing") return reply({ error: "Apply database migration 005 before renaming posts." }, 503);
     if (saved === "taken") return reply({ error: "That post URL is reserved by a redirect. Choose another." }, 409);
+    if (saved && data.slug) await purgeImages();
     if (saved?.firstPublication) {
       waitUntil(notifyPost(saved.row.slug, data.title).catch(() => console.warn("Post notifications failed.")));
     }

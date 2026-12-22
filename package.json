@@ -6,7 +6,7 @@
     "dev:dashboard": "node scripts/editor.mjs --dashboard",
     "dev:editor": "node scripts/editor.mjs",
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev --host localhost --port 3000 --strictPort",
-    "build": "astro build",
+    "build": "node scripts/images.mjs && astro build",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -25,6 +25,7 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "sharp": "^0.35.6",
     "simple-icons": "^16.41.0",
     "skinview3d": "^3.4.2",
     "unified": "^11.0.5",

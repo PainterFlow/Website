@@ -32,7 +32,7 @@ const posts = await latestNews();
           {media.spoiler && <button class="md-spoiler-toggle" type="button" aria-expanded="false" aria-label="Show spoiler" />}
           <div class:list={{ "md-spoiler-content": media.spoiler }}>
             <template>{!media.video ?
-              <img class="attachment" src={media.src} alt={media.alt} decoding="async" /> :
+              <img class="attachment" src={media.src} alt={media.alt} loading="lazy" decoding="async" /> :
               <video class="attachment post-video" role="button" tabindex="0" src={media.src} preload={media.poster ? "none" : "metadata"} poster={media.poster}
                 playsinline muted aria-label={media.alt || "Play or pause video"} />}</template>
           </div>

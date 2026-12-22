@@ -34,7 +34,11 @@ Use a separate database and private Blob store for development. Keep production 
 5. Redeploy after changing variables. Locally, copy .env.example to .env and use a separate OAuth app with http://localhost:3000/api/github as its callback. Enable access to System Environment Variables in the Vercel project. Redirects use VERCEL_DEPLOYMENT_ID, VERCEL_GIT_COMMIT_SHA or VERCEL_URL to end on the next deployment. Without those values, only the one-week expiry applies.
 6. Set CRON_SECRET to a long random value on Vercel. The daily job in vercel.json calls /api/maintenance at 03:15 UTC. It deletes expired sessions and up to 500 expired upload records and their files per run. It retries failed storage deletions on the next run. Uploads abandoned before migration 002 have no records and need a separate storage review.
 
-The application limits requests per client IP per minute on each Vercel instance. It allows 20 login requests, 120 editor writes, 120 page requests and 600 media requests. Configure Vercel Firewall for limits across instances. Each public media request checks visibility in PostgreSQL before returning a cached response. Private media uses no-store.
+The application limits requests per client IP per minute on each Vercel instance. It allows 20 login requests, 120 editor writes, 120 page requests and 600 media requests. Configure Vercel Firewall for limits across instances.
+
+Vercel builds on main and preview apply [migration 012](db/012-image-variants.sql) and retry unfinished conversions. Apply 012 manually on other PostgreSQL installations. The editor keeps originals in private Blob storage and creates smaller WebP copies for static JPEG, PNG and GIF uploads and video posters when possible.
+
+Vercel caches public images for 60 seconds after a visibility check. Post edits and deletions purge the post-images tag. If a purge fails or you edit PostgreSQL directly, previously public images may remain available until expiry. Draft responses use no-store.
 
 The feed shows 12 posts per page. Posts longer than 500 characters use a summary or a generated excerpt. Save older posts again to generate missing excerpts and store media visibility. Until then, the server checks older media against the rendered post on each request.
 

@@ -42,9 +42,9 @@ function bodyTree(body: string, media: Attachment[], shared: MediaRegistry, used
   for (const file of media) {
     registry.set(file.name, {
       type: file.mime.startsWith("image/") ? "image" : file.mime.startsWith("video/") ? "video" : "file",
-      poster: file.poster ? "/cdn/posts/" + file.poster : undefined,
+      poster: file.poster ? "/cdn/posts/" + file.poster + "?webp" : undefined,
       onUse: () => used?.add(file),
-      src: "/cdn/posts/" + file.id, label: file.alt,
+      src: "/cdn/posts/" + file.id + (file.mime.startsWith("image/") ? "?webp" : ""), label: file.alt,
     });
   }
   const source = markdownSmallText(body);

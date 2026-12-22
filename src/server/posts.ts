@@ -12,7 +12,7 @@ export function embeddedMedia(html: string) {
   const root = parse(html);
 
   return root.querySelectorAll("img, video").flatMap(node => {
-    const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})$/);
+    const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})(?:\?webp)?$/);
     return match ? [match[1]] : [];
   });
 }

@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   if (blocked) return blocked;
   const missing = () => new Response(null, { status: 404, headers: privateHeaders });
   if (!params.id?.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)) return missing();
-  const [fileInfo] = await hasLibrary() ? await db()`SELECT f.id, f.filename, f.mime, f.poster = ${params.id} AS poster_request,
+  const [fileInfo] = await hasLibrary() ? await db()`SELECT f.id, f.filename, f.mime, f.webp, f.poster = ${params.id} AS poster_request,
     EXISTS (SELECT 1 FROM post_media a JOIN posts p ON p.slug = a.post_slug
       WHERE a.id = f.id AND a.embedded AND NOT p.privat) AS visible,
     (SELECT post_slug FROM post_media WHERE id = f.id AND embedded IS NULL LIMIT 1) AS legacy
@@ -30,7 +30,10 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   const headers = new Headers(privateHeaders);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
-  const type = fileInfo.poster_request ? "image/jpeg" : fileInfo.mime;
+  const image = fileInfo.poster_request || fileInfo.mime.startsWith("image/");
+  const webp = image && new URL(request.url).searchParams.has("webp") && fileInfo.webp;
+  const source = webp || params.id;
+  const type = webp ? "image/webp" : fileInfo.poster_request ? "image/jpeg" : fileInfo.mime;
   if (!mime.safeParse(type).success) return missing();
   headers.set("Content-Type", type);
   if (type === "application/octet-stream") {
@@ -38,19 +41,22 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
     headers.set("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(name).replaceAll("'", "%27"));
   }
   if (visible) {
-    // IDs are immutable. Recheck visibility before every browser cache hit.
-    const tag = '"' + params.id + '"';
-    headers.set("Cache-Control", "private, no-cache, must-revalidate");
+    const tag = '"' + source + '"';
+    if (image && !request.headers.has("range")) {
+      headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      headers.set("Vercel-CDN-Cache-Control", "public, max-age=60, must-revalidate");
+      headers.set("Vercel-Cache-Tag", "post-images");
+    } else headers.set("Cache-Control", "private, no-cache, must-revalidate");
     headers.set("ETag", tag);
     if (request.headers.get("if-none-match") === tag)
       return new Response(null, { status: 304, headers });
   }
   if (localUploads) {
-    const blob = localUploads.get(params.id);
+    const blob = localUploads.get(source);
     return blob ? new Response(blob, { headers }) : missing();
   }
   const range = request.headers.get("range");
-  const file = await get("posts/" + params.id, {
+  const file = await get("posts/" + source, {
     access: "private", useCache: true, headers: range ? { Range: range } : {},
   });
   if (!file?.stream || file.blob.contentType !== type) {
