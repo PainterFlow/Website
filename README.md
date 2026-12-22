@@ -36,7 +36,7 @@ Use a separate database and private Blob store for development. Keep production 
 
 The application limits requests per client IP per minute on each Vercel instance. It allows 20 login requests, 120 editor writes, 120 page requests and 600 media requests. Configure Vercel Firewall for limits across instances.
 
-Vercel builds on main and preview apply [migration 012](db/012-image-variants.sql) and retry unfinished conversions. Apply 012 manually on other PostgreSQL installations. The editor keeps originals in private Blob storage and creates smaller WebP copies for static JPEG, PNG and GIF uploads and video posters when possible.
+Run [migration 012](db/012-image-variants.sql) as the table owner before deploying. Vercel builds on main and preview retry unfinished conversions. The editor keeps originals in private Blob storage and creates smaller WebP copies for static JPEG, PNG and GIF uploads and video posters when possible.
 
 Vercel caches public images for 60 seconds after a visibility check. Post edits and deletions purge the post-images tag. If a purge fails or you edit PostgreSQL directly, previously public images may remain available until expiry. Draft responses use no-store.
 
