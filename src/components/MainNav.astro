@@ -13,20 +13,19 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     <a href={href === "/" && path === "/" ? "#top" : href}
       aria-current={path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
   ))}
+  {(Astro.slots.has("left") || Astro.slots.has("right")) && (
+    <div class="controls">
+      <div class="left"><slot name="left" /></div>
+      <div class="right"><slot name="right" /></div>
+    </div>
+  )}
 </nav>
-
-{(Astro.slots.has("left") || Astro.slots.has("right")) && (
-  <div class="controls">
-    <div class="left"><slot name="left" /></div>
-    <div class="right"><slot name="right" /></div>
-  </div>
-)}
 
 <style>
   .controls {
     position: absolute;
     inset-inline: max(1.5rem, 50% - 24rem);
-    bottom: 1.15rem;
+    inset-block: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -55,6 +54,10 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
       z-index: 1;
     }
     .left { width: min(200px, 100% - 3rem); }
+  }
+
+  @media (width > 48rem) {
+    nav { position: relative; }
   }
 
   nav {
