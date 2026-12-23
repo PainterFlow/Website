@@ -2,7 +2,7 @@ import { mediaURL } from "./media-url.mjs";
 
 const symbols = new Map([
   ["--", "—"],
-  ["...", "."],
+  ["...", "…"],
 ]);
 
 const alerts = new Map([
@@ -16,25 +16,28 @@ const alerts = new Map([
 const literalElements = new Set([
   "a", "button", "code", "kbd", "pre", "samp", "script", "style", "textarea",
 ]);
-const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[--]{2,}>|->|--|\.\.\./gu;
+const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|--|\.\.\./gu;
 
 const smallTextToken = "\uE000";
 const smallTextLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})-#[ \t]+/;
-const fenceLine = /^(?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
+const fenceLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})(`{3,}|~{3,})(.*)$/;
+// A closing fence can sit inside a list item or quote, but cannot start one.
+const fenceEnd = /^([ \t>]*)(`{3,}|~{3,})[ \t]*$/;
 
 export function markdownSmallText(source) {
   let fence;
   return source.split(/(\r\n|\n|\r)/).map((part, index) => {
     if (index % 2) return part;
-    const fenceMatch = part.match(fenceLine);
     if (fence) {
-      if (fenceMatch?.[1].startsWith(fence.char) && fenceMatch[1].length >= fence.length && !fenceMatch[2].trim()) {
+      const [, indent, marker] = part.match(fenceEnd) ?? [];
+      if (marker?.startsWith(fence.char) && marker.length >= fence.length && indent.length <= fence.indent + 3) {
         fence = undefined;
       }
       return part;
     }
-    if (fenceMatch && !(fenceMatch[1].startsWith("`") && fenceMatch[2].includes("`"))) {
-      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length };
+    const [, indent, marker, info] = part.match(fenceLine) ?? [];
+    if (marker && !(marker.startsWith("`") && info.includes("`"))) {
+      fence = { char: marker[0], length: marker.length, indent: indent.length };
       return part;
     }
     return part.replace(smallTextLine, `$1###### ${smallTextToken}`);
@@ -431,7 +434,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 12,
+    version: 13,
     options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,
