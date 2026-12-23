@@ -155,6 +155,7 @@ import "../styles/markdown.css";
       previous.addEventListener("click", () => move(-1));
       this.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         event.preventDefault();
         move(event.key === "ArrowLeft" ? 1 : -1);
         cards[current].querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });

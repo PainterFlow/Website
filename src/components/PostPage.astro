@@ -10,7 +10,7 @@ import SiteFooter from "./SiteFooter.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 const { post } = Astro.props as { post: PostData };
 const files = new Map(post.media.map(file => [file.id, file]));
-const attachment = post.privat ? undefined : embeddedMedia(post.html).map(id => files.get(id))
+const attachment = post.privat ? undefined : embeddedMedia(post.html, false).map(id => files.get(id))
   .find(file => file && /^(image|video)\//.test(file.mime));
 const canEdit = post.privat || Boolean(await editor(Astro.cookies));
 const summary = excerpt(renderSummary(post.summary));

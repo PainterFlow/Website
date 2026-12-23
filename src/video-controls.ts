@@ -86,9 +86,15 @@ function enhance(video: HTMLVideoElement) {
   video.removeAttribute("controls");
 
   let hideTimer = 0;
+  let seeking = false;
   const togglePlay = () => {
     if (video.paused) void video.play().catch(() => {});
     else video.pause();
+  };
+  const toggleMute = () => {
+    const muted = video.muted || video.volume === 0;
+    if (muted && video.volume === 0) video.volume = 1;
+    video.muted = !muted;
   };
   const updatePlayback = () => {
     play.innerHTML = video.paused ? icons.play : icons.pause;
@@ -98,7 +104,7 @@ function enhance(video: HTMLVideoElement) {
   const updateTime = () => {
     if (Number.isFinite(video.duration)) {
       seek.max = String(video.duration);
-      if (document.activeElement !== seek) seek.value = String(video.currentTime);
+      if (!seeking) seek.value = String(video.currentTime);
     }
     time.textContent = formatTime(video.currentTime) + " / " + formatTime(video.duration);
   };
@@ -126,13 +132,18 @@ function enhance(video: HTMLVideoElement) {
   play.addEventListener("click", togglePlay);
   video.addEventListener("click", togglePlay);
   video.addEventListener("dblclick", () => void toggleFullscreen());
+  // Focus outlasts a drag, so follow the pointer instead.
+  seek.addEventListener("pointerdown", () => { seeking = true; });
+  for (const type of ["pointerup", "pointercancel", "change", "blur"]) {
+    seek.addEventListener(type, () => { seeking = false; });
+  }
   seek.addEventListener("input", () => {
     if (!Number.isFinite(video.duration)) return;
     video.currentTime = Number(seek.value);
     updateTime();
   });
   mute.addEventListener("click", () => {
-    video.muted = !video.muted;
+    toggleMute();
   });
   volume.addEventListener("input", () => {
     video.volume = Number(volume.value);
@@ -170,6 +181,7 @@ function enhance(video: HTMLVideoElement) {
   video.addEventListener("volumechange", updateVolume);
   wrapper.addEventListener("keydown", event => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === " " || key === "k") {
       event.preventDefault();
@@ -182,7 +194,7 @@ function enhance(video: HTMLVideoElement) {
       video.volume = Math.min(1, Math.max(0, video.volume + (key === "arrowup" ? 0.05 : -0.05)));
       video.muted = video.volume === 0;
     } else if (key === "m") {
-      video.muted = !video.muted;
+      toggleMute();
     } else if (key === "f") {
       event.preventDefault();
       void toggleFullscreen();
