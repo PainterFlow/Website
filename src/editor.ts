@@ -249,7 +249,8 @@ export function initEditor(root: HTMLElement) {
   async function loadLibrary(append = false) {
     const current = ++requestId;
     moreFiles.hidden = true;
-    if (!append) files.textContent = "Loading files...";
+    if (append) uploadStatus.textContent = "";
+    else files.textContent = "Loading files...";
     try {
       const params = new URLSearchParams({ q: filter.value, offset: String(append ? media.length : 0) });
       const response = await fetch("/api/library?" + params);
@@ -261,7 +262,11 @@ export function initEditor(root: HTMLElement) {
       renderFiles();
       moreFiles.hidden = !page.more;
     } catch (error) {
-      if (current === requestId) files.textContent = (error as Error).message;
+      if (current !== requestId) return;
+      if (append) {
+        uploadStatus.textContent = (error as Error).message;
+        moreFiles.hidden = false;
+      } else files.textContent = (error as Error).message;
     }
   }
 

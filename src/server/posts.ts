@@ -8,10 +8,11 @@ import { db, hasAlignment, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
-export function embeddedMedia(html: string) {
+export function embeddedMedia(html: string, includeSpoilers = true) {
   const root = parse(html);
 
   return root.querySelectorAll("img, video").flatMap(node => {
+    if (!includeSpoilers && node.closest(".md-spoiler")) return [];
     const match = node.getAttribute("src")?.match(/^\/(?:cdn\/posts|api\/media)\/([0-9a-f-]{36})(?:\?webp)?$/);
     return match ? [match[1]] : [];
   });
@@ -78,7 +79,7 @@ export async function findPostRedirect(slug: string) {
   return row?.target_slug;
 }
 
-type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision" | "alignment"> & { long_post: boolean; body: string | null; media: Attachment[] };
+type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision" | "alignment"> & { long_post: boolean; generated: boolean; body: string | null; media: Attachment[] };
 
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
@@ -100,7 +101,7 @@ async function previewRows(before?: string | null, query = "", includeLongPosts 
   const rows = await sql<Preview[]>`
     SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
       ${alignment ? sql`p.alignment` : sql`'left'`} AS alignment,
-      coalesce(nullif(trim(p.summary), ''), p.preview) AS summary,
+      coalesce(nullif(trim(p.summary), ''), p.preview) AS summary, trim(p.summary) = '' AS generated,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(library)} ELSE '[]' END AS media
     FROM posts p WHERE NOT p.privat
@@ -122,7 +123,7 @@ export async function listPosts(before?: string | null, query = "") {
 
 function newsCards(posts: Preview[]) {
   return posts.map(row => {
-    const { title, slug, date, summary, media, body, long_post, alignment } = row;
+    const { title, slug, date, summary, media, body, long_post, alignment, generated } = row;
     const html = body === null ? "" : render(row, body);
     const root = parse(html);
     const attachments = root.querySelectorAll("img, video");
@@ -131,7 +132,7 @@ function newsCards(posts: Preview[]) {
       title, slug, date, alignment,
       body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
-      summary: renderSummary(summary || excerpt(html ?? "")),
+      summary: renderSummary(summary || excerpt(html), generated),
       media: attachment && {
         spoiler: !!attachment.closest(".md-spoiler"),
         video: attachment.localName === "video",
