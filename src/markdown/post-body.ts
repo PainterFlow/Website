@@ -6,7 +6,7 @@ import sanitize from "rehype-sanitize";
 import stringify from "rehype-stringify";
 import { applyUnderlines, markdownEditorBreaks, markdownSmallText, summaryNodes, transformPost } from "./site-markdown.mjs";
 
-import type { RootContent, ElementContent } from "hast";
+import type { Root, RootContent, ElementContent } from "hast";
 import { tagParts } from "./tags";
 
 function linkTags(node: { children: RootContent[] }) {
@@ -30,7 +30,15 @@ const summaryMarkdown = unified().use(parse).use(gfm).use(rehype).use(sanitize, 
   tagNames: ["p", "strong", "em", "del", "code", "a", "br"],
 }).use(stringify);
 
-export function renderSummary(source: string) {
+export function renderSummary(source: string, generated = false) {
+  if (generated) {
+    // Excerpts are plain text. Parsing them again would drop literal tags and create spoilers.
+    const tree: Root = { type: "root", children: [{
+      type: "element", tagName: "p", properties: {}, children: [{ type: "text", value: source }],
+    }] };
+    linkTags(tree);
+    return summaryMarkdown.stringify(tree);
+  }
   const tree = applyUnderlines(summaryMarkdown.runSync(summaryMarkdown.parse(source)), source);
   tree.children = summaryNodes(tree.children);
   linkTags(tree);

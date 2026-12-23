@@ -7,7 +7,7 @@ import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
 
 interface Props {
-  post: Pick<Post, "title" | "date" | "slug" | "privat" | "summary" | "alignment"> & { html: string | null };
+  post: Pick<Post, "title" | "date" | "slug" | "privat" | "summary" | "alignment"> & { html: string | null; generated?: boolean };
   detail?: boolean;
   canEdit?: boolean;
 }
@@ -42,7 +42,7 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
       <MarkdownArticle alignment={post.alignment}><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
       <div class="continuation">
-        {summary && <MarkdownArticle><Fragment set:html={renderSummary(summary)} /></MarkdownArticle>}
+        {summary && <MarkdownArticle><Fragment set:html={renderSummary(summary, post.generated)} /></MarkdownArticle>}
         <a class="read-more" href={href}>Read more</a>
       </div>
     )}
