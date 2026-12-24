@@ -254,8 +254,7 @@ export function summaryNodes(nodes) {
       node.children = summaryNodes(node.children);
     }
     if (node.type !== "text") return [node];
-    return node.value.split(/\+\+([^+\n]+)\+\+/).map((part, index) =>
-      index % 2 ? element("u", {}, [text(part)]) : text(part));
+    return inlineNodes(node.value, new Map());
   }));
 }
 

@@ -79,6 +79,9 @@ function measure(element: HTMLElement): Rect[] {
   for (const media of element.querySelectorAll(":scope > .md-spoiler-content :is(img, video, iframe, .md-file, .video-player)")) {
     boxes.push(...media.getClientRects());
   }
+  // Clamped summaries still lay out the lines they cut off.
+  const summary = element.closest(".news-summary")?.getBoundingClientRect();
+  if (summary) boxes = boxes.filter(rect => (rect.top + rect.bottom) / 2 < summary.bottom);
   const rects = boxes.filter(rect => rect.width > 1 && rect.height > 1).map(rect => {
     const x = Math.round(rect.left + scrollX - 2);
     const y = Math.round(rect.top + scrollY - 2);
@@ -106,7 +109,7 @@ function updateMeasurement(instance: Spoiler) {
   // The shared canvas sits above the stack, so clip stars to the exposed card.
   const card = instance.element.closest("news-stack article");
   if (card && instance.rects.length) {
-    const box = (instance.element.closest(".news-text") ?? card).getBoundingClientRect();
+    const box = (instance.element.closest(".news-summary, .news-text") ?? card).getBoundingClientRect();
     const stack = card.parentElement!.getBoundingClientRect();
     const slot = (stack.width - card.getBoundingClientRect().width) / 2;
     const frontLeft = stack.left + slot;
