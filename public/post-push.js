@@ -1,7 +1,7 @@
 self.addEventListener("push", event => {
   const { slug, title } = event.data.json();
   event.waitUntil(self.registration.showNotification("New post by PainterFlow11", {
-    body: title, data: slug, tag: "post-" + slug,
+    body: title, icon: "/app-icon-192.png", data: slug, tag: "post-" + slug,
   }));
 });
 

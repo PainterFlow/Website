@@ -114,4 +114,4 @@ For projects and other Markdown files, set `alignment: center` or `alignment: ri
 
 ## Post notifications
 
-Apply migration 011. Run `npx web-push generate-vapid-keys` once per environment. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel and set VAPID_SUBJECT to a public HTTPS contact URL or a mailto address. Keep the private key secret and stable. Redeploy and use the HTTPS origin configured in SITE_URL. The bell registers this browser for the first publication of each post. Click it again to unsubscribe.
+Apply migration 011. Run `npx web-push generate-vapid-keys` once per environment. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel and set VAPID_SUBJECT to a public HTTPS contact URL or a mailto address. Keep the private key secret and stable. Redeploy and use the HTTPS origin configured in SITE_URL. The bell registers this browser for the first publication of each post. Click it again to unsubscribe. On iPhone and iPad, notifications need iOS 16.4 or later and only work after adding the site to the Home Screen. `public/site.webmanifest` makes that possible.
