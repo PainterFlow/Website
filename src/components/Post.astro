@@ -16,6 +16,7 @@ const { post, detail, canEdit } = Astro.props;
 const editLabel = post.privat ? "Edit draft" : "Edit post";
 const { title, date, summary } = post;
 const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
+const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 ---
 
@@ -25,9 +26,9 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
     <header>
       <a class="author" href="/socials/">PainterFlow11</a>
       <span class="post-date">
-        {date && <time datetime={date.toISOString()}>
-          {date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
-        </time>}
+        {date && (detail
+          ? <time datetime={date.toISOString()}>{day}</time>
+          : <a class="permalink" {href} aria-label={`${day}: ${title}`}><time datetime={date.toISOString()}>{day}</time></a>)}
         {canEdit && (
           <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} variant="quiet" iconOnly aria-label={editLabel} title={editLabel}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -88,6 +89,8 @@ const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
   }
 
   .author { color: #fafafa; font-size: 1rem; font-weight: bold; text-decoration: none; }
+  .permalink { color: inherit; text-decoration: none; }
+  .permalink:is(:hover, :focus-visible) { text-decoration: underline; }
   .author:is(:hover, :focus-visible) { text-decoration: underline; }
   h2 { margin: .45rem 0 .25rem; font-size: 1.15rem; }
   .detail h2 { margin-bottom: .5rem; }
