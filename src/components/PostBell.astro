@@ -16,6 +16,10 @@ import { vapid } from "../server/push";
   const key = bell.dataset.key;
   const supported = "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
 
+  // iPadOS identifies as a Mac but has a touch screen.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+
   function display(active: boolean) {
     bell.setAttribute("aria-pressed", String(active));
     bell.title = (active ? "Disable" : "Enable") + " new post notifications";
@@ -28,7 +32,9 @@ import { vapid } from "../server/push";
   }
 
   bell.onclick = async () => {
-    if (!supported) return alert("This browser doesn't support push here. On iPhone or iPad, open the site from your Home Screen.");
+    if (!supported) return alert(apple
+      ? "To get notifications on iPhone or iPad, tap Share, then Add to Home Screen. Open the site from there and tap the bell again. This needs iOS 16.4 or later."
+      : "This browser doesn't support push notifications.");
     if (!key) return alert("Post notifications aren't configured yet.");
     bell.disabled = true;
     try {
