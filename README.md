@@ -48,7 +48,7 @@ Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publ
 
 Open the paperclip to search the shared library. Click a handle to insert it or copy it to the clipboard. Uploads up to 100 MiB enter the library immediately. Before uploading a static PNG, JPEG or WebP, the editor tries a full-resolution WebP in a browser worker. If necessary, it also tries re-encoding a PNG as PNG. It keeps only smaller results that pass a decoded pixel comparison. PNG and WebP require an exact match. JPEG allows small differences. Unsupported images and failed conversions keep the original file. You can rename a handle or change its description across posts. Saved posts keep their old handles. Every post can reference up to 50 files.
 
-Only files used in published posts are public. Removing the last public mention makes the file private. Deleting a post leaves the file in the library. Remove all saved references before deleting a file. The cleanup job removes deleted files and abandoned uploads. Posts render supported images and videos inline and offer other files as downloads. The first inline attachment supplies the social preview. For videos, the editor tries to capture a JPEG for image cards.
+Only files used in published posts are public. Removing the last public mention makes the file private. Deleting a post leaves the file in the library. Remove all saved references before deleting a file. The cleanup job removes deleted files and abandoned uploads. Posts render supported images and videos inline and offer other files as downloads. The first inline attachment outside a spoiler supplies the social preview. For videos, the editor tries to capture a JPEG for image cards.
 
 Preview and published posts use the same Markdown rules. Raw HTML is disabled for database posts.
 
@@ -72,7 +72,7 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 
 `glitch` is the available text effect. Use plain text inside the custom inline markers. Use inline code to show the markers literally.
 
-Media mentions accept root-relative paths and HTTP or HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
+Media mentions accept root-relative paths and HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 
 Store images in `public/cdn/` and use `/cdn/` paths in `src/md-files/md-media.yml`.
 Set `stars_shape: anytype` in project front matter to choose the header. The options are `blob face`, `circle`, `raining stars`, `twitter bird`, `eleven`, `vsq`, and `anytype`. Projects default to `eleven`.
@@ -114,4 +114,4 @@ For projects and other Markdown files, set `alignment: center` or `alignment: ri
 
 ## Post notifications
 
-Apply migration 011. Run `npx web-push generate-vapid-keys` once per environment. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel and set VAPID_SUBJECT to a public HTTPS contact URL or a mailto address. Keep the private key secret and stable. Redeploy and use the HTTPS origin configured in SITE_URL. The bell registers this browser for the first publication of each post. Click it again to unsubscribe.
+Apply migration 011. Run `npx web-push generate-vapid-keys` once per environment. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel and set VAPID_SUBJECT to a public HTTPS contact URL or a mailto address. Keep the private key secret and stable. Redeploy and use the HTTPS origin configured in SITE_URL. The bell registers this browser for the first publication of each post. Click it again to unsubscribe. On iPhone and iPad, notifications need iOS 16.4 or later and only work after adding the site to the Home Screen. `public/site.webmanifest` makes that possible.

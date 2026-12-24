@@ -37,7 +37,7 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   if (!mime.safeParse(type).success) return missing();
   headers.set("Content-Type", type);
   if (type === "application/octet-stream") {
-    const name = fileInfo.filename.replace(/[\\/\x00-\x1f\x7f]/g, "_");
+    const name = (fileInfo.filename ?? "download").replace(/[\\/\x00-\x1f\x7f]/g, "_");
     headers.set("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(name).replaceAll("'", "%27"));
   }
   if (visible) {
