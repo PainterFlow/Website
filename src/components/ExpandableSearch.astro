@@ -30,12 +30,12 @@ const expanded = String(Boolean(value));
 
     function highlight() {
       const parts = tagParts(input.value, "search");
-      const tagged = parts.some(part => part.href);
+      const tagged = parts.some(part => part.href || part.username);
       input.classList.toggle("tagged", tagged);
       mirror.replaceChildren();
       if (!tagged) return;
-      for (const { text, href } of parts) {
-        if (!href) mirror.append(text);
+      for (const { text, href, username } of parts) {
+        if (!href && !username) mirror.append(text);
         else {
           const tag = document.createElement("span");
           tag.textContent = text;
@@ -59,8 +59,11 @@ const expanded = String(Boolean(value));
     document.addEventListener("click", event => {
       if (!form.contains(event.target as Node) && document.activeElement === input) input.blur();
     });
-    form.onfocusout = event => {
-      if (!form.contains(event.relatedTarget as Node)) expand(false);
+    // Let Safari finish moving focus before hiding or resizing the field.
+    form.onfocusout = () => {
+      requestAnimationFrame(() => {
+        if (!form.contains(document.activeElement)) expand(false);
+      });
     };
 
     input.onkeydown = event => {
@@ -68,8 +71,8 @@ const expanded = String(Boolean(value));
       event.preventDefault();
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      expand(false);
       button.focus({ preventScroll: true });
+      expand(false);
     };
     if (form.hasAttribute("data-local")) {
       form.onsubmit = event => event.preventDefault();

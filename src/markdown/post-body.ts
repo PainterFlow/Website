@@ -8,7 +8,6 @@ import { applyUnderlines, markdownEditorBreaks, markdownSmallText, summaryNodes,
 
 import type { Root, RootContent } from "hast";
 import { linkTags } from "./tags.mjs";
-import { pages } from "../socials";
 
 export type Attachment = { id: string; name: string; alt: string; mime: string; poster?: string | null };
 export type MediaRegistry = [string, { type: "image" | "video" | "file"; src: string; poster?: string; label: string; onUse?: () => void }][];
@@ -25,12 +24,12 @@ export function renderSummary(source: string, generated = false) {
     const tree: Root = { type: "root", children: [{
       type: "element", tagName: "p", properties: {}, children: [{ type: "text", value: source }],
     }] };
-    linkTags(tree, pages);
+    linkTags(tree);
     return summaryMarkdown.stringify(tree);
   }
   const tree = applyUnderlines(summaryMarkdown.runSync(summaryMarkdown.parse(source)), source);
   tree.children = summaryNodes(tree.children);
-  linkTags(tree, pages);
+  linkTags(tree);
   return summaryMarkdown.stringify(tree);
 }
 
@@ -47,7 +46,7 @@ function bodyTree(body: string, media: Attachment[], shared: MediaRegistry, used
   const source = markdownSmallText(body);
   const tree = applyUnderlines(markdown.runSync(markdownEditorBreaks(markdown.parse(source))), source);
   transformPost(tree, registry);
-  linkTags(tree, pages);
+  linkTags(tree);
   return tree;
 }
 

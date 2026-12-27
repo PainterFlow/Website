@@ -31,15 +31,15 @@ const discordPreview = {
       { type: 10, content: `## [${title}](${url})` },
       { type: 10, content: description },
       ...(media ? [{ type: 12, items: [{ media: { url: media.href }, description: attachment!.alt }] }] : []),
-      ...(buttons.length ? [{
+      ...Array.from({ length: Math.ceil(buttons.length / 5) }, (_, row) => ({
         type: 1,
-        components: buttons.map(({ label, href }) => ({
+        components: buttons.slice(row * 5, row * 5 + 5).map(({ label, href }) => ({
           type: 2,
           style: 5,
           label,
           url: new URL(href, Astro.site),
         })),
-      }] : []),
+      })),
     ],
   },
 };

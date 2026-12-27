@@ -27,6 +27,8 @@ export async function run(origin, db) {
   await request(profile, 404, "guest=1");
   assert.doesNotMatch(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
   await request(accounts, 200, "", { action: "create", username: "Testificate", password, permissions: ["post_creation"] });
+  const profiles = async () => (await request("/api/profiles", 200, "guest=1")).json();
+  assert.ok((await profiles()).includes("testificate"));
   const page = await request(profile, 200, "guest=1");
   const profileHtml = await page.text();
   assert.match(profileHtml, /data-shape="horizon"/);
@@ -37,6 +39,7 @@ export async function run(origin, db) {
   assert.match(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
   const testificate = await login("testificate");
   await request("/api/settings", 200, testificate, { setting: "private", value: true });
+  assert.ok(!(await profiles()).includes("testificate"));
   await request(profile, 404, "guest=1");
   await request(profile, 200, testificate);
   await request("/api/settings", 200, testificate, { setting: "private", value: false });
@@ -80,8 +83,8 @@ export async function run(origin, db) {
   };
   const list = async user => (await (await request("/api/editor-posts", 200, user)).json()).posts;
   assert.deepEqual(await list(alice), [{ slug: "mine", title: "Mine", privat: true }]);
-  const preview = await request("/api/posts", 200, alice, { action: "preview", slug: "mine", body: "Preview" });
-  assert.match((await preview.json()).html, /Preview/);
+  const preview = await request("/api/posts", 200, alice, { action: "preview", slug: "mine", body: "Preview @u:Testificate" });
+  assert.match((await preview.json()).html, /href="\/testificate\/">@Testificate/);
   await own({ body: "Revised draft" });
   assert.match(await (await request("/posts/drafts/mine/", 200, alice)).text(), /Revised draft/);
   await own({ privat: false });
@@ -175,6 +178,7 @@ export async function run(origin, db) {
 
   await request(accounts, 200, "", { action: "delete", id: "Testificate" });
   await request(profile, 404, "guest=1");
+  assert.ok(!(await profiles()).includes("testificate"));
   await request(accounts, 200, "", { ...grant, username: "Bobby" });
   assert.equal((await (await request("/api/session", 200, bob)).json()).renamed, "Bobby");
   await request(accounts, 200, "", { ...grant, id: "Bobby", username: "Bob" });

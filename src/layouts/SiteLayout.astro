@@ -28,7 +28,7 @@ const { title, description, article = false, buttons } = Astro.props;
     <title>{title}</title>
     {description && <LinkPreview attachment={Astro.props.attachment} {title} {description} {article} {buttons} />}
   </head>
-  <body>
+  <body data-static-mentions={Astro.isPrerendered || undefined}>
     <main>
       <slot name="intro">
         <header class="page-heading">
@@ -44,6 +44,24 @@ const { title, description, article = false, buttons } = Astro.props;
       import { startVideoControls } from "../video-controls";
 
       startVideoControls();
+
+      // Prerendered projects can gain or lose matching accounts between builds.
+      const mentions = document.querySelectorAll("[data-static-mentions] span.user-mention");
+      if (mentions.length) {
+        fetch("/api/profiles").then(async response => {
+          if (!response.ok) return;
+          const names = new Set<string>(await response.json());
+          for (const mention of mentions) {
+            const key = mention.textContent!.slice(1).toLowerCase();
+            if (!names.has(key) || mention.closest("a")) continue;
+            const link = document.createElement("a");
+            link.href = "/" + key + "/";
+            link.className = "user-mention";
+            link.textContent = mention.textContent;
+            mention.replaceWith(link);
+          }
+        }).catch(() => { /* Keep handles readable offline. */ });
+      }
     </script>
   </body>
 </html>

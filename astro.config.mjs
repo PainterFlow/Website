@@ -1,4 +1,3 @@
-import { readdirSync } from "node:fs";
 import vercel from "@astrojs/vercel";
 import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
@@ -59,8 +58,7 @@ export default defineConfig({
     processor: withSmallText(satteri({
       features: { rawHtml: true, smartPunctuation: false },
       mdastPlugins: [siteMarkdownBreaks()],
-      hastPlugins: [siteMarkdown(readMedia(), readdirSync(new URL("./src/md-files/socials/", import.meta.url))
-        .filter(file => file.endsWith(".md")).map(file => file.slice(0, -3).toLowerCase()))],
+      hastPlugins: [siteMarkdown(readMedia())],
     })),
   },
 });

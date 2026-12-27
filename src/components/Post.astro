@@ -1,6 +1,8 @@
 ---
 import type { Post } from "../server/posts";
 import TaggedText from "./TaggedText.astro";
+import { displayText } from "../markdown/tags.mjs";
+import { linkMentions } from "../server/mentions";
 import { renderSummary } from "../markdown/post-body";
 import { avatar } from "../socials";
 import Avatar from "./Avatar.astro";
@@ -17,6 +19,7 @@ const { post, detail, canEdit } = Astro.props;
 const profile = avatar(post.username);
 const editLabel = post.privat ? "Edit draft" : "Edit post";
 const { title, date, summary } = post;
+const html = await linkMentions(post.html ?? renderSummary(summary, post.generated), Astro.request);
 const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
 const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -31,7 +34,7 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
       <span class="post-date">
         {date && (detail
           ? <time datetime={date.toISOString()}>{day}</time>
-          : <a class="permalink" {href} aria-label={`${day}: ${title}`}><time datetime={date.toISOString()}>{day}</time></a>)}
+          : <a class="permalink" {href} aria-label={`${day}: ${displayText(title)}`}><time datetime={date.toISOString()}>{day}</time></a>)}
         {canEdit && (
           <Button href={"/admin/posts/?edit=" + encodeURIComponent(post.slug)} variant="quiet" iconOnly aria-label={editLabel} title={editLabel}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -43,10 +46,10 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
     </header>
     <h2><TaggedText value={title} /></h2>
     {post.html !== null ? (
-      <MarkdownArticle alignment={post.alignment}><Fragment set:html={post.html} /></MarkdownArticle>
+      <MarkdownArticle alignment={post.alignment}><Fragment set:html={html} /></MarkdownArticle>
     ) : (
       <div class="continuation">
-        {summary && <MarkdownArticle><Fragment set:html={renderSummary(summary, post.generated)} /></MarkdownArticle>}
+        {summary && <MarkdownArticle><Fragment set:html={html} /></MarkdownArticle>}
         <a class="read-more" href={href}>Read more</a>
       </div>
     )}

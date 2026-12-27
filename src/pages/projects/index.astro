@@ -1,4 +1,5 @@
 ---
+import TaggedText from "../../components/TaggedText.astro";
 import { getProjects } from "../../markdown/projects";
 import ProjectNotice from "../../components/ProjectNotice.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
@@ -17,9 +18,9 @@ const projects = await getProjects();
       <li>
         <a href={`/projects/${id}/`}>
           <h2>{title}</h2>
-          <p>{description}</p>
-          {flag && <ProjectNotice {flag} />}
         </a>
+        <p><TaggedText project value={description} /></p>
+        {flag && <ProjectNotice {flag} />}
       </li>
     ))}
   </ul>
@@ -35,9 +36,12 @@ const projects = await getProjects();
     margin: 3rem 0 4rem;
   }
 
+  li { position: relative; max-width: 39rem; }
+  a::after { content: ""; position: absolute; inset: 0; }
+  p :global(.user-mention) { position: relative; z-index: 1; }
+
   a {
     display: block;
-    max-width: 39rem;
     color: inherit;
     text-decoration: none;
   }
