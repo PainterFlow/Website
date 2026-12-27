@@ -109,6 +109,45 @@ export async function run(origin, db) {
   const remove = { ...identity, revision: 2, action: "delete" };
   await request("/api/posts", 409, alice, remove);
   await request("/api/posts", 200, bob, remove);
+
+  // The local admin uses the real reservation, upload and registration routes.
+  const paperclip = async (path, user) => parse(await (await request(path, 200, user)).text()).querySelector("#attach");
+  for (const path of ["/posts/", "/admin/posts/"]) {
+    assert.ok((await paperclip(path, alice)).hasAttribute("disabled"));
+    assert.ok(!(await paperclip(path, "")).hasAttribute("disabled"));
+  }
+  const upload = { action: "upload", mime: "application/octet-stream", size: 4 };
+  const file = await (await request("/api/posts", 200, "", upload)).json();
+  const put = cookie => fetch(origin + "/api/media/" + file.id, {
+    method: "PUT", headers: { origin, cookie, "Content-Type": upload.mime }, body: "test",
+  });
+  assert.equal((await put(alice)).status, 403);
+  assert.equal((await put("")).status, 204);
+  const register = { action: "register", id: file.id, filename: "test.bin", mime: upload.mime, name: "sampleFile", alt: "Test" };
+  await request("/api/posts", 200, "", register);
+  const deleteFile = { action: "deleteFile", id: file.id };
+  for (const user of [alice, bob]) {
+    await request("/api/library", 403, user);
+    await request("/cdn/posts/" + file.id, 404, user);
+    for (const action of [upload, register, { ...register, action: "editFile" }, deleteFile])
+      await request("/api/posts", 403, user, action);
+    await request("/api/posts", 403, user, { action: "preview", body: "@sampleFile" });
+  }
+  for (const body of ["@sampleFile", "@blobui", "![file](/cdn/posts/" + file.id + ")"])
+    await request("/api/posts", 403, alice, { ...post, body });
+  await request("/api/posts", 200, alice, { action: "preview", body: "Code: `@sampleFile`" });
+  const attached = { ...post, title: "Attached", body: "@sampleFile" };
+  await request("/api/posts", 200, "", attached);
+  assert.ok((await paperclip("/admin/posts/?edit=attached", bob)).hasAttribute("disabled"));
+  const saved = (await db.query("SELECT slug, revision, extract(epoch FROM created_at)::text AS created FROM posts")).rows[0];
+  await request("/api/posts", 403, bob, { ...attached, ...saved, body: "Removed" });
+  await request("/api/posts", 403, bob, { ...attached, ...saved, privat: false });
+  await request("/api/posts", 200, bob, { ...attached, ...saved, body: "Edited @sampleFile" });
+  await request("/api/posts", 200, "", { ...attached, ...saved, revision: 2, privat: false });
+  await request("/cdn/posts/" + file.id, 200, "guest=1");
+  await request("/api/posts", 200, "", { ...saved, revision: 3, action: "delete" });
+  await request("/api/posts", 200, "", deleteFile);
+
   await request(accounts, 200, "", { action: "delete", id: sample.id });
   await request(profile, 404, "guest=1");
   await request(accounts, 200, "", { action: "delete", id });

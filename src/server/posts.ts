@@ -8,6 +8,21 @@ import { db, hasAlignment, hasLibrary, hasPostRedirects } from "./db";
 
 export const postMedia = readMedia(source) as MediaRegistry;
 
+// Compare the rendered elements so code samples and ordinary @names stay plain text.
+export function postFileReferences(html: string, summary: string) {
+  const content = html + renderSummary(summary);
+  if (!/<(?:img|video|a)\b/i.test(content)) return [];
+  return parse(content).querySelectorAll("img, video, a").flatMap(node => {
+    if (node.localName !== "a" || node.hasAttribute("download")) return [node.outerHTML];
+    const url = URL.parse(node.getAttribute("href") ?? "", "https://example.invalid/posts/");
+    if (!url) return [];
+    let path = url.pathname;
+    try { path = decodeURIComponent(path); } catch { /* Leave malformed escapes alone. */ }
+    return /^\/(?:api\/media|cdn)\//i.test(path) || url.hostname.endsWith(".blob.vercel-storage.com")
+      ? [node.outerHTML] : [];
+  });
+}
+
 export function embeddedMedia(html: string, includeSpoilers = true) {
   const root = parse(html);
 

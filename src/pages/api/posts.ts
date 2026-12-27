@@ -7,10 +7,10 @@ import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../serv
 import { limited } from "../../server/limit";
 import { renderBody, renderSummary, type Attachment } from "../../markdown/post-body";
 import { excerpt } from "../../markdown/excerpt";
-import { deploymentKey, postMedia } from "../../server/posts";
+import { deploymentKey, findPost, postFileReferences, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { emit } from "../../server/events";
-import { can, writer, editor, origin, privateHeaders } from "../../server/auth";
+import { can, canEdit, writer, editor, origin, privateHeaders } from "../../server/auth";
 import { db, hasAlignment, hasLibrary, hasPostRedirects } from "../../server/db";
 
 export const prerender = false;
@@ -71,8 +71,11 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const manage = can(user, "post_management");
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Check the post fields and attachment details." }, 400);
-  if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
   const data = parsed.data;
+  const filesDenied = () => reply({ error: "Only admins can add or change post files." }, 403);
+  if (!user.admin && data.action !== "save" && data.action !== "preview" && data.action !== "delete")
+    return filesDenied();
+  if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
   if (data.action === "save" && !data.slug && !can(user, "post_creation"))
     return reply({ error: "Post creation is disabled." }, 403);
   if (data.action === "delete") {
@@ -116,7 +119,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   try {
     if (data.action === "deleteFile") {
       const removed = await sql.begin(async tx => {
-        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} AND (owner_id = ${user.id} OR ${manage}) RETURNING id, poster, webp`;
+        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} RETURNING id, poster, webp`;
         if (!file) return false;
         const deleted = [file.id, file.poster, file.webp].filter(Boolean).map(id => ({ id, expires_at: new Date(0) }));
         await tx`INSERT INTO pending_uploads ${tx(deleted, "id", "expires_at")}`;
@@ -137,7 +140,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
           if (current?.name !== data.name) return reply({ error: "That handle is in use." }, 409);
         }
         const [file] = await sql`UPDATE media_files SET name = ${data.name}, alt = ${data.alt}
-          WHERE id = ${data.id} AND (owner_id = ${user.id} OR ${manage}) RETURNING id`;
+          WHERE id = ${data.id} RETURNING id`;
         if (file) emit("media.edited", user.id, data.id);
         return file ? reply(file) : reply({ error: "File no longer exists." }, 404);
       }
@@ -165,14 +168,26 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     const names = [...new Set(Array.from(data.body.matchAll(/@([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
     if (names.length > 1000) return reply({ error: "Too many attachment handles." }, 400);
     // Existing post aliases take priority over new library names.
-    const media = names.length ? await sql<Attachment[]>`
-      SELECT id, name, alt, mime, false AS linked FROM media_files WHERE (owner_id = ${user.id} OR ${manage}) AND name IN ${sql(names)}
+    const media = names.length ? await sql<(Attachment & { linked: boolean })[]>`
+      SELECT id, name, alt, mime, false AS linked FROM media_files WHERE name IN ${sql(names)}
       UNION ALL
       SELECT id, a.name, f.alt, f.mime, true AS linked FROM post_media a JOIN media_files f USING (id)
         JOIN posts p ON p.slug = a.post_slug
         WHERE (p.author_id = ${user.id} OR ${manage}) AND a.post_slug = ${data.slug ?? ""} AND a.name IN ${sql(names)} ORDER BY linked` : [];
     const used = new Set<Attachment>();
     const html = renderBody(data.body, media, postMedia, used);
+    if (!user.admin) {
+      if (media.some(file => !file.linked && used.has(file))) return filesDenied();
+      const current = data.slug ? await findPost(data.slug, "editor") : undefined;
+      if (data.slug && (!current || !canEdit(user, current.author_id) ||
+          (data.action === "save" && (current.revision !== data.revision || current.created !== data.created))))
+        return reply({ error: "Post unavailable." }, 409);
+      const before = current ? postFileReferences(current.html, current.summary) : [];
+      const after = postFileReferences(html, data.summary);
+      if (before.length !== after.length || before.some((file, i) => file !== after[i])) return filesDenied();
+      if (current?.privat && current.media.length && data.action === "save" && !data.privat)
+        return reply({ error: "Only admins can publish drafts with private files." }, 403);
+    }
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
     if (data.action === "preview") return reply({ html, summary: renderSummary(data.summary) });
     const requestedSlug = slugForTitle(data.title);
@@ -219,8 +234,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
           ON CONFLICT (source_slug) DO UPDATE SET target_slug = excluded.target_slug, deployment = excluded.deployment,
             created_at = now(), expires_at = excluded.expires_at`;
       }
-      await tx`DELETE FROM post_media WHERE post_slug = ${slug}`;
-      if (used.size) {
+      // Text edits preserve the existing links, including across slug changes.
+      if (user.admin) await tx`DELETE FROM post_media WHERE post_slug = ${slug}`;
+      if (user.admin && used.size) {
         const links = [...used].map(({ id, name }) => ({ id, name, post_slug: slug, embedded: true }));
         await tx`INSERT INTO post_media ${tx(links, "id", "name", "post_slug", "embedded")}`;
       }

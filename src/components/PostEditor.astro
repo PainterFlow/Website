@@ -9,8 +9,8 @@ import IconButton from "./IconButton.astro";
 import { localEditor } from "../server/db";
 import type { Post } from "../server/posts";
 
-interface Props { create?: boolean; dashboard?: boolean; post?: Post; modal?: boolean }
-const { post, modal = false } = Astro.props;
+interface Props { create?: boolean; dashboard?: boolean; post?: Post; modal?: boolean; admin: boolean }
+const { post, modal = false, admin } = Astro.props;
 // Lift a single legacy alignment block into the editor setting. Keep mixed layouts intact.
 const lines = post?.body.split(/\r?\n/) ?? [];
 const marker = lines[0]?.match(/^> \[!(LEFT|CENTER|RIGHT)\]$/);
@@ -27,7 +27,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
   </nav>
   <div class="actions">
     <div class="tools" role="group" aria-label="Writing tools">
-      <IconButton id="attach" label="Manage attachments" aria-haspopup="dialog" aria-controls="attachment-dialog">
+      <IconButton id="attach" disabled={!admin} label={admin ? "Manage attachments" : "Only admins can attach files"} aria-haspopup="dialog" aria-controls="attachment-dialog">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m20.5 11.5-8.3 8.3a5 5 0 0 1-7.1-7.1l9.1-9.1a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.4-8.4" />
         </svg>
