@@ -52,6 +52,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       <p role="alert"></p>
       <footer>
         <Button id="remove-user" variant="quiet">Delete account</Button>
+        {Astro.props.user.admin && <Button id="login-user" hidden>Login</Button>}
         <Button type="submit" variant="primary">Save</Button>
       </footer>
     </form>
@@ -82,6 +83,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       match.querySelector("span")!.textContent = icon ? "Socials found" : "No socials page";
     }
     username.addEventListener("input", checkProfile);
+    const login = form.querySelector<HTMLButtonElement>("#login-user");
     const remove = form.querySelector<HTMLButtonElement>("#remove-user")!;
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const error = form.querySelector<HTMLElement>("[role=alert]")!;
@@ -110,6 +112,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
         box.checked = card ? card.dataset.grants!.split(",").includes(box.value) : box.value === "dashboard";
       }
       remove.hidden = !card || locked;
+      if (login) login.hidden = remove.hidden;
       submit.hidden = locked;
       submit.textContent = card ? "Save changes" : "Create account";
       dialog.showModal();
@@ -120,6 +123,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     dialog.onclose = () => form.reset();
     async function save(action: string) {
       const fields = new FormData(form);
+      if (login) login.disabled = true;
       submit.disabled = remove.disabled = true;
       try {
         const response = await fetch("/api/accounts", {
@@ -127,14 +131,19 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
           body: JSON.stringify({ action, id, username: fields.get("username"), password: fields.get("password"),
             permissions: fields.getAll("permissions") }),
         });
-        if (response.ok) location.reload();
+        if (response.ok && action === "login") location.replace("/");
+        else if (response.ok) location.reload();
         else error.textContent = (await response.json()).error;
       } catch {
-        error.textContent = "Could not save changes. Please retry.";
+        error.textContent = "Request failed. Please retry.";
       } finally {
+        if (login) login.disabled = false;
         submit.disabled = remove.disabled = false;
       }
     }
+    if (login) login.onclick = () => {
+      if (confirm("Log in as " + dialog.querySelector("h2")!.textContent + "? This ends your admin session.")) save("login");
+    };
     remove.onclick = () => {
       if (confirm("Delete " + dialog.querySelector("h2")!.textContent + " and sign out all their devices? Their posts will remain.")) save("delete");
     };

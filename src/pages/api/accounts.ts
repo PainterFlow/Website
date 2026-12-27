@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
-import { can, editor, origin, owner, permissions, privateHeaders } from "../../server/auth";
+import { can, editor, origin, owner, permissions, privateHeaders, signIn } from "../../server/auth";
 import { credentials } from "../../server/password";
 import { db } from "../../server/db";
 import { emit } from "../../server/events";
@@ -13,6 +13,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), username: z.string().regex(/^[A-Za-z0-9_]{1,32}$/),
     password: z.string().min(15).max(256), permissions: grants }),
   z.object({ action: z.literal("update"), id, permissions: grants }),
+  z.object({ action: z.literal("login"), id }),
   z.object({ action: z.literal("delete"), id }),
 ]);
 
@@ -27,6 +28,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!parsed.success) return reply(400, "Check the account details.");
   const data = parsed.data;
   const sql = db();
+  if (data.action === "login") {
+    if (!user.admin) return reply(403, "Access denied.");
+    // Only negative password-account IDs can be switched to. GitHub admins have positive IDs.
+    const [target] = await sql`SELECT id::text FROM accounts WHERE id = ${data.id} AND id < 0`;
+    if (!target) return reply(404, "Account no longer exists.");
+    await signIn(target.id, request, cookies);
+    emit("account.switched", user.id, target.id);
+    return reply(200);
+  }
   if (data.action === "create") {
     if (data.username.toLowerCase() === owner.toLowerCase()) return reply(409, "Reserved username.");
     const account = await credentials(data.password);
