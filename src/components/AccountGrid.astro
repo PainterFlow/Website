@@ -1,33 +1,51 @@
 ---
 import { db } from "../server/db";
 import { owner, permissions } from "../server/auth";
-import { avatar } from "../socials";
+import { avatar, pages } from "../socials";
 import Button from "./Button.astro";
+import IconButton from "./IconButton.astro";
+import ExpandableSearch from "./ExpandableSearch.astro";
 import Credentials from "./Credentials.astro";
 import EditorDialog from "./EditorDialog.astro";
 const rows = await db()`SELECT id::text, username, permissions FROM accounts ORDER BY lower(username)`;
 const users = [{ id: "owner", username: owner, permissions }, ...rows];
+const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon]);
 ---
 <section id="accounts">
-  <header><h2>Users</h2><Button id="add-user" aria-haspopup="dialog">New user</Button></header>
-  <label class="text-field"><input type="search" aria-label="Search users" placeholder="Search users" /></label>
-  <div class="grid">
+  <h2>Users</h2>
+  <header>
+    <IconButton id="add-user" label="New user" aria-haspopup="dialog" aria-controls="account-dialog">
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </IconButton>
+    <ExpandableSearch local label="Search users" target="user-grid" />
+  </header>
+  <div class="grid" id="user-grid">
     {users.map(({ id, username, permissions }) => {
       const { icon, href } = avatar(username);
       return <button data-id={id} data-name={username} data-grants={permissions.join(",")}
         data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
-        <img src={icon} width="48" height="48" alt="" />
+        <span class="portrait">
+          <img src={icon} width="40" height="40" alt="" />
+          {!href && <span class="warning" title="No socials page" role="img" aria-label="No socials page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 21h20ZM12 9v6m0 2v2"/></svg>
+          </span>}
+        </span>
         <span>@{username}</span>
-        {!href && <span class="warning" title="No socials page" role="img" aria-label="No socials page">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 21h20ZM12 9v6m0 2v2"/></svg>
-        </span>}
       </button>;
     })}
   </div>
   <p id="no-users" hidden>No matching users.</p>
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
-      <fieldset><Credentials create /></fieldset>
+      <fieldset>
+        <Credentials create />
+        <div class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
+          <img width="28" height="28" alt="" hidden />
+          <span></span>
+        </div>
+      </fieldset>
       <p class="locked"></p>
       <fieldset>
         {permissions.map(key => <label><input type="checkbox" name="permissions" value={key} />{key.replace("_", " ")}</label>)}
@@ -52,6 +70,21 @@ const users = [{ id: "owner", username: owner, permissions }, ...rows];
     const dialog = root.querySelector("dialog")!;
     const form = root.querySelector<HTMLFormElement>("#account-form")!;
     const [credentials, grants] = form.querySelectorAll("fieldset");
+    const username = credentials.querySelector<HTMLInputElement>("[name=username]")!;
+    const match = credentials.querySelector<HTMLElement>(".match")!;
+    const icons = new Map<string, string>(JSON.parse(match.dataset.icons!));
+    const image = match.querySelector("img")!;
+    function checkProfile() {
+      const name = username.value.toLowerCase();
+      match.hidden = !name || !username.validity.valid;
+      const icon = icons.get(name);
+      image.hidden = !icon;
+      if (icon) image.src = icon;
+      match.querySelector("span")!.textContent = icon
+        ? "Matching socials page found at /" + name + "/"
+        : "No socials page for this username.";
+    }
+    username.addEventListener("input", checkProfile);
     const remove = form.querySelector<HTMLButtonElement>("#remove-user")!;
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const error = form.querySelector<HTMLElement>("[role=alert]")!;
@@ -63,6 +96,7 @@ const users = [{ id: "owner", username: owner, permissions }, ...rows];
       const locked = card?.dataset.locked === "yes";
       dialog.querySelector("h2")!.textContent = card ? "@" + card.dataset.name : "New user";
       credentials.hidden = credentials.disabled = !!card;
+      checkProfile();
       grants.disabled = locked;
       form.querySelector(".locked")!.textContent = id === "owner" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
       for (const box of grants.querySelectorAll("input")) {
@@ -104,15 +138,19 @@ const users = [{ id: "owner", username: owner, permissions }, ...rows];
 </script>
 <style>
   #accounts { margin-top: 2rem; }
-  header, footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+  header { display: flex; align-items: center; gap: .25rem; margin: .6rem 0 .45rem; }
+  header :global(#add-user) { flex: 0 0 2rem; min-height: 2rem; padding: 0; border-radius: 50%; color: #a3a3a3; }
+  header :global(#add-user:hover) { color: #fff; background: #ffffff1c; }
+  header :global(form) { min-width: 0; }
+  footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   h2 { margin: 0; font-size: 1.3rem; }
-  .text-field { padding-inline: 1rem; margin: 1rem 0; height: 2.4rem; }
-  .text-field:focus-within { outline: 2px solid #99bfff; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: .65rem; }
-  .grid button { position: relative; border: 0; border-radius: .85rem; padding: 1rem .5rem; background: #1e1e1e; color: inherit; font: inherit; font-size: .9rem; cursor: pointer; overflow-wrap: anywhere; }
-  .grid button:hover { background: #292929; }
-  img { display: block; margin: 0 auto .65rem; border-radius: 50%; }
-  .warning { position: absolute; top: .7rem; right: .7rem; color: #f0b575; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .25rem; }
+  .grid button { display: grid; align-content: start; justify-items: center; gap: .4rem; border: 0; border-radius: .7rem; padding: .65rem .3rem; background: transparent; color: inherit; font: inherit; font-size: .82rem; cursor: pointer; overflow-wrap: anywhere; }
+  .grid button:is(:hover, :focus-visible) { background: #262626; }
+  img { display: block; border-radius: 50%; object-fit: cover; }
+  .portrait { position: relative; }
+  .warning { position: absolute; top: -.25rem; right: -.35rem; padding: 2px; display: grid; border-radius: 50%; background: #171717; color: #f0b575; }
+  .match { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: #bbb; }
   fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
   fieldset:not([hidden]) { display: grid; gap: .85rem; }
   fieldset label { display: flex; gap: .55rem; align-items: center; text-transform: capitalize; }

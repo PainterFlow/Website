@@ -16,6 +16,8 @@ type Profile = {
 const files = import.meta.glob<MarkdownInstance<Profile>>("./md-files/socials/*.md", { eager: true });
 export const pages = new Map(Object.entries(files).map(([path, page]) => {
   const username = path.split("/").pop()!.slice(0, -3).toLowerCase();
+  if (!page.frontmatter.icon?.startsWith("/") || page.frontmatter.icon.startsWith("//"))
+    throw new Error("Missing local profile icon in " + path);
   if (!/^[a-z0-9_]{1,32}$/.test(username) || /^(s|socials|login|posts|projects|contact|dashboard|api|admin|cdn|404)$/.test(username))
     throw new Error("Invalid profile path " + path);
   return [username, page] as const;

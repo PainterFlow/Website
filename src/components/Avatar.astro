@@ -1,8 +1,8 @@
 ---
 interface Props {
-  src?: string;
+  src: string;
   inline?: boolean;
 }
 ---
 
-<img class:list={["site-avatar", { inline: Astro.props.inline }]} src={Astro.props.src ?? "/avatar.png"} width="48" height="48" alt="" />
+<img class:list={["site-avatar", { inline: Astro.props.inline }]} src={Astro.props.src} width="48" height="48" alt="" />
