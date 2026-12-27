@@ -1,13 +1,22 @@
 ---
 import Post from "../components/Post.astro";
 import { pages } from "../socials";
+import { owner } from "../server/auth";
+import { db } from "../server/db";
+import { limited } from "../server/limit";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import StarHeader from "../components/StarHeader.astro";
+export const prerender = false;
+const blocked = await limited(Astro.request, "read");
+if (blocked) return blocked;
+Astro.response.headers.set("Cache-Control", "no-store");
+const sql = process.env.DATABASE_URL && db();
+const rows = sql ? await sql`SELECT username FROM accounts WHERE lower(username) IN ${sql([...pages.keys()])}` : [];
 ---
 <SiteLayout title="Profile tests">
   <StarHeader slot="intro" title="Profile tests" shape="red blobface" />
-  {[...pages.keys(), "No profile"].map(username => <Post post={{
-    username: username === "painterflow11" ? "PainterFlow11" : username, title: "Profile preview",
+  {[owner, ...rows.map(row => row.username), "No profile"].map(username => <Post post={{
+    username, title: "Profile preview",
     slug: "preview", privat: false, summary: "", alignment: "left", date: new Date(), html: "",
   }} detail />)}
   <a href="/account-tests/">Account tests</a>

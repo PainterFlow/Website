@@ -1,8 +1,20 @@
 ---
 import SocialPage from "../components/SocialPage.astro";
+import NotFound from "../components/NotFound.astro";
+import { owner } from "../server/auth";
+import { db } from "../server/db";
+import { limited } from "../server/limit";
 import { pages } from "../socials";
-export function getStaticPaths() {
-  return Array.from(pages.keys(), username => ({ params: { username } }));
+export const prerender = false;
+const username = Astro.params.username!.toLowerCase();
+Astro.response.headers.set("Cache-Control", "no-store");
+let active = username === owner.toLowerCase();
+if (!active && pages.has(username) && process.env.DATABASE_URL) {
+  const blocked = await limited(Astro.request, "read");
+  if (blocked) return blocked;
+  const [account] = await db()`SELECT 1 FROM accounts WHERE lower(username) = ${username}`;
+  active = !!account;
 }
+if (!active) Astro.response.status = 404;
 ---
-<SocialPage username={Astro.params.username!} />
+{active ? <SocialPage {username} /> : <NotFound />}

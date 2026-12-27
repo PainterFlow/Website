@@ -21,10 +21,23 @@ export async function run(origin, db) {
     return cookie.split(";")[0];
   };
   const accounts = "/api/accounts";
+  const profile = "/testificate/";
+  await request(profile, 404, "guest=1");
+  assert.doesNotMatch(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
+  await request(accounts, 200, "", { action: "create", username: "Testificate", password, permissions: [] });
+  const page = await request(profile, 200, "guest=1");
+  assert.match(await page.text(), /src="\/testificate.png"/);
+  assert.match(page.headers.get("cache-control"), /no-store/);
+  assert.match(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
+  const sample = (await db.query("SELECT id::text FROM accounts WHERE username = 'Testificate'")).rows[0];
+  await request(accounts, 200, "", { action: "delete", id: sample.id });
+  await request(profile, 404, "guest=1");
+  await request("/painterflow11/", 200, "guest=1");
   for (const username of ["Alice", "Bob"]) {
     await request(accounts, 200, "", { action: "create", username, password, permissions: ["post_creation"] });
   }
   const alice = await login("alice");
+  await request("/alice/", 404, "guest=1");
   const bob = await login("Bob");
   const grid = await (await request("/dashboard/", 200)).text();
   assert.match(grid, /data-name="Alice"/);

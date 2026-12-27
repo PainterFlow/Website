@@ -52,7 +52,9 @@ Sign in at /login/. PainterFlow11 uses GitHub. The local editor and PainterFlow1
 
 Use `dashboard` for traffic and device access. A user manager can open the account section without traffic access. Grant `post_creation` for writing and editing your own posts and `post_management` for editing all posts and drafts. Accounts use salted scrypt output for their numeric ID and a separate portion for password verification.
 
-To add a public profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL. Removing an account leaves its static page in place until you remove the Markdown and rebuild.
+To add a profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, local icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL.
+
+The new user dialog previews the matching icon as you type. A deployed profile returns 404 until an account matches its filename, ignoring case. Deleting the account hides the page immediately. PainterFlow11 uses the built-in GitHub account. The [Testificate sample](src/md-files/socials/testificate.md) has its own copy of the favicon and does not create an account.
 
 Run `npm run test:accounts` with an isolated local database. Development and preview builds include /account-tests/ for checking the current session and /profile-tests/ for comparing bylines.
 

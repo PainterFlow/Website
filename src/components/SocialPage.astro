@@ -21,14 +21,14 @@ const socialsPreview = preview(username);
       <MarkdownArticle alignment={frontmatter.alignment}>
         <Content />
       </MarkdownArticle>
-      <ul>
+      {profiles.length > 0 && <ul>
         {profiles.map(({ name, handle, url, path, color }, index) => (
           <li style={{ "--center": `${(index + .5) * 100 / profiles.length}cqi` }}><a href={url} aria-label={name} aria-describedby={name}>
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>
             <span role="tooltip" id={name}>@{handle}</span>
           </a></li>
         ))}
-      </ul>
+      </ul>}
     </section>
     {username === "painterflow11" && <CharacterViewer />}
   </div>
