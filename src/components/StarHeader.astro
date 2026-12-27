@@ -52,7 +52,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 
 <style>
   .sky {
-    height: clamp(18rem, 47svh, 33rem);
+    --extent: calc(clamp(18rem, 47svh, 33rem) + env(safe-area-inset-top, 0px));
+    height: var(--extent);
     background: linear-gradient(#000, #031729);
     mask-image: linear-gradient(black 74%, transparent);
   }
@@ -60,7 +61,7 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
   header { position: relative; }
 
   @media (max-width: 48rem) {
-    .flagged .heading :global(.controls) { top: 3.5rem; }
+    .flagged .heading :global(.controls) { top: calc(3.5rem + env(safe-area-inset-top, 0px)); }
   }
 
   .posts .sky {
@@ -84,7 +85,6 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
   }
 
   .horizon {
-    --extent: clamp(18rem, 47svh, 33rem);
     height: calc(var(--extent) * 1.5);
     margin-bottom: calc(var(--extent) * -0.5);
     background:
@@ -103,7 +103,7 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 
   .heading {
     isolation: isolate;
-    width: min(90%, 72rem);
+    width: min(90%, 72rem, 100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
     margin: clamp(-8rem, -12svh, -5rem) auto 0;
   }
 
