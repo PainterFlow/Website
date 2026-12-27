@@ -145,7 +145,8 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
   p.muted { font-size: .9rem; }
   textarea { width: 100%; color: inherit; background: transparent; border: 0; font: inherit; }
   textarea:focus, #preview:focus { outline: none; }
-  textarea:focus::placeholder { color: #bcbcbc; }
+  .modal textarea { -webkit-tap-highlight-color: transparent; }
+  #editor:not(.modal) textarea:focus::placeholder { color: #bcbcbc; }
   textarea::placeholder { color: #999; opacity: 1; }
   #title, #summary, #title + :global(.tag-mirror), #summary + :global(.tag-mirror) { padding: .35rem 0; min-width: 0; overflow-wrap: anywhere; }
   #title, #title + :global(.tag-mirror) { font-size: clamp(1.7rem, 5vw, 2.25rem); font-weight: 700; }
@@ -164,20 +165,24 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     overflow: auto;
     flex: none;
   }
+  .modal .writing-area, .modal .writing-area .tag-field:not(:has(textarea[hidden])) {
+    display: flex;
+    flex-direction: column;
+  }
   .modal .writing-area {
     flex: 1;
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     border-top: 1px solid #393939;
   }
-  .modal .writing-area .tag-field, .modal #body:not([hidden]), .modal #preview { min-height: 100%; }
+  .modal .writing-area .tag-field, .modal #body:not([hidden]) { flex: 1 0 auto; min-height: 0; }
+  .modal #preview { min-height: 100%; }
   @media (max-height: 36rem) {
     .modal .post-manager, .modal .actions { margin-bottom: .2rem; }
-    .modal .post-fields { display: block; min-height: 0; overflow: auto; }
+    .modal .post-fields { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
     .modal .post-fields > :is(.tag-field, #summary-preview) { max-height: none; }
-    .modal .writing-area { margin-top: .2rem; overflow: visible; }
+    .modal .writing-area { flex: 1 0 auto; margin-top: .2rem; overflow: visible; }
   }
   .tag-field { position: relative; }
   .tag-field:has(textarea[hidden]) { display: none; }
