@@ -1,12 +1,13 @@
 ---
 import { tagParts } from "../markdown/tags.mjs";
-import { avatar } from "../socials";
+import { activeProfiles } from "../server/mentions";
 const { value = "", permalink, project } = Astro.props;
+const parts = tagParts(value, project ? "project" : "markdown");
+const profiles = !project && parts.some(part => part.username) ? await activeProfiles(Astro.request) : undefined;
 ---
-{tagParts(value, project ? "project" : "markdown").map(({ text, href, username }) => {
+{parts.map(({ text, href, username }) => {
   if (username) {
-    const profile = avatar(username);
-    return profile.href ? <a class="user-mention" href={profile.href}>{text}</a> : <span class="user-mention">{text}</span>;
+    return profiles?.has(username) ? <a class="user-mention" href={`/${username}/`}>{text}</a> : <span class="user-mention">{text}</span>;
   }
   if (href) return <a class="post-tag" {href}>{text}</a>;
   return permalink ? <a href={permalink}>{text}</a> : text;

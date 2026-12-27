@@ -1,6 +1,6 @@
 export const tagPattern = /(?<![\w#])#(?=\w*[a-zA-Z])\w{3,}/g;
 const mention = /(?<![\w@/])@u:(\w{1,32})(?!\w)/g;
-const author = /(?<![\w@/])@\w{1,32}(?!\w)/g;
+const author = /(?<![\w@/])@(\w{1,32})(?!\w)/g;
 const combined = pattern => new RegExp(tagPattern.source + "|" + pattern.source, "g");
 const markdown = combined(mention);
 const search = combined(author);
@@ -24,7 +24,7 @@ export function tagParts(value, mode = "markdown") {
   return parts;
 }
 
-export function linkTags(node, profiles, mode = "markdown") {
+export function linkTags(node, profiles = new Set(), mode = "markdown") {
   node.children = node.children.flatMap(child => {
     if (child.type === "element" && !["a", "pre", "code", "button", "script", "style", "textarea", "kbd", "samp"].includes(child.tagName))
       linkTags(child, profiles, mode);

@@ -1,5 +1,7 @@
 ---
 import TaggedText from "../../components/TaggedText.astro";
+import { displayText } from "../../markdown/tags.mjs";
+import { linkMentions } from "../../server/mentions";
 import { avatar } from "../../socials";
 import Avatar from "../../components/Avatar.astro";
 import { latestNews } from "../../server/posts";
@@ -14,7 +16,7 @@ const posts = await latestNews();
 ---
 
 {!posts.length && <p>No posts yet.</p>}
-{posts.map(({ username, title, slug, date, body, summary, media, alignment }) => {
+{posts.map(async ({ username, title, slug, date, body, summary, media, alignment }) => {
   const profile = avatar(username);
   const Author = profile.href ? "a" : "span";
   return (
@@ -29,9 +31,9 @@ const posts = await latestNews();
         </div>
         <h3><TaggedText value={title} permalink={`/posts/${slug}/`} /></h3>
         <div class="news-text">
-          {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={body} />}
-          <div class="markdown-article news-summary" set:html={summary} />
-          <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${title}`}>Read more</a>
+          {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={await linkMentions(body, Astro.request)} />}
+          <div class="markdown-article news-summary" set:html={await linkMentions(summary, Astro.request)} />
+          <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${displayText(title)}`}>Read more</a>
         </div>
         {media && <div class:list={["attachment-slot", { "md-spoiler": media.spoiler }]}>
           {media.spoiler && <button class="md-spoiler-toggle" type="button" aria-expanded="false" aria-label="Show spoiler" />}
@@ -43,7 +45,7 @@ const posts = await latestNews();
           </div>
         </div>}
       </div>
-      <button type="button" aria-label={`Show ${title}`}></button>
+      <button type="button" aria-label={`Show ${displayText(title)}`}></button>
     </article>
   );
 })}

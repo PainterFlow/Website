@@ -1,4 +1,4 @@
-import { tagParts } from "./markdown/tags.mjs";
+import { displayText, tagParts } from "./markdown/tags.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
 
@@ -440,7 +440,7 @@ export function initEditor(root: HTMLElement) {
         }
         const link = draftTemplate.content.querySelector("a")!.cloneNode(true) as HTMLAnchorElement;
         link.href = "/admin/posts/?edit=" + encodeURIComponent(post.slug);
-        link.textContent = post.title;
+        link.textContent = displayText(post.title);
         if (post.slug === slug) link.setAttribute("aria-current", "page");
         list.append(link);
       }
@@ -472,7 +472,7 @@ export function initEditor(root: HTMLElement) {
 
   const remove = root.querySelector<HTMLButtonElement>("#delete-post");
   if (remove) remove.onclick = async () => {
-    if (!await confirmChange(`Permanently delete "${titleField.defaultValue}"? This cannot be undone.`, "Delete post")) return;
+    if (!await confirmChange(`Permanently delete "${displayText(titleField.defaultValue)}"? This cannot be undone.`, "Delete post")) return;
     run("Deleting...", async () => {
       await api({ action: "delete", slug, created, revision: Number(revision) });
       saved = true;

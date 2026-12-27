@@ -77,6 +77,8 @@ Dashboard messages appear in Settings. Browser delivery uses the existing VAPID 
 
 To add a profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, local icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL.
 
+Write `@u:username` in posts, project Markdown and project descriptions. Readers see `@username` with a link when the account has a socials page. Search posts with `@username #tag` to filter by author and hashtag. Plain `@filename` in Markdown still refers to media.
+
 The new user dialog previews the matching icon as you type. A deployed profile returns 404 until an account matches its filename, ignoring case. Deleting the account hides the page immediately. PainterFlow11 uses the built-in GitHub account. The [Testificate sample](src/md-files/socials/testificate.md) has its own copy of the favicon and does not create an account.
 
 Run `npm run test:accounts` with an isolated local database. Development and preview builds include /account-tests/ for checking the current session and /profile-tests/ for comparing bylines.

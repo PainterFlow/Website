@@ -6,6 +6,8 @@ import { z } from "astro/zod";
 import { cleanExpiredUploads, localUploads, mime, validUpload } from "../../server/media";
 import { limited } from "../../server/limit";
 import { renderBody, renderSummary, type Attachment } from "../../markdown/post-body";
+import { linkMentions } from "../../server/mentions";
+import { displayText } from "../../markdown/tags.mjs";
 import { excerpt } from "../../markdown/excerpt";
 import { deploymentKey, findPost, postFileReferences, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
@@ -169,7 +171,7 @@ export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>
       emit("media.created", user.id, data.id);
       return reply({ id: data.id });
     }
-    const names = [...new Set(Array.from(data.body.matchAll(/@([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
+    const names = [...new Set(Array.from(data.body.matchAll(/@(?!u:)([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
     if (names.length > 1000) return reply({ error: "Too many attachment handles." }, 400);
     // Existing post aliases take priority over new library names.
     const media = names.length ? await sql<(Attachment & { linked: boolean })[]>`
@@ -195,9 +197,12 @@ export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
     if (data.action === "preview") {
       await audit(sql, user, "post_preview", { slug: data.slug });
-      return reply({ html, summary: renderSummary(data.summary) });
+      return reply({
+        html: await linkMentions(html, request),
+        summary: await linkMentions(renderSummary(data.summary), request),
+      });
     }
-    const requestedSlug = slugForTitle(data.title);
+    const requestedSlug = slugForTitle(displayText(data.title));
     const writeAlignment = data.alignment !== undefined && await hasAlignment();
     if (!writeAlignment && data.alignment && data.alignment !== "left") {
       return reply({ error: "Apply database migration 006 before saving centered or right-aligned posts." }, 503);
@@ -264,7 +269,7 @@ export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>
     if (saved && data.slug) await purgeImages();
     if (saved?.firstPublication) {
       emit("post.published", user.id, saved.row.slug);
-      waitUntil(notifyPost(saved.row.slug, data.title).catch(() => console.warn("Post notifications failed.")));
+      waitUntil(notifyPost(saved.row.slug, displayText(data.title)).catch(() => console.warn("Post notifications failed.")));
     }
     return saved ? reply(saved.row) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);
   } catch (error) {

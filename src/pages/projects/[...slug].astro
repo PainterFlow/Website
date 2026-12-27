@@ -2,6 +2,7 @@
 import TaggedText from "../../components/TaggedText.astro";
 import { siGithub } from "simple-icons";
 import Button from "../../components/Button.astro";
+import { displayText } from "../../markdown/tags.mjs";
 import { excerpt } from "../../markdown/excerpt";
 import { getCollection, render } from "astro:content";
 import MarkdownArticle from "../../components/MarkdownArticle.astro";
@@ -22,7 +23,7 @@ const { project } = Astro.props;
 const { Content } = await render(project);
 ---
 
-<SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, project.data.description)} article>
+<SiteLayout title={project.data.title} description={excerpt(project.rendered?.html, displayText(project.data.description ?? ""))} article>
   <StarHeader slot="intro" title={project.data.title} shape={project.data.stars_shape} flag={project.data.flag}>
     <Fragment slot="left">
       {project.data.github && (
