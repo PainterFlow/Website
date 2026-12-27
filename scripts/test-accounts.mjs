@@ -170,5 +170,17 @@ export async function run(origin, db) {
   await login("Alice", 429);
   await db.exec("UPDATE login_attempts SET expires_at = now() - interval '1 second'");
   await login("Alice");
+  const aliceId = (await db.query("SELECT id::text FROM accounts WHERE username = 'Alice'")).rows[0].id;
+  const switchUser = { action: "login", id: aliceId };
+  await request(accounts, 400, "", { action: "login", id: "1" });
+  await request(accounts, 404, "", { action: "login", id });
+  await request(accounts, 403, "guest=1", switchUser);
+  assert.match(await (await request("/dashboard/", 200)).text(), /id="login-user"/);
+  const switched = await request(accounts, 200, "", switchUser);
+  const session = switched.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
+  assert.equal((await (await request("/api/session", 200)).json()).signedIn, false);
+  await db.query("UPDATE accounts SET permissions = ARRAY['user_management'] WHERE id = $1", [aliceId]);
+  assert.doesNotMatch(await (await request("/dashboard/", 200, session)).text(), /id="login-user"/);
+  await request(accounts, 403, session, { action: "login", id });
   console.log("Account checks passed");
 }

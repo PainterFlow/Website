@@ -8,7 +8,9 @@
   overflow: clip;
   color: #e1e1e1;
   background: var(--field-background);
-  font: 14px/22px "Inter", "Segoe UI", sans-serif;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
   letter-spacing: -.12px;
 }
 
