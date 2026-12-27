@@ -16,7 +16,7 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
   </nav>}
 </section>
 <style>
-  #results { padding-top: .5rem; }
+  #results { padding-top: 1rem; }
   nav {
     /* Fade the last line and the shared spoiler canvas together. */
     --overlap: 3.8rem;
@@ -26,7 +26,7 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
     display: flex;
     justify-content: center;
     gap: 2rem;
-    margin-top: calc(-1 * var(--overlap));
+    margin-top: calc(-1 * var(--overlap) - .5rem);
     padding: calc(var(--overlap) + 1.25rem) 0 1.25rem;
     background: linear-gradient(transparent, var(--page-background) calc(var(--overlap) + 1rem));
   }
