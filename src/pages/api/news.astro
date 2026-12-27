@@ -15,13 +15,16 @@ const posts = await latestNews();
 
 {!posts.length && <p>No posts yet.</p>}
 {posts.map(({ username, title, slug, date, body, summary, media, alignment }) => {
+  const profile = avatar(username);
+  const Author = profile.href ? "a" : "span";
   return (
     <article>
       <div class="news-content">
         <div class="byline">
-          {avatar(username).href ? <a href={avatar(username).href} aria-label={username + " on Socials"}><Avatar src={avatar(username).icon} inline /></a>
-            : <Avatar src={avatar(username).icon} inline />}
-          <strong>{username}</strong>
+          <Author class="author" href={profile.href}>
+            <Avatar src={profile.icon} inline />
+            <strong>{username}</strong>
+          </Author>
           {date && <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>}
         </div>
         <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : <a href={`/posts/${slug}/`}>{text}</a>)}</h3>
