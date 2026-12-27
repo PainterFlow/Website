@@ -10,7 +10,7 @@ const { missing = false } = Astro.props;
     aria-label={missing ? "404, page not found" : "PainterFlow11 smiling face made of stars"}></canvas>
 </div>
 <a class="skip" class:list={{ home: missing }} href={missing ? "/" : "#work"}>
-  {missing ? "Home" : "Projects"} <Arrow direction={missing ? "right" : "down"} />
+  {missing ? <span>Home</span> : "Projects"} <Arrow direction={missing ? "right" : "down"} />
 </a>
 
 <script>
@@ -27,6 +27,11 @@ const { missing = false } = Astro.props;
     display: inline-flex;
     align-items: center;
     gap: .3em;
+    line-height: 1;
+  }
+  .home span { text-box: trim-both cap alphabetic; }
+  .home :global(svg) {
+    display: block;
   }
   .skip {
     position: absolute;

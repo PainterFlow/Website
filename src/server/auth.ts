@@ -16,10 +16,11 @@ type Permission = typeof permissions[number];
 export type User = { id: string; username: string; permissions: Permission[]; admin: boolean };
 export const owner = "PainterFlow11";
 export const can = (user: User | undefined, permission: Permission) =>
-  !!user && (user.admin || user.permissions.includes(permission));
+  !!user && (user.admin || user.permissions.includes(permission) ||
+    (permission === "post_creation" && user.permissions.includes("post_management")));
 export const canEdit = (user: User | undefined, author: string) =>
   can(user, "post_management") || (can(user, "post_creation") && user?.id === author);
-export const writer = (user?: User) => can(user, "post_creation") || can(user, "post_management");
+export const writer = (user?: User) => can(user, "post_creation");
 
 export async function editor(cookies: AstroCookies): Promise<User | undefined> {
   const token = cookies.get("editor")?.value;
@@ -44,7 +45,7 @@ export async function banned(request: Request) {
   return !!row;
 }
 
-export async function signIn(id: string, request: Request, cookies: AstroCookies) {
+export async function signIn(id: string, request: Request, cookies: AstroCookies, verifier?: string) {
   const token = nonce();
   const sql = db();
   const session = {
@@ -52,13 +53,21 @@ export async function signIn(id: string, request: Request, cookies: AstroCookies
     ...sessionNetwork(request.headers), device: deviceLabel(request.headers.get("user-agent") ?? ""),
   };
   const previous = cookies.get("editor")?.value;
-  await sql.begin(async tx => {
+  const valid = await sql.begin(async tx => {
+    // Serialize password logins with resets so an old password cannot open a new session.
+    if (verifier !== undefined) {
+      const [current] = await tx`SELECT verifier FROM accounts WHERE id = ${id} FOR SHARE`;
+      if (current?.verifier !== verifier) return false;
+    }
     await tx`INSERT INTO editor_sessions ${tx(session)}`;
     if (previous) await tx`DELETE FROM editor_sessions WHERE token_hash = ${hash(previous)}`;
+    return true;
   });
+  if (!valid) return false;
   cookies.set("editor-present", "1", { ...cookie, httpOnly: false, maxAge: 43200 });
   cookies.set("editor", token, { ...cookie, maxAge: 43200 });
   emit("login", id);
+  return true;
 }
 
 export const privateHeaders = {

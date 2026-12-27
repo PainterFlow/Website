@@ -10,7 +10,7 @@ const { devices, username } = Astro.props;
 const { href } = avatar(username);
 ---
 <section>
-  <h2>Active devices <span>{href ? <a {href}>@{username}</a> : "@" + username}</span></h2>
+  <h2>Active devices <span>({href ? <a {href}>@{username}</a> : "@" + username})</span></h2>
   <ul>
     {devices.map(device => {
       const [browser, platform] = device.label.split(" on ");

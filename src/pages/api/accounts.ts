@@ -12,7 +12,7 @@ const id = z.string().regex(/^-[1-9]\d{0,18}$/).refine(value => BigInt(value) >=
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), username: z.string().regex(/^[A-Za-z0-9_]{1,32}$/),
     password: z.string().min(15).max(256), permissions: grants }),
-  z.object({ action: z.literal("update"), id, permissions: grants }),
+  z.object({ action: z.literal("update"), id, permissions: grants, password: z.string().min(15).max(256).optional() }),
   z.object({ action: z.literal("login"), id }),
   z.object({ action: z.literal("delete"), id }),
 ]);
@@ -46,6 +46,19 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     emit("account.created", user.id, account.id);
   } else {
     if (data.id === user.id) return reply(403, "You cannot change your own account.");
+    if (data.action === "update" && data.password) {
+      if (!user.admin) return reply(403, "Access denied.");
+      const { salt, verifier } = await credentials(data.password);
+      const updated = await sql.begin(async tx => {
+        const rows = await tx`UPDATE accounts SET permissions = ${data.permissions}, salt = ${salt},
+          verifier = ${verifier} WHERE id = ${data.id} RETURNING id`;
+        await tx`DELETE FROM editor_sessions WHERE github_id = ${data.id}`;
+        return rows.length;
+      });
+      if (!updated) return reply(404, "Account no longer exists.");
+      emit("password.reset", user.id, data.id);
+      return reply(200);
+    }
     const changed = data.action === "update"
       ? await sql`UPDATE accounts SET permissions = ${data.permissions} WHERE id = ${data.id}`
       : await sql.begin(async tx => {

@@ -37,6 +37,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <p id="no-users" hidden>No matching users.</p>
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
+      {Astro.props.user.admin && <label hidden><input type="checkbox" id="reset-password" /> Change password and sign out all devices</label>}
       <fieldset>
         <Credentials create>
           <span class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
@@ -71,6 +72,10 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     const form = root.querySelector<HTMLFormElement>("#account-form")!;
     const [credentials, grants] = form.querySelectorAll("fieldset");
     const username = credentials.querySelector<HTMLInputElement>("[name=username]")!;
+    const reset = form.querySelector<HTMLInputElement>("#reset-password");
+    if (reset) reset.onchange = () => {
+      credentials.hidden = credentials.disabled = !reset.checked;
+    };
     const match = credentials.querySelector<HTMLElement>(".match")!;
     const icons = new Map<string, string>(JSON.parse(match.dataset.icons!));
     const image = match.querySelector("img")!;
@@ -105,6 +110,9 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
         heading.replaceChildren(link);
       }
       credentials.hidden = credentials.disabled = !!card;
+      username.disabled = username.closest("label")!.hidden = !!card;
+      credentials.querySelector(".password label")!.textContent = card ? "New password" : "Password";
+      if (reset) reset.parentElement!.hidden = !card || locked;
       checkProfile();
       grants.disabled = locked;
       form.querySelector(".locked")!.textContent = id === "owner" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
@@ -128,7 +136,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       try {
         const response = await fetch("/api/accounts", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, id, username: fields.get("username"), password: fields.get("password"),
+          body: JSON.stringify({ action, id, username: fields.get("username"), password: action === "create" || (action === "update" && reset?.checked) ? fields.get("password") : undefined,
             permissions: fields.getAll("permissions") }),
         });
         if (response.ok && action === "login") location.replace("/");

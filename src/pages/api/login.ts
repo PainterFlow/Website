@@ -35,6 +35,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
   await sql`DELETE FROM login_attempts WHERE address = ${ip} AND (failures < 3 OR expires_at <= now())`;
   if (await banned(request)) return fail(429);
-  await signIn(account.id, request, cookies);
+  if (!await signIn(account.id, request, cookies, account.verifier)) return fail(401);
   return Response.json({ location: destination(String(form?.get("returnTo") || "/")) }, { headers: privateHeaders });
 };

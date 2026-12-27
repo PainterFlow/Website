@@ -1,14 +1,12 @@
 ---
 import PostBell from "../../components/PostBell.astro";
 import CreatePost from "../../components/CreatePost.astro";
-import Button from "../../components/Button.astro";
 import AddButton from "../../components/AddButton.astro";
 import ExpandableSearch from "../../components/ExpandableSearch.astro";
 import PostResults from "../../components/PostResults.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { can } from "../../server/auth";
 import { postSearch } from "../../server/search";
 export const prerender = false;
 const search = await postSearch(Astro);
@@ -20,7 +18,6 @@ const { query, canEdit } = search;
   <StarHeader slot="intro" title="Posts" shape="bird">
     <div slot="left" class="post-actions">
       <ExpandableSearch value={query} />
-      {!canEdit && can(search.user, "post_management") && <Button href="/admin/posts/" variant="quiet">Manage posts</Button>}
       {canEdit && <AddButton href="/admin/posts/" controls="create-post" label="New post" />}
     </div>
     <PostBell slot="right" />
