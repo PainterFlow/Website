@@ -122,6 +122,8 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     const dialog = editor.closest("dialog");
     if (dialog) {
       const trigger = document.querySelector<HTMLAnchorElement>('[aria-controls="create-post"]')!;
+      const close = dialog.querySelector<HTMLButtonElement>('header button')!;
+      dialog.addEventListener("focus", () => close.focus({ preventScroll: true }));
       let ready = false;
       trigger.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -131,7 +133,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
           initEditor(editor);
           ready = true;
         }
-        editor.querySelector("textarea")?.focus();
+        if (event.detail === 0) editor.querySelector("textarea")?.focus();
       });
     } else initEditor(editor);
   }

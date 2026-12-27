@@ -1,3 +1,6 @@
+import { unified } from "unified";
+import parse from "remark-parse";
+import gfm from "remark-gfm";
 import { mediaURL } from "./media-url.mjs";
 
 const symbols = new Map([
@@ -20,26 +23,23 @@ const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\
 
 const smallTextToken = "\uE000";
 const smallTextLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})-#[ \t]+/;
-const fenceLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})(`{3,}|~{3,})(.*)$/;
-// A closing fence can sit inside a list item or quote, but cannot start one.
-const fenceEnd = /^([ \t>]*)(`{3,}|~{3,})[ \t]*$/;
+const parser = unified().use(parse).use(gfm);
 
 export function markdownSmallText(source) {
-  let fence;
+  if (!source.includes("-#")) return source;
+  // Let Markdown handle indentation, nested containers and matching fence lengths.
+  const literalLines = new Set();
+  function collect(node, parent) {
+    if (node.type === "code" || node.type === "html" || node.type === "inlineCode") {
+      const { start, end } = node.position;
+      const inline = node.type === "inlineCode" || parent.type === "paragraph";
+      for (let line = start.line + Number(inline); line <= end.line; line++) literalLines.add(line);
+    }
+    node.children?.forEach(child => collect(child, node));
+  }
+  collect(parser.parse(source));
   return source.split(/(\r\n|\n|\r)/).map((part, index) => {
-    if (index % 2) return part;
-    if (fence) {
-      const [, indent, marker] = part.match(fenceEnd) ?? [];
-      if (marker?.startsWith(fence.char) && marker.length >= fence.length && indent.length <= fence.indent + 3) {
-        fence = undefined;
-      }
-      return part;
-    }
-    const [, indent, marker, info] = part.match(fenceLine) ?? [];
-    if (marker && !(marker.startsWith("`") && info.includes("`"))) {
-      fence = { char: marker[0], length: marker.length, indent: indent.length };
-      return part;
-    }
+    if (index % 2 || literalLines.has(index / 2 + 1)) return part;
     return part.replace(smallTextLine, `$1###### ${smallTextToken}`);
   }).join("");
 }

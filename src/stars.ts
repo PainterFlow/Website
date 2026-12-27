@@ -385,7 +385,7 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
 export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   const sprites = [...starSprites];
   const island = shape === "dynamic island";
-  // Windows Arse SiriBubble gradients, sampled along the two ribbons.
+  // Smile SiriBubble gradients, sampled along the two ribbons.
   const warm = ["#73f299", "#8cffa6", "#ccffbf", "#ffffeb", "#fffab3", "#ffcc4d", "#ff8026", "#f2591a"];
   const cool = ["#d9338c", "#e640a6", "#b34dff", "#6666ff", "#268cff", "#1accff", "#26d9e6"];
   const colors = island ? [...warm, ...cool].map(color => sprite(color, color, 0, 0.06, color)) : [];
@@ -495,7 +495,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     const sx = edge && !side ? Math.sign(u) : u;
     const sy = edge && side ? Math.sign(v) : v;
 
-    // Sample the 172 by 128 SiriBubble in Windows Arse. Its lower rim
+    // Sample the 172 by 128 SiriBubble in Smile. Its lower rim
     // is brighter, while the translucent interior gets only a few stars.
     const layer = Math.random();
     const rim = layer < 0.16;
