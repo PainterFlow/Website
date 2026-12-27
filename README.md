@@ -50,7 +50,7 @@ Apply [migration 013](db/013-accounts.sql) after 012 before deploying accounts. 
 
 Sign in at /login/. PainterFlow11 uses GitHub. The local editor and PainterFlow11 have permanent admin access. A user manager can create password accounts, grant any non-admin permission and remove other accounts. Deletion signs out all devices and leaves posts under "Deleted user". Sessions last 12 hours. Three consecutive password failures within an hour of each other block sign-in from that IP for one hour.
 
-Use `dashboard` for traffic and device access. A user manager can open the account section without traffic access. Grant `post_creation` for writing and editing your own posts and `post_management` for editing all posts and drafts. Accounts use salted scrypt output for their numeric ID and a separate portion for password verification.
+Use `dashboard` for traffic and device access. A user manager can open the account section without traffic access. Grant `post_creation` for writing and editing your own posts. The editor lists only your own drafts and published posts unless you have `post_management`, which lets you see and manage other authors' work too. Accounts use salted scrypt output for their numeric ID and a separate portion for password verification.
 
 To add a profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, local icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL.
 
@@ -59,6 +59,8 @@ The new user dialog previews the matching icon as you type. A deployed profile r
 Run `npm run test:accounts` with an isolated local database. Development and preview builds include /account-tests/ for checking the current session and /profile-tests/ for comparing bylines.
 
 ## Writing posts
+
+Only admins can browse the post file library, add or change file mentions and embeds, upload files, edit file details or delete files. Post managers can edit text around existing attachments. An admin must publish drafts containing private uploads. Readers can access files on published posts.
 
 Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publish to /posts/SLUG/. The first save sets the URL using the title. Saving a changed title updates the URL. An old public URL redirects only in the deployment that created it and for at most one week. Choose a post below the editor to edit it. Moving a public post to drafts removes public access. It cannot revoke copies or old deployments.
 

@@ -26,7 +26,7 @@ const { query, canEdit } = search;
     <PostBell slot="right" />
   </StarHeader>
   <PostResults {...search} />
-  {canEdit && <CreatePost />}
+  {canEdit && <CreatePost admin={search.user?.admin === true} />}
   <SiteFooter />
 </SiteLayout>
 <style>

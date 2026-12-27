@@ -27,7 +27,7 @@ const posts = !create && !post ? await db()`SELECT title, slug, privat FROM post
   <StarHeader slot="intro" title={heading} shape="red blobface" />
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
-    {create || post ? <PostEditor {post} {create} dashboard={can(user, "dashboard") || can(user, "user_management")} /> :
+    {create || post ? <PostEditor {post} {create} admin={user.admin} dashboard={can(user, "dashboard") || can(user, "user_management")} /> :
       posts.length ? posts.map(row => <p><Button href={"/admin/posts/?edit=" + row.slug}>{row.title}{row.privat && " · Draft"}</Button></p>) : <p>No posts yet.</p>}
   </section>
   <div class="editor-footer"><SiteFooter /></div>
