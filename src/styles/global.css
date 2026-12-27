@@ -120,7 +120,8 @@ body {
 }
 
 .page-content {
-  width: min(100% - 3rem, 48rem);
+  --gutter: max(1.5rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  width: min(100% - 2 * var(--gutter), 48rem);
   margin: 0 auto;
   padding-bottom: 5rem;
 }
