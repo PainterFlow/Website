@@ -1,19 +1,22 @@
 ---
-title: Windows Arse
+title: Smile
 stars_shape: dynamic island
 order: 2
 homepage: true
 preview:
   type: image
-  src: /cdn/windows-arse.png
-  alt: Spotlight search and settings below the Windows Arse island
+  src: /cdn/smile.png
+  alt: Spotlight search and settings below the Smile island
   width: 1088
   height: 612
 flag: private
-description: Windows Arse ports Dynamic Island and Spotlight to Windows and makes them better.
+description: Smile ports Dynamic Island and Spotlight to Windows and makes them better.
 ---
 
-Windows Arse is a private project that ports Dynamic Island and Spotlight from macOS to Windows.
+> [!NOTE]
+> This project page is not up to date at the moment. I will update it (eventually).
+
+Smile is a private project that ports Dynamic Island and Spotlight from macOS to Windows.
 It also modifies Windows to recreate the way Liquid Glass bends light. *More on that later.*
 And to top it all off, I built a fully working version of Codex right into Spotlight.
 
@@ -39,7 +42,7 @@ That was the idea I had when I designed the two. I wanted to copy Apple, but do 
 
 ## Features
 
-I had three things in mind when designing Windows Arse.
+I had three things in mind when designing Smile.
 
 1. It has to run well. It uses *50 MB when it's doing nothing and about 300 MB when Codex is doing something*.
 2. You have to be able to do everything with the keyboard so you don't have to touch your mouse at any point.

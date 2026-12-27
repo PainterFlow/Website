@@ -59,7 +59,7 @@ let frame = 0;
 let lastRender = 0;
 let positionsDirty = true;
 let scrollActiveUntil = 0;
-let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+let resizePending = false;
 let started = false;
 let spoilerId = 0;
 let motion: MediaQueryList;
@@ -190,8 +190,9 @@ function particleStar(): Star {
   };
 }
 
-function chooseRect(rects: Rect[]) {
-  let choice = Math.random() * rects.reduce((total, rect) => total + rect.area, 0);
+function chooseRect(rects: Rect[], particleIndex: number) {
+  // Keep each star at the same fraction of the text when it wraps again.
+  let choice = radicalInverse(particleIndex + 1, 5) * rects.reduce((total, rect) => total + rect.area, 0);
   for (let index = 0; index < rects.length; index += 1) {
     choice -= rects[index].area;
     if (choice <= 0) return index;
@@ -214,7 +215,7 @@ function makeParticle(owner: Spoiler, index: number, count: number): Particle {
   return {
     owner,
     star: particleStar(),
-    rect: chooseRect(owner.rects),
+    rect: chooseRect(owner.rects, index),
     u: (radicalInverse(index + 1, 2) + Math.random() / count) % 1,
     v: (radicalInverse(index + 1, 3) + Math.random() / count) % 1,
     outX: 0,
@@ -272,7 +273,11 @@ function resetParticles(instance: Spoiler) {
     return;
   }
   const count = particleCount(instance.rects);
-  instance.particles = Array.from({ length: count }, (_, index) => makeParticle(instance, index, count));
+  // Keep the existing stars and their animation phases when the layout changes.
+  if (instance.particles.length > count) instance.particles.length = count;
+  while (instance.particles.length < count) {
+    instance.particles.push(makeParticle(instance, instance.particles.length, count));
+  }
 }
 
 function syncParticles() {
@@ -314,12 +319,8 @@ function resizeCanvas() {
 }
 
 function queueResize() {
-  if (resizeTimer) clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    resizeTimer = undefined;
-    resizeCanvas();
-    schedule();
-  }, 180);
+  resizePending = true;
+  schedule();
 }
 
 function ensureRenderer() {
@@ -379,6 +380,7 @@ function updateAccess(instance: Spoiler) {
 function measureAll(force = false) {
   let changed = false;
   for (const instance of instances.values()) {
+    const previous = instance.rects;
     updateMeasurement(instance);
     if (!instance.rects.length && instance.element.closest("news-stack")) {
       if (instance.particles.length) {
@@ -387,6 +389,10 @@ function measureAll(force = false) {
       }
       instance.state = instance.element.classList.contains("is-open") ? "shown" : "hidden";
       continue;
+    }
+    if (instance.rects.length && (previous.length !== instance.rects.length ||
+        instance.rects.some((rect, i) => rect.area !== previous[i].area))) {
+      instance.particles.forEach((particle, i) => particle.rect = chooseRect(instance.rects, i));
     }
     if (instance.state !== "hidden") continue;
     const desired = particleCount(instance.rects);
@@ -551,6 +557,12 @@ function render(now: number) {
   if (!renderer) {
     lastRender = 0;
     return;
+  }
+  // Resizing clears the canvas. Redraw it in the same frame, even at reduced motion.
+  if (resizePending) {
+    resizePending = false;
+    resizeCanvas();
+    lastRender = 0;
   }
   if (moveCanvas()) scrollActiveUntil = now + 160;
   if (cardAnimations.length) {
