@@ -333,3 +333,6 @@ body {
 }
 .read-more:is(:hover, :focus-visible) { color: #929aa4; }
 .read-more:hover { text-decoration: underline; }
+
+.user-mention { color: var(--accent); text-decoration: none; }
+a.user-mention:is(:hover, :focus-visible) { text-decoration: underline; }

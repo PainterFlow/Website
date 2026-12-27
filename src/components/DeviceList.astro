@@ -1,14 +1,16 @@
 ---
+import { avatar } from "../socials";
 import Button from "./Button.astro";
 
 interface Props {
   username: string;
   devices: { id: string; network: string; label: string; current: boolean; expires: string | null }[];
 }
-const { devices } = Astro.props;
+const { devices, username } = Astro.props;
+const { href } = avatar(username);
 ---
 <section>
-  <h2>Active devices <span>@{Astro.props.username}</span></h2>
+  <h2>Active devices <span>{href ? <a {href}>@{username}</a> : "@" + username}</span></h2>
   <ul>
     {devices.map(device => {
       const [browser, platform] = device.label.split(" on ");
@@ -39,6 +41,8 @@ const { devices } = Astro.props;
 </script>
 <style>
   h2 { font-size: 1.3rem; margin: 0; }
+  h2 a { color: inherit; text-decoration: none; }
+  h2 a:is(:hover, :focus-visible) { text-decoration: underline; }
   h2 span { font-size: .9rem; font-weight: normal; color: #aaa; overflow-wrap: anywhere; }
   ul { list-style: none; padding: 0; }
   li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(.5rem, 3vw, 1rem); padding: 1rem 0; border-top: 1px solid #333; }

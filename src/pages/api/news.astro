@@ -1,5 +1,5 @@
 ---
-import { tagParts } from "../../markdown/tags";
+import TaggedText from "../../components/TaggedText.astro";
 import { avatar } from "../../socials";
 import Avatar from "../../components/Avatar.astro";
 import { latestNews } from "../../server/posts";
@@ -27,7 +27,7 @@ const posts = await latestNews();
           </Author>
           {date && <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>}
         </div>
-        <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : <a href={`/posts/${slug}/`}>{text}</a>)}</h3>
+        <h3><TaggedText value={title} permalink={`/posts/${slug}/`} /></h3>
         <div class="news-text">
           {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={body} />}
           <div class="markdown-article news-summary" set:html={summary} />

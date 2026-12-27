@@ -2,6 +2,7 @@
 import type { Post as PostData } from "../server/posts";
 import { embeddedMedia } from "../server/posts";
 import { renderSummary } from "../markdown/post-body";
+import { displayText } from "../markdown/tags.mjs";
 import { excerpt } from "../markdown/excerpt";
 import { editor, canEdit as editable } from "../server/auth";
 import Post from "./Post.astro";
@@ -17,7 +18,7 @@ const summary = excerpt(renderSummary(post.summary));
 const description = post.body.trim().length <= 500 && summary
   ? summary : excerpt(post.html, summary);
 ---
-<SiteLayout {attachment} title={post.title} description={post.privat ? undefined : description || attachment?.alt || post.title} article>
+<SiteLayout {attachment} title={displayText(post.title)} description={post.privat ? undefined : description || attachment?.alt || displayText(post.title)} article>
   <StarHeader slot="intro" title={post.privat ? "Draft" : "Posts"} shape={post.privat ? "red blobface" : "bird"} />
   <Post {post} detail {canEdit} />
   <SiteFooter post />

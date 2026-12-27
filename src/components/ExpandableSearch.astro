@@ -15,7 +15,7 @@ const expanded = String(Boolean(value));
 </form>
 
 <script>
-  import { tagParts } from "../markdown/tags";
+  import { tagParts } from "../markdown/tags.mjs";
 
   for (const form of document.querySelectorAll<HTMLFormElement>("form[data-results]")) {
     const input = form.querySelector("input")!;
@@ -29,7 +29,7 @@ const expanded = String(Boolean(value));
     }
 
     function highlight() {
-      const parts = tagParts(input.value);
+      const parts = tagParts(input.value, "search");
       const tagged = parts.some(part => part.href);
       input.classList.toggle("tagged", tagged);
       mirror.replaceChildren();
@@ -52,12 +52,12 @@ const expanded = String(Boolean(value));
     }
     function openSearch() {
       expand(true);
-      input.focus();
+      input.focus({ preventScroll: true });
       if (!form.hasAttribute("data-local")) highlight();
     }
     button.onclick = openSearch;
-    document.addEventListener("pointerdown", event => {
-      if (!form.contains(event.target as Node)) expand(false);
+    document.addEventListener("click", event => {
+      if (!form.contains(event.target as Node) && document.activeElement === input) input.blur();
     });
     form.onfocusout = event => {
       if (!form.contains(event.relatedTarget as Node)) expand(false);
@@ -69,7 +69,7 @@ const expanded = String(Boolean(value));
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       expand(false);
-      button.focus();
+      button.focus({ preventScroll: true });
     };
     if (form.hasAttribute("data-local")) {
       form.onsubmit = event => event.preventDefault();
@@ -129,6 +129,7 @@ const expanded = String(Boolean(value));
 
 <style>
   button { corner-shape: round; }
+  button svg { flex: none; }
   form {
     width: 32px;
     background: transparent;
@@ -167,6 +168,7 @@ const expanded = String(Boolean(value));
   @supports selector(input::-webkit-search-cancel-button) {
     input.tagged + .mirror { right: 28px; }
   }
+  @media (any-pointer: coarse) { form.text-field { font-size: 16px; } }
   .mirror {
     position: absolute;
     inset: 5px 10px 5px 0;

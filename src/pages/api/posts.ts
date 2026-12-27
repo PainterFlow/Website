@@ -197,7 +197,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     }
     const redirectsReady = await hasPostRedirects();
     const deployment = deploymentKey();
-    const preview = data.body.length > 500 ? excerpt(html) : "";
+    const preview = data.body.length > 500 ? excerpt(html, "", true) : "";
     const saved = await sql.begin(async tx => {
       let current: { slug: string; title: string; published_at: Date | null } | undefined;
       if (data.slug) {

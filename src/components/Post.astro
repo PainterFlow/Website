@@ -1,6 +1,6 @@
 ---
 import type { Post } from "../server/posts";
-import { tagParts } from "../markdown/tags";
+import TaggedText from "./TaggedText.astro";
 import { renderSummary } from "../markdown/post-body";
 import { avatar } from "../socials";
 import Avatar from "./Avatar.astro";
@@ -41,7 +41,7 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
         )}
       </span>
     </header>
-    <h2>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : text)}</h2>
+    <h2><TaggedText value={title} /></h2>
     {post.html !== null ? (
       <MarkdownArticle alignment={post.alignment}><Fragment set:html={post.html} /></MarkdownArticle>
     ) : (
@@ -54,8 +54,8 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
 </article>
 
 <style>
-  .post-tag { color: var(--accent); text-decoration: none; }
-  .post-tag:is(:hover, :focus-visible) { text-decoration: underline; }
+  :global(.post-tag) { color: var(--accent); text-decoration: none; }
+  :global(.post-tag):is(:hover, :focus-visible) { text-decoration: underline; }
   article {
     display: grid;
     grid-template-columns: clamp(2.25rem, 10vw, 3rem) minmax(0, 1fr);

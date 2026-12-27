@@ -27,7 +27,11 @@ export async function run(origin, db) {
   assert.doesNotMatch(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
   await request(accounts, 200, "", { action: "create", username: "Testificate", password, permissions: ["post_creation"] });
   const page = await request(profile, 200, "guest=1");
-  assert.match(await page.text(), /src="\/testificate.png"/);
+  const profileHtml = await page.text();
+  assert.match(profileHtml, /data-shape="horizon"/);
+  assert.match(profileHtml, /https:\/\/astro.build\/favicon.svg/);
+  assert.equal(parse(profileHtml).querySelector("a.user-mention").text, "@PainterFlow11");
+  assert.match(profileHtml, /src="\/testificate.png"/);
   assert.match(page.headers.get("cache-control"), /no-store/);
   assert.match(await (await request("/profile-tests/", 200, "guest=1")).text(), /href="\/testificate\/"/);
   const sample = (await db.query("SELECT id::text FROM accounts WHERE username = 'Testificate'")).rows[0];
@@ -99,8 +103,15 @@ export async function run(origin, db) {
   };
   await checkAuthor("/posts/drafts/test/", bob);
   await request("/api/posts", 403, bob, post);
-  await request("/api/posts", 200, bob, { ...identity, ...post, privat: false });
+  await request("/api/posts", 200, bob, { ...identity, ...post, privat: false,
+    body: "#sample @u:PainterFlow11 @u:Bob `@u:Testificate`" });
   for (const path of ["/posts/test/", "/api/news", "/posts/"]) await checkAuthor(path, "guest=1");
+  const results = async q => parse(await (await request("/posts/?q=" + encodeURIComponent(q), 200, "guest=1")).text());
+  const match = await results("@TESTIFICATE #sample");
+  assert.equal(match.querySelector('a.user-mention[href="/painterflow11/"]').text, "@PainterFlow11");
+  assert.equal(match.querySelector("span.user-mention").text, "@Bob");
+  assert.equal(match.querySelector("code").text, "@u:Testificate");
+  assert.equal((await results("@Bob #sample")).querySelector(".author"), null);
   assert.deepEqual(await list(alice), []);
   assert.deepEqual(await list(bob), [{ slug: "test", title: "Test", privat: false }]);
   assert.deepEqual(await list(testificate), await list(bob));

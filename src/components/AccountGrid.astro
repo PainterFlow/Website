@@ -20,16 +20,18 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <div class="grid" id="user-grid">
     {users.map(({ id, username, permissions }) => {
       const { icon, href } = avatar(username);
-      return <button data-id={id} data-name={username} data-grants={permissions.join(",")}
-        data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
-        <span class="portrait">
-          <img src={icon} width="40" height="40" alt="" />
-          {!href && <span class="warning" title="No socials page" role="img" aria-label="No socials page">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 21h20ZM12 9v6m0 2v2"/></svg>
-          </span>}
-        </span>
-        <span>@{username}</span>
-      </button>;
+      return <div class="user">
+        <button aria-label={"Edit @" + username} data-id={id} data-name={username} data-profile={href} data-grants={permissions.join(",")}
+          data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
+          <span class="portrait">
+            <img src={icon} width="40" height="40" alt="" />
+            {!href && <span class="warning" title="No socials page" role="img" aria-label="No socials page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 21h20ZM12 9v6m0 2v2"/></svg>
+            </span>}
+          </span>
+        </button>
+        {href ? <a {href}>@{username}</a> : <span>@{username}</span>}
+      </div>;
     })}
   </div>
   <p id="no-users" hidden>No matching users.</p>
@@ -89,7 +91,17 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       error.textContent = "";
       id = card?.dataset.id;
       const locked = card?.dataset.locked === "yes";
-      dialog.querySelector("h2")!.textContent = card ? "@" + card.dataset.name : "New user";
+      const heading = dialog.querySelector("h2")!;
+      heading.tabIndex = -1;
+      heading.autofocus = !!card;
+      username.autofocus = !card;
+      heading.textContent = card ? "@" + card.dataset.name : "New user";
+      if (card?.dataset.profile) {
+        const link = document.createElement("a");
+        link.href = card.dataset.profile;
+        link.textContent = heading.textContent;
+        heading.replaceChildren(link);
+      }
       credentials.hidden = credentials.disabled = !!card;
       checkProfile();
       grants.disabled = locked;
@@ -101,6 +113,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       submit.hidden = locked;
       submit.textContent = card ? "Save changes" : "Create account";
       dialog.showModal();
+      if (card) heading.focus({ preventScroll: true });
     }
     for (const card of cards) card.onclick = () => open(card);
     root.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
@@ -132,14 +145,22 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   }
 </script>
 <style>
+  #accounts :global(dialog h2:focus) { outline: none; }
+  #accounts :global(dialog h2 a) { color: inherit; text-decoration: none; }
+  #accounts :global(dialog h2 a:is(:hover, :focus-visible)) { text-decoration: underline; }
   #accounts { margin-top: 2rem; }
   header { display: flex; align-items: center; gap: .25rem; margin: .6rem 0 .45rem; }
   header :global(form) { min-width: 0; }
   footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   h2 { margin: 0; font-size: 1.3rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .25rem; }
-  .grid button { display: grid; align-content: start; justify-items: center; gap: .4rem; border: 0; border-radius: .7rem; padding: .65rem .3rem; background: transparent; color: inherit; font: inherit; font-size: .82rem; cursor: pointer; overflow-wrap: anywhere; }
-  .grid button:is(:hover, :focus-visible) { background: #262626; }
+  .grid button { display: grid; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .grid button::after { content: ""; position: absolute; inset: 0; border-radius: .7rem; }
+  .user a { position: relative; color: inherit; text-decoration: none; }
+  .user a:is(:hover, :focus-visible) { text-decoration: underline; }
+  .user:has(button[hidden]) { display: none; }
+  .user { position: relative; display: grid; align-content: start; justify-items: center; gap: .4rem; border: 0; border-radius: .7rem; padding: .65rem .3rem; background: transparent; color: inherit; font: inherit; font-size: .82rem; cursor: pointer; overflow-wrap: anywhere; }
+  .user:is(:hover, :focus-within) { background: #262626; }
   img { display: block; border-radius: 50%; object-fit: cover; }
   .portrait { position: relative; }
   .warning { position: absolute; top: -.25rem; right: -.35rem; padding: 2px; display: grid; border-radius: 50%; background: #171717; color: #f0b575; }
