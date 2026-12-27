@@ -3,7 +3,7 @@ import { db } from "../server/db";
 import { owner, permissions } from "../server/auth";
 import { avatar, pages } from "../socials";
 import Button from "./Button.astro";
-import IconButton from "./IconButton.astro";
+import AddButton from "./AddButton.astro";
 import ExpandableSearch from "./ExpandableSearch.astro";
 import Credentials from "./Credentials.astro";
 import EditorDialog from "./EditorDialog.astro";
@@ -13,12 +13,8 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
 ---
 <section id="accounts">
   <h2>Users</h2>
-  <header>
-    <IconButton id="add-user" label="New user" aria-haspopup="dialog" aria-controls="account-dialog">
-      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M12 5v14M5 12h14" />
-      </svg>
-    </IconButton>
+  <header class="compact-controls">
+    <AddButton id="add-user" label="New user" controls="account-dialog" />
     <ExpandableSearch local label="Search users" target="user-grid" />
   </header>
   <div class="grid" id="user-grid">
@@ -40,11 +36,12 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
       <fieldset>
-        <Credentials create />
-        <div class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
-          <img width="28" height="28" alt="" hidden />
-          <span></span>
-        </div>
+        <Credentials create>
+          <span class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
+            <img width="20" height="20" alt="" hidden />
+            <span></span>
+          </span>
+        </Credentials>
       </fieldset>
       <p class="locked"></p>
       <fieldset>
@@ -80,9 +77,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       const icon = icons.get(name);
       image.hidden = !icon;
       if (icon) image.src = icon;
-      match.querySelector("span")!.textContent = icon
-        ? "Matching socials page found at /" + name + "/"
-        : "No socials page for this username.";
+      match.querySelector("span")!.textContent = icon ? "Socials found" : "No socials page";
     }
     username.addEventListener("input", checkProfile);
     const remove = form.querySelector<HTMLButtonElement>("#remove-user")!;
@@ -139,8 +134,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
 <style>
   #accounts { margin-top: 2rem; }
   header { display: flex; align-items: center; gap: .25rem; margin: .6rem 0 .45rem; }
-  header :global(#add-user) { flex: 0 0 2rem; min-height: 2rem; padding: 0; border-radius: 50%; color: #a3a3a3; }
-  header :global(#add-user:hover) { color: #fff; background: #ffffff1c; }
   header :global(form) { min-width: 0; }
   footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   h2 { margin: 0; font-size: 1.3rem; }
@@ -150,10 +143,12 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   img { display: block; border-radius: 50%; object-fit: cover; }
   .portrait { position: relative; }
   .warning { position: absolute; top: -.25rem; right: -.35rem; padding: 2px; display: grid; border-radius: 50%; background: #171717; color: #f0b575; }
-  .match { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: #bbb; }
+  .match { display: flex; align-items: center; gap: .35rem; min-width: 0; font-size: .8rem; color: #bbb; }
+  .match span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .match img { flex: none; }
   fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
   fieldset:not([hidden]) { display: grid; gap: .85rem; }
-  fieldset label { display: flex; gap: .55rem; align-items: center; text-transform: capitalize; }
+  fieldset:last-of-type label { display: flex; gap: .55rem; align-items: center; text-transform: capitalize; }
   input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: #82dcb0; }
   .locked { color: #bbb; }
   #accounts :global([hidden]), p:empty { display: none; }

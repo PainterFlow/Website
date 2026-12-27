@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parse } from "node-html-parser";
 
 export async function run(origin, db) {
   const request = async (path, status, cookie = "", data) => {
@@ -53,6 +54,33 @@ export async function run(origin, db) {
   assert.match(dashboard, /@Bob/);
   assert.doesNotMatch(dashboard, /Owner device|data-name="Alice"|id="account-dialog"/);
   const post = { action: "save", title: "Test", body: "Private @photo", summary: "", privat: true };
+  // Alice has only post_creation. Read the revision and timestamp from her editor.
+  await request("/api/posts", 200, alice, { ...post, title: "Mine" });
+  const own = async (changes) => {
+    const editor = parse(await (await request("/admin/posts/?edit=mine", 200, alice)).text()).querySelector("#editor");
+    const { "data-slug": slug, "data-created": created, "data-revision": revision } = editor.attributes;
+    await request("/api/posts", 200, alice, { ...post, title: "Mine", slug, created, revision: Number(revision), ...changes });
+  };
+  const drafts = await (await request("/api/editor-posts", 200, alice)).json();
+  assert.deepEqual(drafts.posts, [{ slug: "mine", title: "Mine", privat: true }]);
+  const preview = await request("/api/posts", 200, alice, { action: "preview", slug: "mine", body: "Preview" });
+  assert.match((await preview.json()).html, /Preview/);
+  await own({ body: "Revised draft" });
+  assert.match(await (await request("/posts/drafts/mine/", 200, alice)).text(), /Revised draft/);
+  await own({ privat: false });
+  await own({ privat: false, body: "Published edit" });
+  assert.match(await (await request("/posts/mine/", 200, "guest=1")).text(), /Published edit/);
+  await own({ privat: true });
+  await request("/posts/mine/", 404, "guest=1");
+  await request("/posts/drafts/mine/", 200, alice);
+  await own({ privat: false });
+  await request("/posts/mine/", 200, "guest=1");
+  await own({ action: "delete" });
+  await request("/posts/mine/", 404, "guest=1");
+  await request("/api/posts", 200, alice, { ...post, title: "Mine" });
+  await own({ action: "delete" });
+  await request("/posts/drafts/mine/", 404, alice);
+
   await request("/api/posts", 200, alice, post);
   const identity = (await db.query("SELECT slug, revision, extract(epoch FROM created_at)::text AS created FROM posts")).rows[0];
   await request("/api/posts", 409, bob, { ...post, ...identity, body: "Wrong author" });
