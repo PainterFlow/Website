@@ -1,4 +1,5 @@
 ---
+import TaggedText from "./TaggedText.astro";
 import Arrow from "./Arrow.astro";
 import ProjectPreview from "./ProjectPreview.astro";
 import type { getProjects } from "../markdown/projects";
@@ -15,7 +16,7 @@ const { projects, title, id } = Astro.props;
         {preview && <ProjectPreview {preview} />}
         <div>
           <h3>{title}</h3>
-          <p>{description}</p>
+          <p><TaggedText project value={description} /></p>
           <a href={`/projects/${id}/`} aria-label={`Explore ${title}`}>Explore project <Arrow direction="up-right" /></a>
         </div>
       </article>

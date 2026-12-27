@@ -1,4 +1,4 @@
-import { tagParts } from "./markdown/tags";
+import { tagParts } from "./markdown/tags.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
 
@@ -126,8 +126,8 @@ export function initEditor(root: HTMLElement) {
     mirror.setAttribute("aria-hidden", "true");
     textarea.after(mirror);
     function highlight() {
-      mirror.replaceChildren(...tagParts(textarea.value).map(({ text, href }) => {
-        if (!href) return text;
+      mirror.replaceChildren(...tagParts(textarea.value, "editor").map(({ text, href, username }) => {
+        if (!href && !username) return text;
         const span = document.createElement("span");
         span.textContent = text;
         return span;

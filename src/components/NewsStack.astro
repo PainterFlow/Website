@@ -158,7 +158,7 @@ import "../styles/markdown.css";
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         event.preventDefault();
         move(event.key === "ArrowLeft" ? 1 : -1);
-        cards[current].querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });
+        cards[current].querySelector<HTMLAnchorElement>("h3 a")?.focus({ preventScroll: true });
       });
       let start: Touch | undefined;
       this.addEventListener("touchstart", event => {
@@ -177,7 +177,7 @@ import "../styles/markdown.css";
       cards.forEach(card => {
         card.querySelector<HTMLButtonElement>(":scope > button")!.addEventListener("click", () => {
           move(1);
-          card.querySelector<HTMLAnchorElement>("h3 a")!.focus({ preventScroll: true });
+          card.querySelector<HTMLAnchorElement>("h3 a")?.focus({ preventScroll: true });
         });
       });
     }
@@ -283,7 +283,7 @@ import "../styles/markdown.css";
     font-size: 1.15rem;
     flex: none;
   }
-  news-stack .post-tag { color: var(--accent); text-decoration: none; }
+  news-stack :is(.post-tag, .user-mention) { color: var(--accent); text-decoration: none; }
   news-stack .post-tag:hover { text-decoration: underline; }
   news-stack .news-text {
     position: relative;

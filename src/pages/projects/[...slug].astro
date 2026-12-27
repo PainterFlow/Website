@@ -1,4 +1,5 @@
 ---
+import TaggedText from "../../components/TaggedText.astro";
 import { siGithub } from "simple-icons";
 import Button from "../../components/Button.astro";
 import { excerpt } from "../../markdown/excerpt";
@@ -33,7 +34,7 @@ const { Content } = await render(project);
       )}
     </Fragment>
   </StarHeader>
-  {project.data.description && <p>{project.data.description}</p>}
+  {project.data.description && <p><TaggedText project value={project.data.description} /></p>}
   <MarkdownArticle alignment={project.data.alignment}>
     <Content />
   </MarkdownArticle>

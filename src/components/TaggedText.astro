@@ -1,0 +1,13 @@
+---
+import { tagParts } from "../markdown/tags.mjs";
+import { avatar } from "../socials";
+const { value = "", permalink, project } = Astro.props;
+---
+{tagParts(value, project ? "project" : "markdown").map(({ text, href, username }) => {
+  if (username) {
+    const profile = avatar(username);
+    return profile.href ? <a class="user-mention" href={profile.href}>{text}</a> : <span class="user-mention">{text}</span>;
+  }
+  if (href) return <a class="post-tag" {href}>{text}</a>;
+  return permalink ? <a href={permalink}>{text}</a> : text;
+})}

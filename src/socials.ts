@@ -1,7 +1,10 @@
+import type { ComponentProps } from "astro/types";
+import type StarHeader from "./components/StarHeader.astro";
 import type { MarkdownInstance } from "astro";
 import { siGithub, siBluesky, siDiscord, siX, siYoutube } from "simple-icons";
 
 const networks = {
+  website: ["Own website", "", ""],
   git: ["GitHub", siGithub.path, "#f0f6fc"],
   bluesky: ["Bluesky", siBluesky.path, "#249aff"],
   discord: ["Discord", siDiscord.path, "#587cff"],
@@ -11,7 +14,8 @@ const networks = {
 };
 type Profile = {
   title: string; icon: string; description: string; alignment?: "left" | "center" | "right";
-  socials: { type: keyof typeof networks; handle: string; url: string }[];
+  stars_shape?: ComponentProps<typeof StarHeader>["shape"];
+  socials: { type: keyof typeof networks; handle: string; url: string; favicon?: string }[];
 };
 const files = import.meta.glob<MarkdownInstance<Profile>>("./md-files/socials/*.md", { eager: true });
 export const pages = new Map(Object.entries(files).map(([path, page]) => {
@@ -30,10 +34,12 @@ export function avatar(username: string) {
 }
 
 export function links(profile: Profile) {
-  return profile.socials.map(({ type, handle, url }) => {
+  return profile.socials.map(({ type, handle, url, favicon: iconPath }) => {
     const [name, path, color] = networks[type];
     if (new URL(url).protocol !== "https:") throw new Error("Expected HTTPS social URL");
-    return { name, handle, url, path, color };
+    const favicon = type === "website" ? new URL(iconPath ?? "/favicon.ico", url).href : undefined;
+    if (favicon && new URL(favicon).origin !== new URL(url).origin) throw new Error("Expected same-origin favicon");
+    return { name, handle, url, path, color, favicon };
   });
 }
 export function preview(username: string) {

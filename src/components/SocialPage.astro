@@ -14,7 +14,7 @@ const socialsPreview = preview(username);
 ---
 
 <SiteLayout {...socialsPreview}>
-  <StarHeader slot="intro" title="Socials" shape="circle" />
+  <StarHeader slot="intro" title="Socials" shape={frontmatter.stars_shape ?? "circle"} />
   <div class="profile">
     <section>
       <h2>{frontmatter.title}<Avatar src={frontmatter.icon} inline /></h2>
@@ -22,10 +22,11 @@ const socialsPreview = preview(username);
         <Content />
       </MarkdownArticle>
       {profiles.length > 0 && <ul>
-        {profiles.map(({ name, handle, url, path, color }, index) => (
-          <li style={{ "--center": `${(index + .5) * 100 / profiles.length}cqi` }}><a href={url} aria-label={name} aria-describedby={name}>
-            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>
-            <span role="tooltip" id={name}>@{handle}</span>
+        {profiles.map(({ name, handle, url, path, color, favicon }, index) => (
+          <li style={{ "--center": `${(index + .5) * 100 / profiles.length}cqi` }}><a href={url} aria-label={name} aria-describedby={"social-" + index}>
+            {favicon ? <img src={favicon} width="28" height="28" alt="" referrerpolicy="no-referrer" /> :
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill={color}><path d={path} fill-rule="evenodd" /></svg>}
+            <span role="tooltip" id={"social-" + index}>{favicon ? handle : "@" + handle}</span>
           </a></li>
         ))}
       </ul>}
@@ -93,7 +94,7 @@ const socialsPreview = preview(username);
     position: relative;
     display: grid;
     place-items: center;
-    width: 54px;
+    width: min(54px, 12cqi);
     height: 54px;
     border-radius: 15px;
     corner-shape: squircle;

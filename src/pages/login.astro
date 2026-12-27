@@ -24,7 +24,7 @@ const returnTo = Astro.url.searchParams.get("returnTo") || "/";
   const form = document.querySelector<HTMLFormElement>("#login")!;
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const button = form.querySelector("button")!;
+    const button = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     button.disabled = true;
     const alert = form.querySelector("p")!;
     try {

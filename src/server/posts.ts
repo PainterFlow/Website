@@ -1,5 +1,5 @@
 import { excerpt } from "../markdown/excerpt";
-import { tagPattern } from "../markdown/tags";
+import { tagPattern } from "../markdown/tags.mjs";
 import { parse } from "node-html-parser";
 import { readMedia } from "../markdown/media-registry.mjs";
 import source from "../md-files/md-media.yml?raw";
@@ -108,6 +108,9 @@ async function previewRows(before?: string | null, query = "", includeLongPosts 
   const content = sql`(p.title || ' ' || p.summary || ' ' || p.body)`;
   const exactLizardSearch = query.trim().toLowerCase() === lizardTag.toLowerCase();
   const filters = query.split(/\s+/).filter(Boolean).map(term => {
+    if (/^@\w{1,32}$/.test(term)) {
+      return sql`AND lower(CASE WHEN p.author_id > 0 THEN 'PainterFlow11' ELSE u.username END) = ${term.slice(1).toLowerCase()}`;
+    }
     const tag = term.match(tagPattern)?.[0] === term;
     const pattern = "%" + term.replace(/[!%_]/g, "!$&") + "%";
     return tag
@@ -150,7 +153,7 @@ function newsCards(posts: Preview[]) {
       username: row.username, title, slug, date, alignment,
       body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
-      summary: renderSummary(summary || excerpt(html), generated),
+      summary: renderSummary(summary || excerpt(html, "", true), generated),
       media: attachment && {
         spoiler: !!attachment.closest(".md-spoiler"),
         video: attachment.localName === "video",
