@@ -39,6 +39,10 @@ export default defineConfig({
     name: "embed-preview",
     hooks: {
       "astro:config:setup": ({ command, injectRoute }) => {
+        if (command === "dev" || process.env.VERCEL_ENV === "preview") {
+          injectRoute({ pattern: "/account-tests", entrypoint: "./src/dev/AccountTests.astro" });
+          injectRoute({ pattern: "/profile-tests", entrypoint: "./src/dev/ProfileTests.astro" });
+        }
         if (command === "dev") {
           injectRoute({ pattern: "/embed-tests", entrypoint: "./src/dev/EmbedTests.astro" });
         }

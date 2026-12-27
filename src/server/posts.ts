@@ -19,6 +19,7 @@ export function embeddedMedia(html: string, includeSpoilers = true) {
 }
 
 type Row = {
+  author_id: string; username: string;
   alignment: "left" | "center" | "right";
   slug: string; title: string; summary: string; body: string; privat: boolean;
   created: string; date: Date; revision: number; media: Attachment[];
@@ -58,11 +59,12 @@ export async function findPost(slug: string, privat: boolean | "editor", include
   const sql = db();
   const [alignment, library] = await Promise.all([hasAlignment(), hasLibrary()]);
   const [row] = await sql<Row[]>`
-    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
+    SELECT p.author_id::text, CASE WHEN p.author_id > 0 THEN 'PainterFlow11'
+        ELSE coalesce(u.username, 'Deleted user') END AS username, p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.summary, p.body, p.privat, p.revision,
       ${alignment ? sql`p.alignment` : sql`'left'`} AS alignment,
       CASE WHEN p.privat THEN p.updated_at ELSE p.published_at END AS date,
       ${linkedFiles(library)} AS media
-    FROM posts p WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
+    FROM posts p LEFT JOIN accounts u ON u.id = p.author_id WHERE p.slug = ${slug} ${privat === "editor" ? sql`` : sql`AND p.privat = ${privat}`}`;
   if (row) return { ...row, html: includeHtml ? render(row, row.body) : "" };
 }
 
@@ -79,7 +81,7 @@ export async function findPostRedirect(slug: string) {
   return row?.target_slug;
 }
 
-type Preview = Pick<Row, "created" | "slug" | "title" | "date" | "summary" | "revision" | "alignment"> & { long_post: boolean; generated: boolean; body: string | null; media: Attachment[] };
+type Preview = Pick<Row, "author_id" | "username" | "created" | "slug" | "title" | "date" | "summary" | "revision" | "alignment"> & { long_post: boolean; generated: boolean; body: string | null; media: Attachment[] };
 
 const lizardTag = "#fromTheLizardPPL";
 const lizardTagPattern = "(^|[^a-zA-Z0-9_#])#fromTheLizardPPL([^a-zA-Z0-9_]|$)";
@@ -99,12 +101,13 @@ async function previewRows(before?: string | null, query = "", includeLongPosts 
   });
   const [alignment, library] = await Promise.all([hasAlignment(), hasLibrary()]);
   const rows = await sql<Preview[]>`
-    SELECT p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
+    SELECT p.author_id::text, CASE WHEN p.author_id > 0 THEN 'PainterFlow11'
+        ELSE coalesce(u.username, 'Deleted user') END AS username, p.slug, extract(epoch FROM p.created_at)::text AS created, p.title, p.revision, p.long_post, p.published_at AS date,
       ${alignment ? sql`p.alignment` : sql`'left'`} AS alignment,
       coalesce(nullif(trim(p.summary), ''), p.preview) AS summary, trim(p.summary) = '' AS generated,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN p.body END AS body,
       CASE WHEN NOT p.long_post OR ${includeLongPosts} THEN ${linkedFiles(library)} ELSE '[]' END AS media
-    FROM posts p WHERE NOT p.privat
+    FROM posts p LEFT JOIN accounts u ON u.id = p.author_id WHERE NOT p.privat
       ${exactLizardSearch ? sql`` : sql`AND NOT (${content} ~* ${lizardTagPattern})`}
       ${filters.length ? filters : sql``}
       ${before ? sql`AND (p.published_at, p.slug) < (
@@ -129,7 +132,7 @@ function newsCards(posts: Preview[]) {
     const attachments = root.querySelectorAll("img, video");
     const attachment = attachments[0];
     return {
-      title, slug, date, alignment,
+      username: row.username, title, slug, date, alignment,
       body: body !== null && !long_post && attachments.length <= 1 && !root.querySelector("iframe")
         ? renderPreview(body, media, postMedia) : null,
       summary: renderSummary(summary || excerpt(html), generated),
@@ -148,7 +151,7 @@ function newsCards(posts: Preview[]) {
 let news: { key: string; cards: ReturnType<typeof newsCards> } | undefined;
 export async function latestNews() {
   const { posts } = await previewRows(null, "", true);
-  const key = JSON.stringify(posts.map(p => [p.slug, p.created, p.revision, p.date, p.media]));
+  const key = JSON.stringify(posts.map(p => [p.username, p.slug, p.created, p.revision, p.date, p.media]));
   if (news?.key === key) return news.cards;
   const cards = newsCards(posts);
   news = { key, cards };

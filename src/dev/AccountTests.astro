@@ -1,0 +1,14 @@
+---
+import { editor, can, permissions, privateHeaders } from "../server/auth";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import StarHeader from "../components/StarHeader.astro";
+export const prerender = false;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+const user = await editor(Astro.cookies);
+---
+<SiteLayout title="Account tests">
+  <StarHeader slot="intro" title="Account tests" shape="red blobface" />
+  <p>{user ? "@" + user.username : "Signed out"}</p>
+  <ul>{[...permissions, "admin" as const].map(key => <li>{key} · {(key === "admin" ? user?.admin : can(user, key)) ? "Allowed" : "Denied"}</li>)}</ul>
+  <p><a href="/login/">Sign in</a> · <a href="/dashboard/">Dashboard</a> · <a href="/admin/posts/">Editor</a> · <a href="/profile-tests/">Profiles</a></p>
+</SiteLayout>

@@ -9,7 +9,8 @@ import { renderBody, renderSummary, type Attachment } from "../../markdown/post-
 import { excerpt } from "../../markdown/excerpt";
 import { deploymentKey, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
-import { editor, origin, privateHeaders } from "../../server/auth";
+import { emit } from "../../server/events";
+import { can, writer, editor, origin, privateHeaders } from "../../server/auth";
 import { db, hasAlignment, hasLibrary, hasPostRedirects } from "../../server/db";
 
 export const prerender = false;
@@ -66,21 +67,28 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   if (blocked) return blocked;
   const user = await editor(cookies);
   if (!user) return reply({ error: "Sign in again in another tab, then retry." }, 401);
+  if (!writer(user)) return reply({ error: "Access denied." }, 403);
+  const manage = can(user, "post_management");
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Check the post fields and attachment details." }, 400);
   if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
   const data = parsed.data;
+  if (data.action === "save" && !data.slug && !can(user, "post_creation"))
+    return reply({ error: "Post creation is disabled." }, 403);
   if (data.action === "delete") {
     const deleted = await db().begin(async tx => {
-      const [post] = await tx`SELECT slug FROM posts WHERE slug = ${data.slug}
+      const [post] = await tx`SELECT slug, privat FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
         AND revision = ${data.revision} AND extract(epoch FROM created_at) = ${data.created}::numeric
         FOR UPDATE`;
       if (!post) return false;
       await tx`DELETE FROM posts WHERE slug = ${data.slug}`;
-      return true;
+      return post.privat ? "draft.deleted" : "post.deleted";
     });
-    if (deleted) await purgeImages();
-    return deleted ? reply({ deleted }) : reply({ error: "This post changed or was deleted. Reload before trying again." }, 409);
+    if (deleted) {
+      emit(deleted, user.id, data.slug);
+      await purgeImages();
+    }
+    return deleted ? reply({ deleted: true }) : reply({ error: "This post changed or was deleted. Reload before trying again." }, 409);
   }
   if (data.action === "upload") {
     const id = crypto.randomUUID();
@@ -97,8 +105,9 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         return reply({ error: "Storage could not authorize this upload. Check the Blob connection." }, 503);
       }
     }
-    await db()`INSERT INTO pending_uploads (id) VALUES (${id})`;
+    await db()`INSERT INTO pending_uploads (id, owner_id) VALUES (${id}, ${user.id})`;
     if (process.env.VERCEL_ENV === "preview") await cleanPreviewUploads();
+    emit("media.reserved", user.id, id);
     return reply(localUploads ? { id, local: true } : { id, token });
   }
 
@@ -107,12 +116,13 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   try {
     if (data.action === "deleteFile") {
       const removed = await sql.begin(async tx => {
-        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} RETURNING id, poster, webp`;
+        const [file] = await tx`DELETE FROM media_files WHERE id = ${data.id} AND (owner_id = ${user.id} OR ${manage}) RETURNING id, poster, webp`;
         if (!file) return false;
         const deleted = [file.id, file.poster, file.webp].filter(Boolean).map(id => ({ id, expires_at: new Date(0) }));
         await tx`INSERT INTO pending_uploads ${tx(deleted, "id", "expires_at")}`;
         return true;
       });
+      if (removed) emit("media.deleted", user.id, data.id);
       if (removed && process.env.VERCEL_ENV === "preview") await cleanPreviewUploads();
       return removed ? reply({ removed }) : reply({ error: "File no longer exists." }, 404);
     }
@@ -127,11 +137,12 @@ export const POST: APIRoute = async ({ cookies, request }) => {
           if (current?.name !== data.name) return reply({ error: "That handle is in use." }, 409);
         }
         const [file] = await sql`UPDATE media_files SET name = ${data.name}, alt = ${data.alt}
-          WHERE id = ${data.id} RETURNING id`;
+          WHERE id = ${data.id} AND (owner_id = ${user.id} OR ${manage}) RETURNING id`;
+        if (file) emit("media.edited", user.id, data.id);
         return file ? reply(file) : reply({ error: "File no longer exists." }, 404);
       }
       const ids = data.poster ? [data.id, data.poster] : [data.id];
-      const pending = await sql`SELECT id FROM pending_uploads WHERE id IN ${sql(ids)} AND expires_at > now()`;
+      const pending = await sql`SELECT id FROM pending_uploads WHERE owner_id = ${user.id} AND id IN ${sql(ids)} AND expires_at > now()`;
       if (pending.length !== ids.length) throw expired;
       try {
         if (!await validUpload(data.id, data.mime) ||
@@ -141,23 +152,25 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         return reply({ error: "Could not verify the upload with storage. Please retry." }, 502);
       }
       await sql.begin(async tx => {
-        const claimed = await tx`DELETE FROM pending_uploads WHERE id IN ${tx(ids)}
+        const claimed = await tx`DELETE FROM pending_uploads WHERE owner_id = ${user.id} AND id IN ${tx(ids)}
           AND expires_at > clock_timestamp() RETURNING id`;
         if (claimed.length !== ids.length) throw expired;
-        await tx`INSERT INTO media_files (id, name, alt, mime, filename, poster)
-          VALUES (${data.id}, ${data.name}, ${data.alt}, ${data.mime}, ${data.filename}, ${data.poster ?? null})`;
+        await tx`INSERT INTO media_files (id, name, alt, mime, filename, poster, owner_id)
+          VALUES (${data.id}, ${data.name}, ${data.alt}, ${data.mime}, ${data.filename}, ${data.poster ?? null}, ${user.id})`;
       });
       await optimizeImage(sql, data, localUploads).catch(() => console.warn("Using original upload until image optimization succeeds."));
+      emit("media.created", user.id, data.id);
       return reply({ id: data.id });
     }
     const names = [...new Set(Array.from(data.body.matchAll(/@([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})/g), m => m[1]))];
     if (names.length > 1000) return reply({ error: "Too many attachment handles." }, 400);
     // Existing post aliases take priority over new library names.
     const media = names.length ? await sql<Attachment[]>`
-      SELECT id, name, alt, mime, false AS linked FROM media_files WHERE name IN ${sql(names)}
+      SELECT id, name, alt, mime, false AS linked FROM media_files WHERE (owner_id = ${user.id} OR ${manage}) AND name IN ${sql(names)}
       UNION ALL
       SELECT id, a.name, f.alt, f.mime, true AS linked FROM post_media a JOIN media_files f USING (id)
-        WHERE a.post_slug = ${data.slug ?? ""} AND a.name IN ${sql(names)} ORDER BY linked` : [];
+        JOIN posts p ON p.slug = a.post_slug
+        WHERE (p.author_id = ${user.id} OR ${manage}) AND a.post_slug = ${data.slug ?? ""} AND a.name IN ${sql(names)} ORDER BY linked` : [];
     const used = new Set<Attachment>();
     const html = renderBody(data.body, media, postMedia, used);
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
@@ -174,7 +187,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       let current: { slug: string; title: string; published_at: Date | null } | undefined;
       if (data.slug) {
         const [existing] = await tx<{ slug: string; title: string; published_at: Date | null }[]>`
-          SELECT slug, title, published_at FROM posts WHERE slug = ${data.slug}
+          SELECT slug, title, published_at FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
             AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric
           FOR UPDATE`;
         if (!existing) return null;
@@ -196,7 +209,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
             published_at = CASE WHEN ${data.privat} THEN published_at ELSE coalesce(published_at, now()) END
             WHERE slug = ${current!.slug} AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric RETURNING slug, revision`
         : await tx`INSERT INTO posts (slug, author_id, title, summary, body, preview, privat, ${writeAlignment ? tx`alignment,` : tx``} published_at)
-            VALUES (${slug}, ${user}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
+            VALUES (${slug}, ${user.id}, ${data.title}, ${data.summary}, ${data.body}, ${preview}, ${data.privat},
               ${writeAlignment ? tx`${data.alignment!},` : tx``}
               CASE WHEN ${data.privat} THEN NULL ELSE now() END) RETURNING slug, revision`;
       if (!row) return null;
@@ -215,8 +228,14 @@ export const POST: APIRoute = async ({ cookies, request }) => {
     });
     if (saved === "redirectsMissing") return reply({ error: "Apply database migration 005 before renaming posts." }, 503);
     if (saved === "taken") return reply({ error: "That post URL is reserved by a redirect. Choose another." }, 409);
+    if (saved) {
+      const kind = data.privat ? "draft" : "post";
+      emit(kind + (data.slug ? ".edited" : ".created"), user.id, saved.row.slug);
+      emit(kind + ".saved", user.id, saved.row.slug);
+    }
     if (saved && data.slug) await purgeImages();
     if (saved?.firstPublication) {
+      emit("post.published", user.id, saved.row.slug);
       waitUntil(notifyPost(saved.row.slug, data.title).catch(() => console.warn("Post notifications failed.")));
     }
     return saved ? reply(saved.row) : reply({ error: "This post changed. Copy your edits before reloading." }, 409);

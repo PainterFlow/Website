@@ -3,7 +3,7 @@ import type { Post as PostData } from "../server/posts";
 import { embeddedMedia } from "../server/posts";
 import { renderSummary } from "../markdown/post-body";
 import { excerpt } from "../markdown/excerpt";
-import { editor } from "../server/auth";
+import { editor, canEdit as editable } from "../server/auth";
 import Post from "./Post.astro";
 import StarHeader from "./StarHeader.astro";
 import SiteFooter from "./SiteFooter.astro";
@@ -12,7 +12,7 @@ const { post } = Astro.props as { post: PostData };
 const files = new Map(post.media.map(file => [file.id, file]));
 const attachment = post.privat ? undefined : embeddedMedia(post.html, false).map(id => files.get(id))
   .find(file => file && /^(image|video)\//.test(file.mime));
-const canEdit = post.privat || Boolean(await editor(Astro.cookies));
+const canEdit = editable(await editor(Astro.cookies), post.author_id);
 const summary = excerpt(renderSummary(post.summary));
 const description = post.body.trim().length <= 500 && summary
   ? summary : excerpt(post.html, summary);
