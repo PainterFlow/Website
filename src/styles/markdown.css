@@ -226,20 +226,3 @@ body {
   transform-origin: 0 0;
   will-change: transform;
 }
-
-.md-effect-glitch {
-  display: inline-block;
-  text-decoration: underline dashed;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .md-effect-glitch {
-    animation: md-glitch 2.5s steps(1, end) infinite;
-  }
-
-  @keyframes md-glitch {
-    0%, 96%, 100% { transform: none; }
-    92% { transform: translateX(0.06em) skewX(-8deg); }
-    94% { transform: translateX(-0.04em); }
-  }
-}
