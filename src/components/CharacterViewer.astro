@@ -1,5 +1,6 @@
 ---
-import { readdirSync } from "node:fs";
+// Vercel serves public assets separately from the profile function.
+const assets = Object.keys(import.meta.glob("/public/cdn/{skins,capes,ears}/*.[pP][nN][gG]"));
 
 const id = crypto.randomUUID();
 const customCapes = new Set(["Frozen Blob", "Blob", "Dark Blob Cape", "Oraxen Staff Cape"]);
@@ -10,8 +11,10 @@ const groups = [
   { label: "Ears", width: 14, height: 6 },
 ].map(({ label, width, height }) => {
   const folder = `/cdn/${label.toLowerCase()}`;
-  const items = readdirSync(`public${folder}`)
-    .filter(file => /\.png$/i.test(file))
+  const prefix = `/public${folder}/`;
+  const items = assets
+    .filter(path => path.startsWith(prefix))
+    .map(path => path.slice(prefix.length))
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
     .map(file => ({
       url: `${folder}/${encodeURIComponent(file)}`,
