@@ -14,7 +14,7 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
       aria-current={path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
   ))}
   {(Astro.slots.has("left") || Astro.slots.has("right")) && (
-    <div class="controls">
+    <div class="controls compact-controls">
       <div class="left"><slot name="left" /></div>
       <div class="right"><slot name="right" /></div>
     </div>
@@ -34,19 +34,6 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
   .left { display: flex; width: min(200px, 50% - 10.5rem); }
   .controls :global(form), .controls :global(.site-button) { pointer-events: auto; }
   .right { display: flex; margin-left: auto; }
-  .controls :global(.site-button) {
-    flex-basis: 32px;
-    width: 32px;
-    min-height: 32px;
-    border-radius: 50%;
-    corner-shape: round;
-    color: #a3a3a3;
-    transition: background-color 160ms ease, color 140ms ease;
-  }
-  .controls :global(.site-button:hover) {
-    background: rgb(255 255 255 / 11%);
-    color: #e1e1e1;
-  }
   @media (max-width: 48rem) {
     .controls {
       inset: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
