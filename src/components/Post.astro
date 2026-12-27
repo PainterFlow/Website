@@ -2,17 +2,19 @@
 import type { Post } from "../server/posts";
 import { tagParts } from "../markdown/tags";
 import { renderSummary } from "../markdown/post-body";
+import { avatar } from "../socials";
 import Avatar from "./Avatar.astro";
 import Button from "./Button.astro";
 import MarkdownArticle from "./MarkdownArticle.astro";
 
 interface Props {
-  post: Pick<Post, "title" | "date" | "slug" | "privat" | "summary" | "alignment"> & { html: string | null; generated?: boolean };
+  post: Pick<Post, "username" | "title" | "date" | "slug" | "privat" | "summary" | "alignment"> & { html: string | null; generated?: boolean };
   detail?: boolean;
   canEdit?: boolean;
 }
 
 const { post, detail, canEdit } = Astro.props;
+const profile = avatar(post.username);
 const editLabel = post.privat ? "Edit draft" : "Edit post";
 const { title, date, summary } = post;
 const href = `/posts/${post.privat ? "drafts/" : ""}${post.slug}/`;
@@ -21,10 +23,11 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
 ---
 
 <article class:list={{ detail }}>
-  <a class="profile" href="/socials/" aria-label="PainterFlow11 on Socials"><Avatar /></a>
+  {profile.href ? <a class="profile" href={profile.href} aria-label={post.username + " on Socials"}><Avatar src={profile.icon} /></a>
+    : <span class="profile"><Avatar src={profile.icon} /></span>}
   <div>
     <header>
-      <a class="author" href="/socials/">PainterFlow11</a>
+      {profile.href ? <a class="author" href={profile.href}>{post.username}</a> : <span class="author">{post.username}</span>}
       <span class="post-date">
         {date && (detail
           ? <time datetime={date.toISOString()}>{day}</time>
@@ -89,10 +92,10 @@ const day = date?.toLocaleDateString("en-US", { month: "short", day: "numeric", 
     font-size: .9rem;
   }
 
-  .author { color: #fafafa; font-size: 1rem; font-weight: bold; text-decoration: none; }
+  .author { overflow-wrap: anywhere; color: #fafafa; font-size: 1rem; font-weight: bold; text-decoration: none; }
   .permalink { color: inherit; text-decoration: none; }
   .permalink:is(:hover, :focus-visible) { text-decoration: underline; }
-  .author:is(:hover, :focus-visible) { text-decoration: underline; }
+  a.author:is(:hover, :focus-visible) { text-decoration: underline; }
   h2 { margin: .45rem 0 .25rem; font-size: 1.15rem; }
   .detail h2 { margin-bottom: .5rem; }
   article:not(.detail) :global(.markdown-article img) { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }

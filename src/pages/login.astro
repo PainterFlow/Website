@@ -1,0 +1,45 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+import StarHeader from "../components/StarHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Credentials from "../components/Credentials.astro";
+import Button from "../components/Button.astro";
+import { privateHeaders } from "../server/auth";
+export const prerender = false;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+const returnTo = Astro.url.searchParams.get("returnTo") || "/";
+---
+<SiteLayout title="Sign in">
+  <StarHeader slot="intro" title="Sign in" shape="red blobface" />
+  <form method="post" action="/api/login" id="login">
+    <input type="hidden" name="returnTo" value={returnTo} />
+    <Credentials />
+    <p role="alert"></p>
+    <Button type="submit" variant="primary">Sign in</Button>
+    <Button href={"/api/github?returnTo=" + encodeURIComponent(returnTo)}>Sign in with GitHub</Button>
+  </form>
+  <SiteFooter />
+</SiteLayout>
+<script>
+  const form = document.querySelector<HTMLFormElement>("#login")!;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = form.querySelector("button")!;
+    button.disabled = true;
+    const alert = form.querySelector("p")!;
+    try {
+      const result = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      const data = await result.json();
+      if (result.ok) location.assign(data.location);
+      else alert.textContent = data.error;
+    } catch {
+      alert.textContent = "Could not sign in. Please retry.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+<style>
+  #login { display: grid; gap: .85rem; width: min(100%, 21rem); margin: clamp(2rem, 6vw, 4rem) auto; }
+  p { color: #ffa69d; margin: 0; font-size: .9rem; }
+</style>

@@ -1,0 +1,20 @@
+import postgres from "postgres";
+import { readFile } from "node:fs/promises";
+
+const { VERCEL_ENV, VERCEL_GIT_COMMIT_REF, DATABASE_URL } = process.env;
+if (VERCEL_ENV === "preview" && VERCEL_GIT_COMMIT_REF === "preview") {
+  if (!DATABASE_URL || !new URL(DATABASE_URL).hostname.endsWith(".neon.tech"))
+    throw new Error("Missing preview Neon database");
+  const sql = postgres(DATABASE_URL, { prepare: false, max: 1 });
+  try {
+    const migration = await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8");
+    await sql.begin(async tx => {
+      await tx`SELECT pg_advisory_xact_lock(130013)`;
+      const [row] = await tx`SELECT to_regclass('accounts') IS NOT NULL AS ready`;
+      if (!row.ready) await tx.unsafe(migration).simple();
+      console.log(row.ready ? "Accounts already migrated" : "Applied preview migration 013");
+    });
+  } finally {
+    await sql.end();
+  }
+}

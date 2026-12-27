@@ -6,7 +6,9 @@ import TrafficChart from "../components/TrafficChart.astro";
 import { trafficHistory } from "../server/traffic";
 import Stats from "../components/Stats.astro";
 import DeviceList from "../components/DeviceList.astro";
-import { editor, hash, privateHeaders } from "../server/auth";
+import { avatar } from "../socials";
+import AccountGrid from "../components/AccountGrid.astro";
+import { can, editor, hash, privateHeaders } from "../server/auth";
 import { db, hasTraffic } from "../server/db";
 import { deviceLabel } from "../server/device";
 import { limited } from "../server/limit";
@@ -16,17 +18,20 @@ const blocked = await limited(Astro.request, "read");
 if (blocked) return blocked;
 const user = await editor(Astro.cookies);
 if (!user) return new Response(null, {
-  status: 303, headers: { ...privateHeaders, Location: "/api/github?returnTo=/dashboard/" },
+  status: 303, headers: { ...privateHeaders, Location: "/login/?returnTo=/dashboard/" },
 });
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
+const dashboard = can(user, "dashboard");
+const manage = can(user, "user_management");
+if (!dashboard && !manage) return new Response("Access denied", { status: 403, headers: privateHeaders });
 const sql = db();
 const current = hash(Astro.cookies.get("editor")!.value);
 const sessions = await sql`SELECT token_hash = ${current} AS active,
     encode(sha256(convert_to(token_hash, 'UTF8')), 'hex') AS id,
     to_jsonb(s)->>'ip' AS ip, to_jsonb(s)->>'location' AS location,
     to_jsonb(s)->>'device' AS device, CASE WHEN isfinite(expires_at) THEN expires_at END AS expires
-  FROM editor_sessions s WHERE github_id = ${user} AND expires_at > now()
+  FROM editor_sessions s WHERE github_id = ${user.id} AND expires_at > now()
   ORDER BY active DESC, expires_at DESC`;
 const devices = sessions.map(row => ({
   id: row.id,
@@ -35,8 +40,8 @@ const devices = sessions.map(row => ({
   label: row.device ?? (row.active ? deviceLabel(Astro.request.headers.get("user-agent") ?? "") : "Unknown device"),
   expires: row.expires?.toISOString() ?? null,
 }));
-const history = await trafficHistory();
-const traffic = await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
+const history = dashboard && await trafficHistory();
+const traffic = dashboard && await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
 const hits = (bot: boolean) => {
   const row = traffic.find(row => row.bot === bot);
   return row ? Number(row.hits) : null;
@@ -45,15 +50,18 @@ const hits = (bot: boolean) => {
 <SiteLayout title="Dashboard">
   <StarHeader slot="intro" title="Dashboard" shape="red blobface" />
   <section class="dashboard">
-    <Stats items={[
+    {dashboard && <Stats items={[
       { label: "Views", value: hits(false), color: "#82dcb0" },
       { label: "Bot views", value: hits(true), color: "#f0b575" },
-    ]} />
+    ]} />}
     {history && <TrafficChart periods={history} />}
-    <DeviceList {devices} />
+    {!avatar(user.username).href && <p class="warning"><span aria-hidden="true">&#9888;</span> Your account has no socials page.</p>}
+    <DeviceList {devices} username={user.username} />
+    {manage && <AccountGrid {user} />}
   </section>
   <SiteFooter />
 </SiteLayout>
 <style>
+  .warning { color: #f0b575; font-size: .9rem; }
   .dashboard { width: min(100%, 42rem); margin: clamp(2rem, 6vw, 4rem) auto; }
 </style>

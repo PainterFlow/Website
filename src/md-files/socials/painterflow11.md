@@ -1,5 +1,12 @@
 ---
 title: "PainterFlow11"
+icon: /avatar.png
+description: Find me on GitHub, Bluesky, Discord and Minecraft.
+socials:
+  - { type: git, handle: PainterFlow, url: "https://github.com/PainterFlow" }
+  - { type: bluesky, handle: painterflow11.bsky.social, url: "https://bsky.app/profile/painterflow11.bsky.social" }
+  - { type: discord, handle: PainterFlow11, url: "https://discord.com/users/1225789622487879692" }
+  - { type: minecraft, handle: PainterFlow11, url: "https://namemc.com/profile/PainterFlow11.1" }
 ---
 
 I work on a variety of projects, some public, some still private.

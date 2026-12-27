@@ -30,7 +30,7 @@ Use a separate database and private Blob store for development. Keep production 
 1. Connect PostgreSQL to Vercel. Run [001](db/001-posts.sql), [002](db/002-post-maintenance.sql), [003](db/003-search-and-limits.sql), [004](db/004-attachment-library.sql), [005](db/005-post-redirects.sql), [006](db/006-post-alignment.sql), [007](db/007-session-device.sql), [008](db/008-traffic.sql), [009](db/009-daily-traffic.sql), [010](db/010-hourly-traffic.sql) and [011](db/011-post-push.sql) in order in the database SQL console. Apply only missing migrations. Migration 010 adds hourly counters and aggregates non-bot views by country using Vercel country codes. Hourly and country data start with this migration. Migration 009 records daily traffic in UTC starting when you apply it. Earlier counts remain in the all-time totals. Migration 008 adds aggregate public page and bot view counters and stores the IP address and approximate location at sign-in until the session is deleted. Counts include page loads that request the tracking image. Bot detection uses the user agent. Pause editor writes during migration 004. It copies existing uploads into the shared library and preserves handles in saved posts. Older public pages work before migration 004, but the new editor requires it. Migration 005 lets post slugs change without breaking attachment links and stores temporary redirects. Migration 003 requires pg_trgm and enables indexed substring searches and shared request limits. Until then the site uses per-instance limits. Set DATABASE_URL to the pooled connection string with TLS enabled.
 2. Connect a private Vercel Blob store and set BLOB_READ_WRITE_TOKEN. Use a separate private store for each database. Enable the read-write token when connecting the store and redeploy. PostgreSQL holds metadata and links. Vercel Blob holds the file bytes. The /cdn/posts/<id> route checks visibility before streaming the file. The public/cdn directory is for static assets only. Preview cleans up expired uploads on subsequent uploads and deletions.
 3. Set SITE_URL to the exact site origin, without a path. Create a GitHub OAuth app with that origin followed by /api/github as its callback URL. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
-4. Set EDITOR_GITHUB_IDS to the numeric id at https://api.github.com/users/PainterFlow. Sign-in requires the PainterFlow account and this single ID. An empty value or a list denies access.
+4. Set EDITOR_GITHUB_IDS to the numeric id at https://api.github.com/users/PainterFlow. GitHub sign-in requires the PainterFlow account and this single ID. An empty value or a list denies access.
 5. Redeploy after changing variables. Locally, copy .env.example to .env and use a separate OAuth app with http://localhost:3000/api/github as its callback. Enable access to System Environment Variables in the Vercel project. Redirects use VERCEL_DEPLOYMENT_ID, VERCEL_GIT_COMMIT_SHA or VERCEL_URL to end on the next deployment. Without those values, only the one-week expiry applies.
 6. Set CRON_SECRET to a long random value on Vercel. The daily job in vercel.json calls /api/maintenance at 03:15 UTC. It deletes expired sessions and up to 500 expired upload records and their files per run. It retries failed storage deletions on the next run. Uploads abandoned before migration 002 have no records and need a separate storage review.
 
@@ -43,6 +43,20 @@ Vercel caches public images for 60 seconds after a visibility check. Post edits 
 The feed shows 12 posts per page. Posts longer than 500 characters use a summary or a generated excerpt. Save older posts again to generate missing excerpts and store media visibility. Until then, the server checks older media against the rendered post on each request.
 
 ## Writing posts and projects
+
+## Accounts and profiles
+
+Apply [migration 013](db/013-accounts.sql) after 012 before deploying accounts. The Vercel preview branch runs 013 on its own preview database during the build. Production requires a separate migration.
+
+Sign in at /login/. PainterFlow11 uses GitHub. The local editor and PainterFlow11 have permanent admin access. A user manager can create password accounts, grant any non-admin permission and remove other accounts. Deletion signs out all devices and leaves posts under "Deleted user". Sessions last 12 hours. Three consecutive password failures within an hour of each other block sign-in from that IP for one hour.
+
+Use `dashboard` for traffic and device access. A user manager can open the account section without traffic access. Grant `post_creation` for writing and editing your own posts and `post_management` for editing all posts and drafts. Accounts use salted scrypt output for their numeric ID and a separate portion for password verification.
+
+To add a public profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL. Removing an account leaves its static page in place until you remove the Markdown and rebuild.
+
+Run `npm run test:accounts` with an isolated local database. Development and preview builds include /account-tests/ for checking the current session and /profile-tests/ for comparing bylines.
+
+## Writing posts
 
 Sign in at /admin/posts/. Save a draft to read it at /posts/drafts/SLUG/ or publish to /posts/SLUG/. The first save sets the URL using the title. Saving a changed title updates the URL. An old public URL redirects only in the deployment that created it and for at most one week. Choose a post below the editor to edit it. Moving a public post to drafts removes public access. It cannot revoke copies or old deployments.
 

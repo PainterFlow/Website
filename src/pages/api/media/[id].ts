@@ -3,7 +3,7 @@ import { limited } from "../../../server/limit";
 import type { APIRoute } from "astro";
 import { get } from "@vercel/blob";
 import { localUploads, mime } from "../../../server/media";
-import { editor, origin, privateHeaders } from "../../../server/auth";
+import { editor, can, canEdit, origin, privateHeaders } from "../../../server/auth";
 import { db, hasLibrary } from "../../../server/db";
 
 export const prerender = false;
@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
   if (blocked) return blocked;
   const missing = () => new Response(null, { status: 404, headers: privateHeaders });
   if (!params.id?.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)) return missing();
-  const [fileInfo] = await hasLibrary() ? await db()`SELECT f.id, f.filename, f.mime, f.webp, f.poster = ${params.id} AS poster_request,
+  const [fileInfo] = await hasLibrary() ? await db()`SELECT f.id, f.owner_id::text, f.filename, f.mime, f.webp, f.poster = ${params.id} AS poster_request,
     EXISTS (SELECT 1 FROM post_media a JOIN posts p ON p.slug = a.post_slug
       WHERE a.id = f.id AND a.embedded AND NOT p.privat) AS visible,
     (SELECT post_slug FROM post_media WHERE id = f.id AND embedded IS NULL LIMIT 1) AS legacy
@@ -26,7 +26,7 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
     const legacy = await findPost(fileInfo.legacy, false);
     if (legacy) visible = embeddedMedia(legacy.html).includes(fileInfo.id);
   }
-  if (!visible && !await editor(cookies)) return missing();
+  if (!visible && !canEdit(await editor(cookies), fileInfo.owner_id)) return missing();
   const headers = new Headers(privateHeaders);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
@@ -71,11 +71,15 @@ export const GET: APIRoute = async ({ params, cookies, request }) => {
 };
 
 export const PUT: APIRoute = async ({ params, cookies, request }) => {
-  if (!localUploads || request.headers.get("origin") !== origin || !await editor(cookies))
+  const user = await editor(cookies);
+  if (!localUploads || request.headers.get("origin") !== origin || !user ||
+      !(can(user, "post_creation") || can(user, "post_management")))
     return new Response(null, { status: 403 });
   const id = params.id;
   if (!id || localUploads.has(id) || !mime.safeParse(request.headers.get("content-type")).success)
     return new Response(null, { status: 400 });
+  const [pending] = await db()`SELECT 1 FROM pending_uploads WHERE id::text = ${id} AND owner_id = ${user.id}`;
+  if (!pending) return new Response(null, { status: 403 });
   const blob = await request.blob();
   if (blob.size > 100 * 1024 ** 2) return new Response(null, { status: 413 });
   localUploads.set(id, blob);

@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:accounts": "node scripts/editor.mjs --test",
     "dev:dashboard": "node scripts/editor.mjs --dashboard",
     "dev:editor": "node scripts/editor.mjs",
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev --host localhost --port 3000 --strictPort",
-    "build": "node scripts/images.mjs && astro build",
+    "build": "node scripts/accounts.mjs && node scripts/images.mjs && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

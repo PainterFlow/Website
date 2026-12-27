@@ -1,5 +1,6 @@
 ---
 import { tagParts } from "../../markdown/tags";
+import { avatar } from "../../socials";
 import Avatar from "../../components/Avatar.astro";
 import { latestNews } from "../../server/posts";
 import { limited } from "../../server/limit";
@@ -13,13 +14,14 @@ const posts = await latestNews();
 ---
 
 {!posts.length && <p>No posts yet.</p>}
-{posts.map(({ title, slug, date, body, summary, media, alignment }) => {
+{posts.map(({ username, title, slug, date, body, summary, media, alignment }) => {
   return (
     <article>
       <div class="news-content">
         <div class="byline">
-          <Avatar inline />
-          <strong>PainterFlow11</strong>
+          {avatar(username).href ? <a href={avatar(username).href} aria-label={username + " on Socials"}><Avatar src={avatar(username).icon} inline /></a>
+            : <Avatar src={avatar(username).icon} inline />}
+          <strong>{username}</strong>
           {date && <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>}
         </div>
         <h3>{tagParts(title).map(({ text, href }) => href ? <a class="post-tag" {href}>{text}</a> : <a href={`/posts/${slug}/`}>{text}</a>)}</h3>

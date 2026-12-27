@@ -1,0 +1,8 @@
+---
+import SocialPage from "../components/SocialPage.astro";
+import { pages } from "../socials";
+export function getStaticPaths() {
+  return Array.from(pages.keys(), username => ({ params: { username } }));
+}
+---
+<SocialPage username={Astro.params.username!} />

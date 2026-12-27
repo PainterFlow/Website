@@ -1,0 +1,14 @@
+---
+import Post from "../components/Post.astro";
+import { pages } from "../socials";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import StarHeader from "../components/StarHeader.astro";
+---
+<SiteLayout title="Profile tests">
+  <StarHeader slot="intro" title="Profile tests" shape="red blobface" />
+  {[...pages.keys(), "No profile"].map(username => <Post post={{
+    username: username === "painterflow11" ? "PainterFlow11" : username, title: "Profile preview",
+    slug: "preview", privat: false, summary: "", alignment: "left", date: new Date(), html: "",
+  }} detail />)}
+  <a href="/account-tests/">Account tests</a>
+</SiteLayout>

@@ -9,7 +9,7 @@ const { home = false, post = false } = Astro.props;
     {post && <a href="/posts/">All posts <Arrow direction="right" /></a>}
   </div>
   <a href="/dashboard/" hidden>Dashboard</a>
-  <form action="/api/github" method="get" data-editor-session>
+  <form action="/login/" method="get" data-editor-session>
     <input type="hidden" name="returnTo" value={Astro.url.pathname} />
     <button type="submit">Sign in</button>
   </form>
@@ -29,13 +29,15 @@ const { home = false, post = false } = Astro.props;
     });
     async function updateSession() {
       dashboard.hidden = true;
+      form.action = "/login/";
       form.method = "get";
       button.textContent = "Sign in";
       if (!document.cookie.split("; ").includes("editor-present=1") && !import.meta.env.DEV) return;
       const response = await fetch("/api/session").catch(() => null);
       if (!response?.ok) return;
-      const { signedIn } = await response.json();
-      dashboard.hidden = !signedIn;
+      const { signedIn, dashboard: showDashboard } = await response.json();
+      dashboard.hidden = !showDashboard;
+      if (signedIn) form.action = "/api/github";
       form.method = signedIn ? "post" : "get";
       button.textContent = signedIn ? "Sign out" : "Sign in";
     }

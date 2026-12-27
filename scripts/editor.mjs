@@ -18,6 +18,7 @@ await db.exec(await readFile(new URL("../db/009-daily-traffic.sql", import.meta.
 await db.exec(await readFile(new URL("../db/010-hourly-traffic.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/011-post-push.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/012-image-variants.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
@@ -53,7 +54,8 @@ if (dashboard) {
 
 const socket = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 5 });
 await socket.start();
-const port = dashboard ? 3002 : 3001;
+const test = process.argv.includes("--test");
+const port = test ? 3003 : dashboard ? 3002 : 3001;
 const host = "localhost:" + port;
 Object.assign(process.env, {
   DATABASE_URL: "postgres://postgres:postgres@" + socket.getServerConn() + "/postgres",
@@ -66,7 +68,7 @@ Object.assign(process.env, {
 });
 
 // Inject a real session only in this process, without changing production authentication.
-await dev({
+const server = await dev({
   server: { host: "localhost", port },
   vite: {
     server: { strictPort: true },
@@ -78,11 +80,21 @@ await dev({
             res.writeHead(403).end();
             return;
           }
-          req.headers.cookie = "editor=" + token;
+          if (!req.headers.cookie?.includes("editor=") && !req.headers.cookie?.includes("guest=1"))
+            req.headers.cookie = "editor=" + token;
           next();
         });
       },
     }],
   },
 });
-console.log("Temporary preview at http://" + host + (dashboard ? "/dashboard/" : "/admin/posts/"));
+if (test) {
+  try {
+    const { run } = await import("./test-accounts.mjs");
+    await run(process.env.SITE_URL, db);
+  } finally {
+    await server.stop();
+    await socket.stop();
+    await db.close();
+  }
+} else console.log("Temporary preview at http://" + host + (dashboard ? "/dashboard/" : "/admin/posts/"));
