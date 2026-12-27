@@ -11,9 +11,20 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
   {posts.map(post => <Post {post} {canEdit} />)}
   <nav aria-label="Post pages">
     {before && <a href={latest}>Latest posts</a>}
-    {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older posts</a>}
+    {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older Posts <span aria-hidden="true">↓</span></a>}
   </nav>
 </section>
 <style>
-  nav { display: flex; justify-content: center; gap: 2rem; }
+  nav {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    max-width: 39rem;
+    margin: auto;
+    padding: 1.25rem 0;
+    background: linear-gradient(transparent, #ffffff08);
+  }
+  nav:empty { display: none; }
+  nav a { color: #a7afb9; text-decoration: none; text-underline-offset: 2px; }
+  nav a:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>
