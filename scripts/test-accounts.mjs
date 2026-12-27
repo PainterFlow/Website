@@ -13,8 +13,8 @@ export async function run(origin, db) {
     return response;
   };
   const password = crypto.randomUUID();
-  const login = async (username, status = 200) => {
-    const response = await request("/api/login", status, "guest=1", new URLSearchParams({ username, password }));
+  const login = async (username, status = 200, secret = password) => {
+    const response = await request("/api/login", status, "guest=1", new URLSearchParams({ username, password: secret }));
     if (status !== 200) return;
     const cookie = response.headers.getSetCookie().find(value => value.startsWith("editor="));
     assert.match(cookie, /HttpOnly/i);
@@ -105,7 +105,6 @@ export async function run(origin, db) {
     assert.ok(html.querySelector('a[href="/testificate/"] img[src="/testificate.png"]'));
   };
   await checkAuthor("/posts/drafts/test/", bob);
-  await request("/api/posts", 403, bob, post);
   await request("/api/posts", 200, bob, { ...identity, ...post, privat: false,
     body: "#sample @u:PainterFlow11 @u:Bob `@u:Testificate`" });
   for (const path of ["/posts/test/", "/api/news", "/posts/"]) await checkAuthor(path, "guest=1");
@@ -161,9 +160,17 @@ export async function run(origin, db) {
   await request("/cdn/posts/" + file.id, 200, "guest=1");
   await request("/api/posts", 200, "", { ...saved, revision: 3, action: "delete" });
   await request("/api/posts", 200, "", deleteFile);
+  await request("/api/posts", 200, bob, { ...post, title: "Managed draft" });
 
   await request(accounts, 200, "", { action: "delete", id: sample.id });
   await request(profile, 404, "guest=1");
+  const reset = { ...grant, password: crypto.randomUUID() };
+  await request(accounts, 403, "guest=1", reset);
+  await request(accounts, 400, "", { ...reset, password: "short" });
+  await request(accounts, 200, "", reset);
+  assert.equal((await (await request("/api/session", 200, bob)).json()).signedIn, false);
+  await login("Bob", 401);
+  await login("Bob", 200, reset.password);
   await request(accounts, 200, "", { action: "delete", id });
   assert.equal((await (await request("/api/session", 200, bob)).json()).signedIn, false);
   for (const status of [401, 401, 429]) await login("unknown", status);
@@ -182,5 +189,6 @@ export async function run(origin, db) {
   await db.query("UPDATE accounts SET permissions = ARRAY['user_management'] WHERE id = $1", [aliceId]);
   assert.doesNotMatch(await (await request("/dashboard/", 200, session)).text(), /id="login-user"/);
   await request(accounts, 403, session, { action: "login", id });
+  await request(accounts, 403, session, reset);
   console.log("Account checks passed");
 }

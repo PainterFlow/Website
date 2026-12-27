@@ -76,8 +76,6 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   if (!user.admin && data.action !== "save" && data.action !== "preview" && data.action !== "delete")
     return filesDenied();
   if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
-  if (data.action === "save" && !data.slug && !can(user, "post_creation"))
-    return reply({ error: "Post creation is disabled." }, 403);
   if (data.action === "delete") {
     const deleted = await db().begin(async tx => {
       const [post] = await tx`SELECT slug, privat FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})

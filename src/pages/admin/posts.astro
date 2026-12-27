@@ -3,10 +3,9 @@ import { limited } from "../../server/limit";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
-import Button from "../../components/Button.astro";
 import PostEditor from "../../components/PostEditor.astro";
 import { can, canEdit, writer, editor, privateHeaders } from "../../server/auth";
-import { db, localEditor } from "../../server/db";
+import { localEditor } from "../../server/db";
 import { findPost } from "../../server/posts";
 
 export const prerender = false;
@@ -19,16 +18,13 @@ if (!writer(user)) return new Response("Access denied", { status: 403, headers: 
 const slug = Astro.url.searchParams.get("edit");
 const post = slug ? await findPost(slug, "editor", false) : undefined;
 if (slug && (!post || !canEdit(user, post.author_id))) return new Response("Post not found", { status: 404, headers: privateHeaders });
-const create = can(user, "post_creation");
-const heading = post ? "Edit post" : create ? "Write a post" : "Manage posts";
-const posts = !create && !post ? await db()`SELECT title, slug, privat FROM posts ORDER BY updated_at DESC` : [];
+const heading = post ? "Edit post" : "Write a post";
 ---
 <SiteLayout title={heading}>
   <StarHeader slot="intro" title={heading} shape="red blobface" />
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
-    {create || post ? <PostEditor {post} {create} admin={user.admin} dashboard={can(user, "dashboard") || can(user, "user_management")} /> :
-      posts.length ? posts.map(row => <p><Button href={"/admin/posts/?edit=" + row.slug}>{row.title}{row.privat && " · Draft"}</Button></p>) : <p>No posts yet.</p>}
+    <PostEditor {post} create admin={user.admin} dashboard={can(user, "dashboard") || can(user, "user_management")} />
   </section>
   <div class="editor-footer"><SiteFooter /></div>
 </SiteLayout>
