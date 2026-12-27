@@ -1,4 +1,5 @@
 ---
+import Arrow from "./Arrow.astro";
 import Post from "./Post.astro";
 import { listPosts } from "../server/posts";
 
@@ -11,7 +12,7 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
   {posts.map(post => <Post {post} {canEdit} />)}
   <nav aria-label="Post pages">
     {before && <a href={latest}>Latest posts</a>}
-    {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older Posts <span aria-hidden="true">↓</span></a>}
+    {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older Posts <Arrow direction="down" /></a>}
   </nav>
 </section>
 <style>
@@ -19,10 +20,8 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
     display: flex;
     justify-content: center;
     gap: 2rem;
-    max-width: 39rem;
-    margin: auto;
     padding: 1.25rem 0;
-    background: linear-gradient(transparent, #ffffff08);
+    background: linear-gradient(transparent, var(--page-background));
   }
   nav:empty { display: none; }
   nav a { color: #a7afb9; text-decoration: none; text-underline-offset: 2px; }
