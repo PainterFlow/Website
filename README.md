@@ -60,17 +60,16 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 
 | Syntax | Result |
 | --- | --- |
-| `++underlined++` or `<u>underlined</u>` | Underlined text |
+| `__underlined__` in posts or `<u>underlined</u>` in static Markdown | Underlined text |
 | `---` on its own line after a blank line | Divider |
 | `--` | Em dash |
 | `\|\| spoiler \|\|` | Click or press Enter to reveal the spoiler |
-| `[glitchy text]{glitch}` | Glitch effect |
 | `->`, `--->`, `——->`, `<->`, `<=>`, `...` | →, ⟶, ⟶, ↔, ⇔, … |
 | `-# Smaller text` | Small gray paragraph |
 | `@[Image description](/cdn/example.webp)` | Image with alt text |
 | `@[Video title](/videos/example.mp4)` | Video player |
 
-`glitch` is the available text effect. Use plain text inside the custom inline markers. Use inline code to show the markers literally.
+Use inline code to show the markers literally.
 
 Media mentions accept root-relative paths and HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 

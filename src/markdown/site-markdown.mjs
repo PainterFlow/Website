@@ -19,7 +19,7 @@ const alerts = new Map([
 const literalElements = new Set([
   "a", "button", "code", "kbd", "pre", "samp", "script", "style", "textarea",
 ]);
-const inlineSyntax = /\[([^\[\]\n]+)\]\{(glitch)\}|\+\+([^+\n]+)\+\+|(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|--|\.\.\./gu;
+const inlineSyntax = /(?<![\p{L}\p{N}_.@/+-])@([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|--|\.\.\./gu;
 
 const smallTextToken = "\uE000";
 const smallTextLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})-#[ \t]+/;
@@ -155,14 +155,10 @@ function inlineNodes(value, registry) {
   let end = 0;
 
   for (const match of value.matchAll(inlineSyntax)) {
-    const [token, effectText, effectName, underline, mediaId] = match;
+    const [token, mediaId] = match;
     const media = registry.get(mediaId);
     if (match.index > end) nodes.push(text(value.slice(end, match.index)));
-    if (effectName) {
-      nodes.push(element("span", { className: [`md-effect-${effectName}`] }, [text(effectText)]));
-    } else if (underline) {
-      nodes.push(element("u", {}, [text(underline)]));
-    } else if (media) {
+    if (media) {
       media.onUse?.();
       nodes.push(mediaElement(media) ?? text(token));
     } else {
@@ -433,7 +429,7 @@ export function siteMarkdown(media) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 13,
+    version: 14,
     options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.
     media,

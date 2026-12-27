@@ -10,20 +10,26 @@ const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
 <section id="results" aria-label="Posts" aria-live="polite">
   {!posts.length && <p>{process.env.DATABASE_URL ? query ? "No matching posts." : "No posts yet." : "Posts are temporarily unavailable."}</p>}
   {posts.map(post => <Post {post} {canEdit} />)}
-  <nav aria-label="Post pages">
+  {(before || next) && <nav aria-label="Post pages">
     {before && <a href={latest}>Latest posts</a>}
     {next && <a href={`${latest}${query ? "&" : "?"}before=${next}`}>Older Posts <Arrow direction="down" /></a>}
-  </nav>
+  </nav>}
 </section>
 <style>
+  #results { padding-top: .5rem; }
   nav {
+    /* Fade the last line and the shared spoiler canvas together. */
+    --overlap: 3.8rem;
+    position: relative;
+    z-index: 81;
+    pointer-events: none;
     display: flex;
     justify-content: center;
     gap: 2rem;
-    padding: 1.25rem 0;
-    background: linear-gradient(transparent, var(--page-background));
+    margin-top: calc(-1 * var(--overlap));
+    padding: calc(var(--overlap) + 1.25rem) 0 1.25rem;
+    background: linear-gradient(transparent, var(--page-background) calc(var(--overlap) + 1rem));
   }
-  nav:empty { display: none; }
-  nav a { color: #a7afb9; text-decoration: none; text-underline-offset: 2px; }
+  nav a { pointer-events: auto; color: #a7afb9; text-decoration: none; text-underline-offset: 2px; }
   nav a:is(:hover, :focus-visible) { text-decoration: underline; }
 </style>
