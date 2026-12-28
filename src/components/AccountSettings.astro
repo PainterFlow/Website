@@ -19,9 +19,11 @@ const messages = await db()`SELECT message, created_at FROM notifications WHERE 
   </div>
   <div><Button disabled>Add email</Button><Button disabled>Add passkey</Button></div>
   <h2>Notifications</h2>
-  <p>Account alerts are {prefs?.notifications ? "on" : "off"}. Use the bell to change this.</p>
-  {messages.length === 0 && <p>No notifications yet.</p>}
+  <p>Account alerts are <span data-alert-state aria-live="polite">{prefs?.notifications ? "on" : "off"}</span>. Use the bell to change this.</p>
+  <p data-empty hidden={!!messages.length}>No notifications yet.</p>
+  <section data-messages aria-live="polite">
   {messages.map(row => <p>{row.message} <small>{row.created_at.toUTCString()}</small></p>)}
+  </section>
 </section>
 <style>
   div { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
