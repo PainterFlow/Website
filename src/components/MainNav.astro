@@ -65,9 +65,12 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     font-size: .95rem;
   }
 
+  :global(html:has(nav[aria-label="Dashboard"])) { scrollbar-gutter: stable; }
+  nav[aria-label="Dashboard"] { line-height: 1.4; }
+  nav[aria-label="Dashboard"] a { white-space: nowrap; }
   nav[aria-label="Dashboard"] a:first-child { display: inline-flex; gap: .3em; align-items: center; }
   @media (max-width: 26rem) {
-    nav[aria-label="Dashboard"] { gap: .65rem; font-size: .88rem; }
+    nav[aria-label="Dashboard"] { gap: min(.65rem, 2vw); font-size: min(.88rem, 3.65vw); }
   }
   a { color: #bcbcbc; text-decoration: none; }
   a:hover, a[aria-current] { color: white; }

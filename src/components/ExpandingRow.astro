@@ -13,6 +13,7 @@ const { id, label } = Astro.props;
   for (const row of document.querySelectorAll<HTMLElement>(".expanding-row")) {
     const trigger = row.querySelector("button")!;
     const dialog = row.querySelector("dialog")!;
+    let savedScroll: number | undefined;
     let animation: Animation | undefined;
     function close() {
       if (!dialog.open || dialog.classList.contains("closing")) return;
@@ -25,9 +26,16 @@ const { id, label } = Astro.props;
     trigger.onclick = () => {
       const source = trigger.getBoundingClientRect();
       dialog.classList.remove("closing");
-      dialog.style.top = "12px";
+      const mobile = matchMedia("(max-width: 48rem)").matches;
+      if (mobile) {
+        savedScroll = window.scrollY;
+        document.body.style.setProperty("--row-scroll", -savedScroll + "px");
+        document.body.classList.add("row-open");
+      }
+      dialog.style.top = mobile ? "" : "12px";
       dialog.showModal();
       dialog.scrollTop = 0;
+      if (mobile) return;
       const height = dialog.offsetHeight;
       const top = Math.max(12, Math.min(innerHeight - height - 12, source.top - (height - source.height) / 2));
       dialog.style.top = top + "px";
@@ -47,6 +55,12 @@ const { id, label } = Astro.props;
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
     };
     dialog.onclose = () => {
+      if (savedScroll !== undefined) {
+        document.body.classList.remove("row-open");
+        document.body.style.removeProperty("--row-scroll");
+        window.scrollTo(0, savedScroll);
+        savedScroll = undefined;
+      }
       animation?.cancel();
       animation = undefined;
       const password = dialog.querySelector("input[type=password]");
@@ -55,7 +69,7 @@ const { id, label } = Astro.props;
   }
 </script>
 <style>
-  :global(html:has(.expanding-row)) { scrollbar-gutter: stable; }
+  :global(body.row-open) { position: fixed; top: var(--row-scroll); width: 100%; overflow: hidden; }
   :global(html:has(.expanding-row dialog[open])) { overflow: hidden; }
   button { display: block; width: 100%; color: inherit; background: transparent; padding: 0; border: 0; border-radius: .75rem; text-align: left; font: inherit; cursor: pointer; }
   .expanding-row > button:is(:hover, :focus-visible) { background: #232323; }
@@ -64,6 +78,9 @@ const { id, label } = Astro.props;
     border-radius: .75rem; width: min(44rem, 100% - 1.5rem); max-height: min(84dvh, 100% - 1.5rem);
     color: inherit; background: #212121; box-shadow: 0 12px 40px #0008;
     transform-origin: top left; overflow-y: auto; overscroll-behavior: contain;
+  }
+  @media (max-width: 48rem) {
+    dialog { top: max(12px, 8svh); max-height: min(84svh, 100dvh - 8svh - 12px); }
   }
   dialog > button { position: sticky; top: 0; z-index: 1; background: #212121; outline-offset: -3px; }
   .content { padding: .3rem 1rem 1rem; }
