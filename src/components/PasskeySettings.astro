@@ -1,0 +1,82 @@
+---
+import Button from "./Button.astro";
+import { db } from "../server/db";
+import "../styles/text-field.css";
+const { account } = Astro.props;
+const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE account = ${account}) AS keys
+  FROM account_security WHERE account = ${account}`;
+---
+<div id="security">
+  {security ? <p>Verified email <strong>{security.email}</strong></p> : <>
+    <form id="email">
+      <label for="address">Email address</label>
+      <div>
+        <span class="text-field"><input type="email" id="address" autocomplete="email" placeholder="you@example.com" required maxlength="254" /></span>
+        <Button type="submit">Send code</Button>
+      </div>
+    </form>
+    <form hidden id="verify">
+      <label for="verification">Enter the 8 digits we emailed you</label>
+      <div>
+        <span class="text-field"><input id="verification" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required /></span>
+        <Button type="submit">Verify email</Button>
+      </div>
+    </form>
+  </>}
+  <p>{security ? <>Registered passkeys · <span data-count>{security.keys}</span>.</> : "Verify your email to add a passkey."}
+    Each new passkey replaces your backup codes. We'll email you eight single-use codes.</p>
+  <Button id="register" disabled={!security}>Add passkey</Button>
+  <p role="status"></p>
+</div>
+<script>
+  import { passkey, post, run } from "../passkeys";
+  const section = document.querySelector<HTMLElement>("#security");
+  if (section) {
+    const status = section.querySelector<HTMLElement>("[role=status]")!;
+    const email = section.querySelector<HTMLFormElement>("#email");
+    const verify = section.querySelector<HTMLFormElement>("#verify");
+    if (email && verify) {
+      const address = email.querySelector("input")!;
+      const code = verify.querySelector("input")!;
+      address.oninput = () => { verify.hidden = true; };
+      email.onsubmit = event => {
+        event.preventDefault();
+        const button = email.querySelector("button")!;
+        const value = address.value;
+        run(button, status, async () => {
+          await post({ email: value }, "/api/email");
+          if (value !== address.value) return;
+          verify.hidden = false;
+          code.value = "";
+          code.focus();
+          button.textContent = "Resend code";
+        });
+      };
+      verify.onsubmit = event => {
+        event.preventDefault();
+        run(verify.querySelector("button")!, status, async () => {
+          await post({ code: code.value }, "/api/email");
+          location.reload();
+        });
+      };
+    }
+    const add = section.querySelector<HTMLButtonElement>("#register")!;
+    add.onclick = () => run(add, status, async () => {
+      await passkey("register");
+      status.textContent = "Passkey added. Check your email for your new backup codes.";
+      const count = section.querySelector<HTMLElement>("[data-count]");
+      if (count) count.textContent = String(Number(count.textContent) + 1);
+    });
+  }
+</script>
+<style>
+  #security { display: grid; gap: .8rem; justify-items: start; min-width: 0; }
+  form { width: 100%; }
+  form div { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .45rem; }
+  .text-field { flex: 1 1 13rem; height: 2.6rem; padding: 0 .9rem; border-radius: .65rem; }
+  .text-field:focus-within { outline: 1px solid #82dcb0; }
+  p { margin: 0; color: #bcbcbc; line-height: 1.5; overflow-wrap: anywhere; }
+  strong { color: #eee; }
+  p:empty { display: none; }
+  [role=status] { color: #eee; }
+</style>

@@ -1,6 +1,6 @@
 import { sharedLimits } from "../../server/limit";
 import type { APIRoute } from "astro";
-import { db, hasPostRedirects } from "../../server/db";
+import { db, hasPasskeys, hasPostRedirects } from "../../server/db";
 import { cleanExpiredUploads } from "../../server/media";
 
 export const prerender = false;
@@ -13,6 +13,10 @@ export const GET: APIRoute = async ({ request }) => {
   await sql`DELETE FROM editor_sessions WHERE expires_at <= now()`;
   await sql`DELETE FROM rename_notices WHERE expires_at <= now()`;
   await sql`DELETE FROM login_attempts WHERE expires_at <= now()`;
+  if (await hasPasskeys()) {
+    await sql`DELETE FROM passkey_challenges WHERE expires_at <= now()`;
+    await sql`DELETE FROM email_verifications WHERE expires_at <= now()`;
+  }
   if (await sharedLimits()) await sql`DELETE FROM request_limits WHERE minute < floor(extract(epoch FROM now()) / 60) - 1`;
   if (await hasPostRedirects()) await sql`DELETE FROM post_redirects WHERE expires_at <= now()`;
   await cleanExpiredUploads(500);

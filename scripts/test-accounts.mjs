@@ -230,5 +230,14 @@ export async function run(origin, db) {
   await db.query("UPDATE request_limits SET hits = 25, minute = minute + 1 WHERE bucket = $1", [bucket]);
   await request("/api/settings", 429, actor, { request: "password" });
   assert.match(await (await request("/dashboard/", 200, session)).text(), /@Temp hit the account rate limit/);
+  const code = crypto.randomUUID().replaceAll("-", "");
+  const digest = createHash("sha256").update(code).digest("base64url");
+  await db.query("INSERT INTO account_security(account, email) VALUES ($1, 'temp@example.com')", [temp.id]);
+  await db.query("INSERT INTO backup_codes(account, code_hash) VALUES ($1, $2)", [temp.id, digest]);
+  const recovery = { action: "backup", code };
+  const recovered = await request("/api/passkeys", 200, "guest=1", recovery);
+  const recoveredCookie = recovered.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
+  assert.match(await (await request("/dashboard/", 200, recoveredCookie)).text(), /@Temp</);
+  await request("/api/passkeys", 401, "guest=1", recovery);
   console.log("Account checks passed");
 }

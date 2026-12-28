@@ -10,6 +10,15 @@ export function db() {
 
 export const localEditor = import.meta.env.DEV && process.env.LOCAL_EDITOR === "1";
 
+let passkeysReady = false;
+export async function hasPasskeys() {
+  if (!passkeysReady) {
+    const [row] = await db()`SELECT to_regclass('passkey_challenges') IS NOT NULL AS ready`;
+    passkeysReady = row.ready;
+  }
+  return passkeysReady;
+}
+
 let alignmentReady = false;
 export async function hasAlignment() {
   if (!alignmentReady) {
