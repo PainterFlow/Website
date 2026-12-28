@@ -46,7 +46,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (!account) return fail("Verify your email first.");
       const keys = await sql`SELECT id FROM passkeys WHERE account = ${user.id}`;
       options = await generateRegistrationOptions({
-        rpID, rpName: "PainterFlow11", userName: user.username, userID: new TextEncoder().encode(account.handle),
+        rpID, rpName: "PainterFlow11", userName: user.username, userDisplayName: user.username,
+        userID: new TextEncoder().encode(account.handle),
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
         excludeCredentials: keys.map(key => ({ id: key.id })),
       });

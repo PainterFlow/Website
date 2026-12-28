@@ -443,6 +443,7 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
   let stars: Star[] = [];
   const tipAnchors: Star[] = [];
   let streams: ReturnType<typeof circleStream>[] = [];
+  let animatedCount = 0;
   let positions = new Float32Array(0);
   const moving = new Set<number>();
   const wave: { index: number; at: number; vx: number; vy: number }[] = [];
@@ -587,6 +588,13 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
     const strength = dragMultiplier * Math.min(1, 90 / (stroke || 1));
     const target = facePart(mouseX - width / 2, (mouseY - height / 2) * 2400 / size + 1720);
     if (stroke && Number.isFinite(mouseX)) {
+      // Animated rows can wrap across the canvas. Use the last rendered offsets
+      // for both hit testing and grip, keeping the static grid for the background.
+      for (let i = 0; i < animatedCount; i++) {
+        const s = stars[i];
+        if (positions[4*i+3] > 0 && (mouseX - s.x - positions[4*i]) ** 2 +
+            (mouseY - s.y - positions[4*i+1]) ** 2 < reach ** 2) moving.add(i);
+      }
       // Only resting stars in the pointer's cell and its neighbors can start moving.
       const col = Math.floor(mouseX / reach), row = Math.floor(mouseY / reach);
       for (let y = row - 1; y <= row + 1; y++) {
@@ -613,7 +621,8 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
       s.driftX *= decay;
       s.driftY *= decay;
       if (stroke && (!s.part || s.part === target)) {
-        const dx = mouseX - s.x - s.dx, dy = mouseY - s.y - s.dy;
+        const dx = mouseX - s.x - (i < animatedCount ? positions[4*i] : s.dx);
+        const dy = mouseY - s.y - (i < animatedCount ? positions[4*i+1] : s.dy);
         const grip = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / reach) ** 2;
         const impulse = 8.8 * strength * grip * s.sensitivity;
         s.driftX += pushX * impulse;
@@ -761,6 +770,7 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
       stars.push(star);
       return star;
     });
+    animatedCount = scene?.animate ? stars.length : 0;
     for (let i = 0; i < count + sky; i++) {
       const star = makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq);
       scene?.background?.(star, width, height);
@@ -808,7 +818,7 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
     cells.clear();
     stars.forEach((star, i) => {
       if (monochrome || red) star.image = palette[sprites.indexOf(star.image)];
-      if (i < tipAnchors.length) return;
+      if (i < animatedCount || i < tipAnchors.length) return;
       if (i < count && (island || (streams.length && i > 0))) return;
       const key = Math.floor(star.y / reach) * columns + Math.floor(star.x / reach);
       if (!cells.has(key)) cells.set(key, []);

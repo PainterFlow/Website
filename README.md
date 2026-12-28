@@ -18,7 +18,7 @@ If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
 ## Email and passkeys
 
-Apply `db/015-passkeys.sql` once after migration 014. The build does not apply 015.
+The preview branch build applies migrations 013 through 015. Other environments need `db/015-passkeys.sql` once after migration 014.
 Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
 Each hostname has its own passkeys.
 
@@ -73,7 +73,7 @@ Every signed-in account can open Settings and manage devices. Use `dashboard` fo
 
 By default, the server stores only salted scrypt verifiers. Setting `ISSUED_PASSWORD_KEY` to a separate random 32-byte key encoded as 64 hex digits enables reversible storage of newly issued passwords. This lets users and user managers view those passwords. Anyone with the key and database access can recover them. Existing hashes cannot be displayed. Changing the key leaves sign-in working but requires a reset to view an older password. The temporary editor generates its own key on startup.
 
-Dashboard messages appear in Settings. Browser delivery uses the existing VAPID settings and requires an active session on the subscribed device. The audit bell covers signed-in account limits and admin sign-ins where the device and IP combination differs from previous sessions. Email and passkeys are inactive.
+Dashboard messages appear in Settings. Browser delivery uses the existing VAPID settings and requires an active session on the subscribed device. The audit bell covers signed-in account limits and admin sign-ins where the device and IP combination differs from previous sessions.
 
 To add a profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, local icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL.
 
