@@ -1,4 +1,5 @@
 ---
+import Arrow from "./Arrow.astro";
 interface Props { links?: { href: string; label: string }[] }
 const links = Astro.props.links ?? [
   { href: "/", label: "Home" },
@@ -12,7 +13,7 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
 <nav aria-label={Astro.props.links ? "Dashboard" : "Main"}>
   {links.map(({ href, label }) => (
     <a href={href === "/" && path === "/" ? "#top" : href}
-      aria-current={Astro.props.links ? (Astro.url.searchParams.get("tab") || "settings") === href.split("=")[1] ? "page" : undefined : path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
+      aria-current={Astro.props.links ? (Astro.url.searchParams.get("tab") || "settings") === href.split("=")[1] ? "page" : undefined : path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{Astro.props.links && href === "/" && <Arrow direction="left" />}{label}</a>
   ))}
   {(Astro.slots.has("left") || Astro.slots.has("right")) && (
     <div class="controls compact-controls">
@@ -64,6 +65,10 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     font-size: .95rem;
   }
 
+  nav[aria-label="Dashboard"] a:first-child { display: inline-flex; gap: .3em; align-items: center; }
+  @media (max-width: 26rem) {
+    nav[aria-label="Dashboard"] { gap: .65rem; font-size: .88rem; }
+  }
   a { color: #bcbcbc; text-decoration: none; }
   a:hover, a[aria-current] { color: white; }
   a[aria-current] { text-decoration: underline; text-underline-offset: .5em; }

@@ -6,29 +6,40 @@ import { db } from "../server/db";
 const { user, prefs } = Astro.props;
 const messages = await db()`SELECT message, created_at FROM notifications WHERE recipient = ${user.id} AND (NOT security_alert OR ${can(user, "audit_log")}) ORDER BY id DESC LIMIT 50`;
 ---
-<section>
-  <h2>@{user.username}</h2>
-  {!user.admin && <IssuedPassword />}
+<section class="settings">
+  <header>
+    <h2>@{user.username}</h2>
+    <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>
+  </header>
   <label><input type="checkbox" data-setting="private" checked={prefs?.private} /> Make my socials page private</label>
-  <div>
-    {!user.admin && <>
+  {!user.admin && <>
+    <IssuedPassword />
+    <div class="actions">
       <Button data-request="username">Request username change</Button>
       <Button data-request="password">Request password reset</Button>
-    </>}
-    <form method="post" action="/api/github"><Button type="submit">Sign out</Button></form>
-  </div>
-  <div><Button disabled>Add email</Button><Button disabled>Add passkey</Button></div>
+    </div>
+  </>}
+  <div class="actions"><Button disabled>Add email</Button><Button disabled>Add passkey</Button></div>
+</section>
+<section class="notifications">
   <h2>Notifications</h2>
   <p>Account alerts are <span data-alert-state aria-live="polite">{prefs?.notifications ? "on" : "off"}</span>. Use the bell to change this.</p>
   <p data-empty hidden={!!messages.length}>No notifications yet.</p>
-  <section data-messages aria-live="polite">
-  {messages.map(row => <p>{row.message} <small>{row.created_at.toUTCString()}</small></p>)}
-  </section>
+  <div data-messages aria-live="polite">
+    {messages.map(row => <p>{row.message} <small>{row.created_at.toUTCString()}</small></p>)}
+  </div>
 </section>
 <style>
-  div { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
-  small, p { color: #bcbcbc; }
-  h2 { margin-top: 2rem; }
-  input { accent-color: #82dcb0; }
-  section :global(button:disabled) { opacity: .5; cursor: default; }
+  section { margin-bottom: clamp(2.25rem, 5vw, 3.25rem); }
+  .settings { display: grid; gap: 1.15rem; }
+  h2 { font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  header, .actions, label { display: flex; align-items: center; gap: .65rem; }
+  header { justify-content: space-between; }
+  form { flex: none; }
+  .actions { flex-wrap: wrap; }
+  .notifications :global(p) { color: #bcbcbc; line-height: 1.55; margin: .75rem 0 0; }
+  [data-messages] :global(p) { border-top: 1px solid #333; padding-top: .8rem; color: #eee; }
+  [data-messages] :global(small) { display: block; color: #aaa; }
+  input { margin: 0; width: 1.1rem; height: 1.1rem; accent-color: #82dcb0; }
+  .actions :global(button:disabled) { opacity: .5; cursor: default; }
 </style>

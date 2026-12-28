@@ -1,0 +1,69 @@
+---
+import { structuredPatch } from "diff";
+type Snapshot = { body: string; title: string; summary: string; slug: string; alignment: string; privat: boolean };
+interface Props { before?: Snapshot; after?: Snapshot }
+const { before, after } = Astro.props;
+const oldText = before?.body ?? "";
+const newText = after?.body ?? "";
+const large = (text: string) => text.split("\n", 5001).length > 5000;
+const patch = oldText === newText || large(oldText) || large(newText) ? null : structuredPatch("post.md", "post.md", oldText, newText,
+  undefined, undefined, { context: 3, maxEditLength: 1500, timeout: 35 });
+const fields = ["title", "slug", "summary", "alignment", "privat"] as const;
+const value = (post: Snapshot, key: typeof fields[number]) =>
+  key === "privat" ? post.privat ? "Draft" : "Published" : post[key] || "Empty";
+const hunks = patch?.hunks.map(hunk => {
+  let left = hunk.oldStart, right = hunk.newStart;
+  return {
+    label: `@@ -${left},${hunk.oldLines} +${right},${hunk.newLines} @@`,
+    rows: hunk.lines.map(line => {
+      const mark = line[0];
+      return { mark, text: line.slice(1), old: mark === "+" || mark === "\\" ? "" : left++,
+        next: mark === "-" || mark === "\\" ? "" : right++ };
+    }),
+  };
+});
+const lines = hunks?.flatMap(hunk => hunk.rows) ?? [];
+const compact = lines.length <= 2500;
+---
+{fields.filter(key => before?.[key] !== after?.[key]).map(key => (
+  <div class="field">
+    <strong>{key === "privat" ? "Visibility" : key}</strong>
+    <div>
+      {before && <del>{value(before, key)}</del>}
+      {after && <ins>{value(after, key)}</ins>}
+    </div>
+  </div>
+))}
+{before && after && oldText === newText && fields.every(key => before[key] === after[key]) && <p>No content changes.</p>}
+{oldText !== newText && <section>
+  <header>post.md
+    {hunks && <span><b>+{lines.filter(line => line.mark === "+").length}</b> <em>−{lines.filter(line => line.mark === "-").length}</em></span>}
+  </header>
+  {hunks && compact ? hunks.map(hunk => <>
+    <div class="hunk">{hunk.label}</div>
+    {hunk.rows.map(row => <div data-mark={row.mark} class="line">
+      <span>{row.old}</span><span>{row.next}</span><span>{row.mark}</span><code>{row.text}</code>
+    </div>)}
+  </>) : <>
+    {before && <details><summary>Before</summary><pre>{oldText}</pre></details>}
+    {after && <details><summary>After</summary><pre>{newText}</pre></details>}
+  </>}
+</section>}
+<style>
+  .field { display: grid; grid-template-columns: 6rem 1fr; gap: .6rem; margin-bottom: .65rem; font-size: .9rem; overflow-wrap: anywhere; }
+  strong { text-transform: capitalize; color: #bbb; font-weight: normal; }
+  del, ins { display: block; white-space: pre-wrap; }
+  ins, b { color: #95e9b5; text-decoration: none; }
+  del, em { color: #ffa8a0; font-style: normal; }
+  section { border: 1px solid #444; border-radius: .55rem; overflow: hidden; background: #17191b; font: .81rem/1.6 ui-monospace, monospace; }
+  header { display: flex; justify-content: space-between; padding: .6rem .8rem; background: #282a2d; }
+  .hunk { padding: .24rem .75rem; background: #182b3c; color: #9dcaee; }
+  .line { display: grid; grid-template-columns: 4ch 4ch 2.5ch minmax(0,1fr); padding: 0 .45rem; }
+  .line span { text-align: right; opacity: .65; user-select: none; }
+  .line span:last-of-type { text-align: center; }
+  pre, code { font: inherit; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+  [data-mark="+"] { background: #163626; color: #c4f6d5; }
+  [data-mark="-"] { background: #442223; color: #ffd2cd; }
+  details { padding: .6rem; }
+  summary { cursor: pointer; }
+</style>
