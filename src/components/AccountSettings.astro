@@ -1,8 +1,9 @@
 ---
 import IssuedPassword from "./IssuedPassword.astro";
+import PasskeySettings from "./PasskeySettings.astro";
 import Button from "./Button.astro";
 import { can } from "../server/auth";
-import { db } from "../server/db";
+import { db, hasPasskeys } from "../server/db";
 const { user, prefs } = Astro.props;
 const messages = await db()`SELECT message, created_at FROM notifications WHERE recipient = ${user.id} AND (NOT security_alert OR ${can(user, "audit_log")}) ORDER BY id DESC LIMIT 50`;
 ---
@@ -19,7 +20,7 @@ const messages = await db()`SELECT message, created_at FROM notifications WHERE 
       <Button data-request="password">Request password reset</Button>
     </div>
   </>}
-  <div class="actions"><Button disabled>Add email</Button><Button disabled>Add passkey</Button></div>
+  {await hasPasskeys() && <PasskeySettings account={user.id} />}
 </section>
 <section class="notifications">
   <h2>Notifications</h2>

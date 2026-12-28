@@ -16,12 +16,46 @@ const returnTo = Astro.url.searchParams.get("returnTo") || "/";
     <Credentials />
     <p role="alert"></p>
     <Button type="submit" variant="primary">Sign in</Button>
+    <Button id="passkey">Sign in with a passkey</Button>
     <Button href={"/api/github?returnTo=" + encodeURIComponent(returnTo)}>Sign in with GitHub</Button>
+    <Button id="recover" variant="quiet">Use a backup code</Button>
+  </form>
+  <form id="backup" method="post" hidden>
+    <label for="code">Single-use backup code</label>
+    <span class="text-field"><input id="code" type="password" autocomplete="one-time-code" maxlength="64" required /></span>
+    <p role="alert"></p>
+    <Button type="submit" variant="primary">Sign in with a backup code</Button>
+    <Button id="back" variant="quiet">Back to sign in</Button>
   </form>
   <SiteFooter />
 </SiteLayout>
 <script>
+  import { passkey, post, run } from "../passkeys";
   const form = document.querySelector<HTMLFormElement>("#login")!;
+  const returnTo = form.querySelector<HTMLInputElement>("[name=returnTo]")!.value;
+  const key = form.querySelector<HTMLButtonElement>("#passkey")!;
+  key.onclick = () => run(key, form.querySelector("p")!, async () => {
+    location.assign((await passkey("login", returnTo)).location);
+  });
+  const backup = document.querySelector<HTMLFormElement>("#backup")!;
+  const code = backup.querySelector("input")!;
+  form.querySelector<HTMLButtonElement>("#recover")!.onclick = () => {
+    form.hidden = true;
+    backup.hidden = false;
+    code.focus();
+  };
+  backup.querySelector<HTMLButtonElement>("#back")!.onclick = () => {
+    backup.reset();
+    backup.hidden = true;
+    form.hidden = false;
+    key.focus();
+  };
+  backup.onsubmit = event => {
+    event.preventDefault();
+    run(backup.querySelector("button")!, backup.querySelector("p")!, async () => {
+      location.assign((await post({ action: "backup", code: code.value, returnTo })).location);
+    });
+  };
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const button = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
@@ -40,6 +74,8 @@ const returnTo = Astro.url.searchParams.get("returnTo") || "/";
   });
 </script>
 <style>
-  #login { display: grid; gap: .85rem; width: min(100%, 21rem); margin: clamp(2rem, 6vw, 4rem) auto; }
+  form:not([hidden]) { display: grid; gap: .85rem; width: min(100%, 21rem); margin: clamp(2rem, 6vw, 4rem) auto; }
+  .text-field { height: 2.6rem; padding: 0 .9rem; border-radius: .65rem; }
+  .text-field:focus-within { outline: 1px solid #82dcb0; }
   p { color: #ffa69d; margin: 0; font-size: .9rem; }
 </style>

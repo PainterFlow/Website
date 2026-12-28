@@ -46,7 +46,8 @@ export async function banned(request: Request) {
   return !!row;
 }
 
-export async function signIn(id: string, request: Request, cookies: AstroCookies, verifier?: string, username?: string) {
+type LoginProof = { codeHash: string } | { credential: string; counter: number; next: number };
+export async function signIn(id: string, request: Request, cookies: AstroCookies, verifier?: string, username?: string, proof?: LoginProof) {
   const token = nonce();
   const sql = db();
   const session = {
@@ -65,7 +66,15 @@ export async function signIn(id: string, request: Request, cookies: AstroCookies
       const [current] = await tx`SELECT verifier, username FROM accounts WHERE id = ${id} FOR SHARE`;
       if (current?.username !== username || (verifier !== undefined && current.verifier !== verifier)) return false;
     }
-    if (verifier && username) await audit(tx, { id, username, permissions: [], admin: false }, "login", { device: session.device });
+    if (proof) {
+      if (!allowed(id) && (!id.startsWith("-") || !username)) return false;
+      const [used] = "codeHash" in proof
+        ? await tx`DELETE FROM backup_codes WHERE account = ${id} AND code_hash = ${proof.codeHash} RETURNING account`
+        : await tx`UPDATE passkeys SET counter = ${proof.next} WHERE id = ${proof.credential}
+            AND account = ${id} AND counter = ${proof.counter} RETURNING account`;
+      if (!used) return false;
+    }
+    if ((verifier || proof) && username) await audit(tx, { id, username, permissions: [], admin: false }, "login", { device: session.device });
     await tx`INSERT INTO editor_sessions ${tx(session)}`;
     if (previous) await tx`DELETE FROM editor_sessions WHERE token_hash = ${hash(previous)}`;
     return true;

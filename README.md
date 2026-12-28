@@ -16,6 +16,24 @@ Posts and projects use the first 180 characters of paragraph text, or the
 summary or description if the page has no paragraphs.
 If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
+## Email and passkeys
+
+Apply `db/015-passkeys.sql` once after migration 014. The build does not apply 015.
+Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
+Each hostname has its own passkeys.
+
+Set `ICLOUD_EMAIL` to the full iCloud Mail login and `ICLOUD_APP_PASSWORD` to
+an app-specific password in the ignored `.env` and in the deployment's server
+environment. The sender needs outbound STARTTLS access to smtp.mail.me.com on port 587.
+Run `npm run test:emails -- --dry-run` to inspect both templates, or
+`npm run test:emails` to send samples to `ICLOUD_EMAIL`. Sample codes never work.
+
+Verify an email in dashboard settings before adding a passkey. Verification codes
+expire after ten minutes or five attempts and work only in the requesting session.
+Each registration emails eight new single-use backup codes and invalidates the old set.
+If SMTP rejects the message, registration rolls back. The sign-in page accepts one
+backup code without a username or password.
+
 ## Testing the editor locally
 
 Run `npm run dev:dashboard` for a [local dashboard](http://localhost:3002/dashboard/) with three fake devices and a year of sample traffic. Use `npm run dev:dashboard -- --empty` to test without views. Restart to reset the temporary database.

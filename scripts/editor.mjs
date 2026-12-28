@@ -20,6 +20,7 @@ await db.exec(await readFile(new URL("../db/011-post-push.sql", import.meta.url)
 await db.exec(await readFile(new URL("../db/012-image-variants.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/014-dashboard.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/015-passkeys.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
@@ -83,7 +84,7 @@ const server = await dev({
             return;
           }
           if (!req.headers.cookie?.includes("editor=") && !req.headers.cookie?.includes("guest=1"))
-            req.headers.cookie = "editor=" + token;
+            req.headers.cookie = "editor=" + token + "; " + (req.headers.cookie || "");
           next();
         });
       },

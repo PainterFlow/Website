@@ -5,7 +5,7 @@ import { db } from "./db";
 
 // Bound memory and reject excess traffic before opening a database connection.
 // Vercel supplies the client IP. Never trust forwarded headers on other hosts.
-const limits = { reveal: 5, account: 25, create: 15, edit: 40, remove: 20, preview: 90, push: 20, view: 120, login: 20, write: 120, media: 600, read: 120, session: 120 };
+const limits = { email: 3, reveal: 5, account: 25, create: 15, edit: 40, remove: 20, preview: 90, push: 20, view: 120, login: 20, write: 120, media: 600, read: 120, session: 120 };
 const counts = new Map<string, number>();
 let minute = 0;
 
