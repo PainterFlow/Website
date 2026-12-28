@@ -18,7 +18,7 @@ function insideFace(x: number, y: number) {
 }
 
 // Each light profile occupies one layer of the WebGL texture array.
-function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06, center = "#fff") {
+export function sprite(edge: string, halo: string, rays = 0, coreRadius = 0.06, center = "#fff") {
   const flare = rays > 0;
   const image = document.createElement("canvas");
   image.width = image.height = 256;
@@ -344,7 +344,7 @@ function galaxyLayout(width: number, height: number, size: number, samples: numb
   return best;
 }
 
-function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number,
+export function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy: number, radius: number,
   { tilt, ratio, kind }: typeof galaxies[number], tint?: HTMLCanvasElement) {
   const cos = Math.cos(tilt);
   const sin = Math.sin(tilt);
@@ -382,8 +382,20 @@ function addGalaxy(stars: Star[], width: number, height: number, cx: number, cy:
   }
 }
 
-export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
-  const sprites = [...starSprites];
+export type StarScene = {
+  sprites?: HTMLCanvasElement[];
+  skyDensity?: number;
+  background?: (star: Star, width: number, height: number) => void;
+  layout: (stars: Star[], width: number, height: number, add: (x: number, y: number) => Star) => void;
+  animate?: (now: number, positions: Float32Array) => void;
+  doubleTap?: () => void;
+};
+
+export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene = "face") {
+  const custom = typeof input === "object" && "layout" in input;
+  const scene = custom ? input : null;
+  const shape = custom ? null : input;
+  const sprites = [...starSprites, ...(scene?.sprites ?? [])];
   const island = shape === "dynamic island";
   // Smile SiriBubble gradients, sampled along the two ribbons.
   const warm = ["#73f299", "#8cffa6", "#ccffbf", "#ffffeb", "#fffab3", "#ffcc4d", "#ff8026", "#f2591a"];
@@ -689,7 +701,8 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
         positions[i * 2] = star.dx + shift;
       }
     }
-    renderer.draw(time, reveal, progress, positions, missing || changed || streams.length > 0);
+    scene?.animate?.(now, positions);
+    renderer.draw(time, reveal, progress, positions, !!scene?.animate || missing || changed || streams.length > 0);
     last = now;
     if (!motion.matches && progress < 1) {
       const fps = reveal < 1 || now < activeUntil ? 60 : 30;
@@ -732,9 +745,25 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
     canvas.height = height * scale;
     const compact = (shape === "face" && !homeFace) || shape === "circle" || vsq || ["anytype", "question"].includes(canvas.dataset.shape ?? "");
     size = island ? Math.min(width * 0.83, height * 1.04) : compact ? Math.min(width * 0.72, height * 0.53) : Math.min(width * 0.89, height * (shape === "horizon" ? 0.50 : 0.70), 740);
-    const count = island ? Math.round(size ** 2 / 38) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
-    const sky = Math.min(12000, Math.round(width * height / 155)) * (vsq ? 0.65 : 1);
-    stars = Array.from({ length: count + sky }, (_, i) => makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq));
+    const count = !shape ? 0 : island ? Math.round(size ** 2 / 38) : shape === "horizon" ? Math.min(12000, Math.round(width * height / 95)) : Math.round(size ** 2 / (compact ? 23 : shape === "face" ? 32 : 40));
+    const sky = Math.min(12000, Math.round(width * height / 155)) * (scene?.skyDensity ?? (vsq ? 0.65 : 1));
+    stars = [];
+    scene?.layout(stars, width, height, (x, y) => {
+      const star = makeStar(null, width, height, size, stars.length, null, false);
+      star.x = x;
+      star.y = y;
+      star.delay = .48 * x / width + star.depth * .24;
+      star.sensitivity *= 12;
+      star.brightness = .6 + .4 * Math.random();
+      star.radius *= 1.65;
+      stars.push(star);
+      return star;
+    });
+    for (let i = 0; i < count + sky; i++) {
+      const star = makeStar(i < count ? shape : null, width, height, size, i, galaxy, vsq);
+      scene?.background?.(star, width, height);
+      stars.push(star);
+    }
     if (missing) {
       digitCount = count;
       galaxyLayout(width, height, size, samples).forEach(position => {
@@ -754,7 +783,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
       streams = Array.from({ length: count }, islandStream);
     } else if (shape === "circle" || shape === "horizon") {
       streams = Array.from({ length: count - 1 }, shape === "horizon" ? horizonStream : circleStream);
-    } else if (shape !== "face" && shape.tips.length && count > shape.tips.length) {
+    } else if (shape && shape !== "face" && shape.tips.length && count > shape.tips.length) {
       // Follow the nearest star in the digit, excluding the background and both flares.
       const digits = stars.slice(shape.tips.length, count);
       shape.tips.forEach((_, i) => {
@@ -867,6 +896,7 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
           }, 350);
         }
       } else if (doubleTap) {
+        scene?.doubleTap?.();
         const rect = canvas.getBoundingClientRect();
         shockwave(event.clientX - rect.left, event.clientY - rect.top);
       }
@@ -890,13 +920,9 @@ export function startStars(canvas: HTMLCanvasElement, shape: Shape = "face") {
   });
 
   motion.addEventListener("change", refresh);
-  if (!homeFace) {
-    window.addEventListener("scroll", refresh);
-    return;
-  }
-
   window.addEventListener("scroll", () => {
-    activeUntil = performance.now() + 200;
+    if (homeFace) activeUntil = performance.now() + 200;
     refresh();
   });
+  return { refresh };
 }

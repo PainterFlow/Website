@@ -31,11 +31,23 @@ const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits"
           body: JSON.stringify({ setting, value, request }),
         });
         if (!response.ok) throw Error();
-        location.reload();
+        if (request) {
+          const entry = document.createElement("p");
+          const time = document.createElement("small");
+          time.textContent = new Date().toUTCString();
+          entry.append("You requested a " + request + " change. ", time);
+          document.querySelector("[data-messages]")!.prepend(entry);
+          document.querySelector<HTMLElement>("[data-empty]")!.hidden = true;
+        } else if (control instanceof HTMLButtonElement) {
+          control.setAttribute("aria-pressed", String(value));
+          const state = document.querySelector("[data-alert-state]");
+          if (state) state.textContent = value ? "on" : "off";
+        }
       } catch {
         if (control instanceof HTMLInputElement) control.checked = !value;
-        control.disabled = false;
         alert("Could not save your change. Please retry.");
+      } finally {
+        control.disabled = false;
       }
     };
   }

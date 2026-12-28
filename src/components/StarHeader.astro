@@ -85,6 +85,19 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     pointer-events: none;
   }
 
+  .sky:has(:global([data-dashboard="settings"])) {
+    background: radial-gradient(ellipse at 50% 30%, #123344, transparent 62%), linear-gradient(#01060d, #07151b);
+  }
+  .sky:has(:global([data-dashboard="stats"])) {
+    background: linear-gradient(#010606, #082523 65%, #0c171a);
+  }
+  .sky:has(:global([data-dashboard="users"])) {
+    background: radial-gradient(ellipse at 72% 45%, #302018, transparent 60%), linear-gradient(#030609, #102436);
+  }
+  .sky:has(:global([data-dashboard="audit"])) {
+    background: linear-gradient(115deg, #041827, #03090f 48%, #142331);
+  }
+
   .horizon {
     height: calc(var(--extent) * 1.5);
     margin-bottom: calc(var(--extent) * -0.5);
@@ -102,8 +115,6 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     mix-blend-mode: screen;
   }
 
-  header:has(:global(nav[aria-label="Dashboard"])) .heading { isolation: auto; }
-  header:has(:global(nav[aria-label="Dashboard"])) h1 { position: relative; }
   .heading {
     isolation: isolate;
     width: min(90%, 72rem, 100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));

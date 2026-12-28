@@ -83,7 +83,7 @@ const hits = (bot: boolean) => {
     {tab === "settings" && <>
       {!avatar(user.username).href && <p class="warning"><span aria-hidden="true">&#9888;</span> Your account has no socials page.</p>}
       <AccountSettings {user} {prefs} />
-      <DeviceList {devices} username={user.username} />
+      <DeviceList {devices} />
     </>}
     {tab === "audit" && <AuditLog {user} />}
     {tab === "users" && <AccountGrid {user} />}
