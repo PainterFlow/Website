@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { parse } from "node-html-parser";
@@ -230,13 +231,26 @@ export async function run(origin, db) {
   await request("/api/settings", 403, actor, { setting: "alerts", value: true });
   await request("/api/settings", 200, actor, { request: "username" });
   const temp = (await db.query("SELECT id FROM accounts WHERE username = 'Temp'")).rows[0];
+  const transport = nodemailer.createTransport;
+  process.env.ICLOUD_APP_PASSWORD = "test-only";
+  let message;
+  nodemailer.createTransport = () => ({ sendMail: async mail => { message = mail; } });
+  try {
+    await request("/api/email", 200, actor, { email: "temp@example.com" });
+    assert.equal(message.to.address, "temp@example.com");
+    await request("/api/email", 200, actor, { code: message.text.match(/\b\d{8}\b/)[0] });
+  } finally {
+    nodemailer.createTransport = transport;
+  }
+  const options = await request("/api/passkeys", 200, actor, { action: "register" });
+  assert.equal((await options.json()).rp.id, new URL(origin).hostname);
+  assert.match(options.headers.get("set-cookie"), /passkey-register=/);
   const bucket = createHash("sha256").update("account:user:" + temp.id).digest("hex");
   await db.query("UPDATE request_limits SET hits = 25, minute = minute + 1 WHERE bucket = $1", [bucket]);
   await request("/api/settings", 429, actor, { request: "password" });
   assert.match(await (await request("/dashboard/", 200, session)).text(), /@Temp hit the account rate limit/);
   const code = crypto.randomUUID().replaceAll("-", "");
   const digest = createHash("sha256").update(code).digest("base64url");
-  await db.query("INSERT INTO account_security(account, email) VALUES ($1, 'temp@example.com')", [temp.id]);
   await db.query("INSERT INTO backup_codes(account, code_hash) VALUES ($1, $2)", [temp.id, digest]);
   const recovery = { action: "backup", code };
   const recovered = await request("/api/passkeys", 200, "guest=1", recovery);

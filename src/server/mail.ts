@@ -27,11 +27,21 @@ export const backupEmail = (codes: string[]) => template("Your passkey is ready"
 
 export async function sendEmail(to: string, message: ReturnType<typeof template>) {
   const user = mailbox;
-  const pass = process.env.ICLOUD_APP_PASSWORD;
-  if (!user || !pass) throw new Error("Missing mail configuration");
+  const pass = process.env.ICLOUD_APP_PASSWORD?.trim();
+  if (!user || !pass) {
+    console.error("Missing iCloud mailbox or ICLOUD_APP_PASSWORD");
+    throw new Error("Missing mail configuration");
+  }
   const transport = nodemailer.createTransport({
     host: "smtp.mail.me.com", port: 587, secure: false, requireTLS: true,
     auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000,
   });
-  await transport.sendMail({ from: { name: "PainterFlow11", address: user }, to: { name: "", address: to }, ...message });
+  try {
+    await transport.sendMail({ from: { name: "PainterFlow11", address: user }, to: { name: "", address: to }, ...message });
+  } catch (error) {
+    // SMTP response text may include the address. Log only diagnostic codes.
+    const { code, responseCode } = error as { code?: string; responseCode?: number };
+    console.error("iCloud delivery failed", code, responseCode);
+    throw error;
+  }
 }

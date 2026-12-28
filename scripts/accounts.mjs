@@ -9,12 +9,15 @@ if (VERCEL_ENV === "preview" && VERCEL_GIT_COMMIT_REF === "preview") {
   try {
     const migration = await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8");
     const dashboard = await readFile(new URL("../db/014-dashboard.sql", import.meta.url), "utf8");
+    const security = await readFile(new URL("../db/015-passkeys.sql", import.meta.url), "utf8");
     await sql.begin(async tx => {
       await tx`SELECT pg_advisory_xact_lock(130013)`;
       const [row] = await tx`SELECT to_regclass('accounts') IS NOT NULL AS ready`;
       if (!row.ready) await tx.unsafe(migration).simple();
       const [schema] = await tx`SELECT to_regclass('audit_log') IS NOT NULL AS ready`;
       if (!schema.ready) await tx.unsafe(dashboard).simple();
+      const [keys] = await tx`SELECT to_regclass('passkey_challenges') IS NOT NULL AS ready`;
+      if (!keys.ready) await tx.unsafe(security).simple();
       console.log(row.ready ? "Accounts already migrated" : "Applied preview migration 013");
     });
   } finally {
