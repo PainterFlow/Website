@@ -13,6 +13,27 @@ const { id, label } = Astro.props;
   </dialog>
 </div>
 <script>
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let preparing = false;
+
+  async function makeRoom(distance: number) {
+    const start = scrollY;
+    const available = document.documentElement.scrollHeight - innerHeight - start;
+    const delta = Math.min(available, Math.ceil(distance));
+    if (delta <= 0) return;
+    if (reduced.matches) return window.scrollBy(0, delta);
+    const begin = performance.now();
+    await new Promise<void>(resolve => {
+      function step(now: number) {
+        const progress = Math.min(1, Math.max(0, now - begin) / 180);
+        window.scrollTo(0, start + delta * (1 - (1 - progress) ** 3));
+        if (progress < 1) requestAnimationFrame(step);
+        else requestAnimationFrame(() => resolve());
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
   for (const row of document.querySelectorAll<HTMLElement>(".expanding-row")) {
     const trigger = row.querySelector("button")!;
     const dialog = row.querySelector("dialog")!;
@@ -26,16 +47,30 @@ const { id, label } = Astro.props;
       animation.play();
       animation.onfinish = () => dialog.close();
     }
-    trigger.onclick = () => {
-      const source = trigger.getBoundingClientRect();
+    trigger.onclick = async () => {
+      if (preparing) return;
       dialog.classList.remove("closing");
       card.style.top = "12px";
+      if (matchMedia("(max-width: 48rem)").matches) {
+        const row = trigger.getBoundingClientRect();
+        dialog.classList.add("measuring");
+        const extra = (card.getBoundingClientRect().height - row.height) / 2;
+        dialog.classList.remove("measuring");
+        preparing = true;
+        try {
+          await makeRoom(row.bottom + extra + 12 - (window.visualViewport?.height ?? innerHeight));
+        } finally {
+          preparing = false;
+        }
+      }
+      const source = trigger.getBoundingClientRect();
       dialog.showModal();
       dialog.querySelector(".content")!.scrollTop = 0;
       const height = card.getBoundingClientRect().height;
-      const top = Math.max(12, Math.min(innerHeight - height - 12, source.top - (height - source.height) / 2));
+      const bottom = window.visualViewport?.height ?? innerHeight;
+      const top = Math.max(12, Math.min(bottom - height - 12, source.top - (height - source.height) / 2));
       card.style.top = top + "px";
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (reduced.matches) return;
       const target = card.getBoundingClientRect();
       animation = card.animate([
         { transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scaleX(${source.width / target.width})`,
@@ -60,6 +95,7 @@ const { id, label } = Astro.props;
     overscroll-behavior-x: none;
     touch-action: pan-y pinch-zoom;
   }
+  :global(body:has(#audit-log)) { min-width: 0; max-width: 100%; overflow-x: clip; }
   :global(html:has(.expanding-row dialog[open])) { overflow: hidden; overscroll-behavior: none; }
   button { display: block; width: 100%; color: inherit; background: transparent; padding: 0; border: 0; border-radius: .75rem; text-align: left; font: inherit; cursor: pointer; }
   .expanding-row > button:is(:hover, :focus-visible) { background: #232323; }
@@ -68,6 +104,7 @@ const { id, label } = Astro.props;
     width: 100%; height: 100%; max-width: none; max-height: none;
     overflow: hidden; background: transparent; color: inherit;
   }
+  dialog.measuring { display: block; visibility: hidden; }
   .dismiss { position: absolute; inset: 0; height: 100%; border-radius: 0; touch-action: none; }
   .card {
     position: absolute; inset: auto 0; margin: 0 auto;
