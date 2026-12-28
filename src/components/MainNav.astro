@@ -65,7 +65,9 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     font-size: .95rem;
   }
 
-  :global(html:has(nav[aria-label="Dashboard"])) { scrollbar-gutter: stable; }
+  @media (hover: hover) and (pointer: fine) {
+    :global(html:has(nav[aria-label="Dashboard"])) { scrollbar-gutter: stable; }
+  }
   nav[aria-label="Dashboard"] { line-height: 1.4; }
   nav[aria-label="Dashboard"] a { white-space: nowrap; }
   nav[aria-label="Dashboard"] a:first-child { display: inline-flex; gap: .3em; align-items: center; }
