@@ -2,7 +2,8 @@ import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { db } from "../../server/db";
 import { emit } from "../../server/events";
-import { can, editor, hash, origin, privateHeaders } from "../../server/auth";
+import { audit } from "../../server/audit";
+import { editor, hash, origin, privateHeaders } from "../../server/auth";
 
 export const prerender = false;
 
@@ -10,7 +11,10 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   const blocked = await limited(request, "session");
   if (blocked) return blocked;
   const user = await editor(cookies);
-  return Response.json({ signedIn: !!user, dashboard: can(user, "dashboard") || can(user, "user_management") }, { headers: privateHeaders });
+  const token = cookies.get("editor")?.value;
+  const [notice] = !user && token ? await db()`SELECT username FROM rename_notices
+    WHERE token_hash = ${hash(token)} AND expires_at > now()` : [];
+  return Response.json({ signedIn: !!user, dashboard: !!user, renamed: notice?.username }, { headers: privateHeaders });
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
@@ -26,6 +30,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const current = hash(cookies.get("editor")!.value);
   const removed = await db()`DELETE FROM editor_sessions WHERE github_id = ${user.id} AND token_hash <> ${current}
     AND encode(sha256(convert_to(token_hash, 'UTF8')), 'hex') = ${id}`;
-  if (removed.count) emit("session.revoked", user.id);
+  if (removed.count) {
+    await audit(db(), user, "session_revoked");
+    emit("session.revoked", user.id);
+  }
   return new Response(null, { status: 303, headers: { ...privateHeaders, Location: "/dashboard/" } });
 };

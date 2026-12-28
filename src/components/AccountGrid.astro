@@ -3,8 +3,7 @@ import { db } from "../server/db";
 import { owner, permissions } from "../server/auth";
 import { avatar, pages } from "../socials";
 import Button from "./Button.astro";
-import AddButton from "./AddButton.astro";
-import ExpandableSearch from "./ExpandableSearch.astro";
+import IssuedPassword from "./IssuedPassword.astro";
 import Credentials from "./Credentials.astro";
 import EditorDialog from "./EditorDialog.astro";
 const rows = await db()`SELECT id::text, username, permissions FROM accounts ORDER BY lower(username)`;
@@ -13,15 +12,11 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
 ---
 <section id="accounts">
   <h2>Users</h2>
-  <header class="compact-controls">
-    <AddButton id="add-user" label="New user" controls="account-dialog" />
-    <ExpandableSearch local label="Search users" target="user-grid" />
-  </header>
   <div class="grid" id="user-grid">
     {users.map(({ id, username, permissions }) => {
       const { icon, href } = avatar(username);
       return <div class="user">
-        <button aria-label={"Edit @" + username} data-id={id} data-name={username} data-profile={href} data-grants={permissions.join(",")}
+        <button aria-label={"Edit @" + username} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
           data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
           <span class="portrait">
             <img src={icon} width="40" height="40" alt="" />
@@ -37,7 +32,8 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <p id="no-users" hidden>No matching users.</p>
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
-      {Astro.props.user.admin && <label hidden><input type="checkbox" id="reset-password" /> Change password and sign out all devices</label>}
+      <IssuedPassword />
+      <label hidden><input type="checkbox" id="reset-password" /> Change password and sign out all devices</label>
       <fieldset>
         <Credentials create>
           <span class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
@@ -62,7 +58,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
 <script>
   const root = document.querySelector<HTMLElement>("#accounts");
   if (root) {
-    const search = root.querySelector<HTMLInputElement>("input[type=search]")!;
+    const search = document.querySelector<HTMLInputElement>("#user-search")!;
     const cards = root.querySelectorAll<HTMLButtonElement>("[data-id]");
     search.oninput = () => {
       for (const card of cards) card.hidden = !card.dataset.name!.toLowerCase().includes(search.value.trim().replace(/^@/, "").toLowerCase());
@@ -74,8 +70,12 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     const username = credentials.querySelector<HTMLInputElement>("[name=username]")!;
     const reset = form.querySelector<HTMLInputElement>("#reset-password");
     if (reset) reset.onchange = () => {
-      credentials.hidden = credentials.disabled = !reset.checked;
+      togglePassword(reset.checked);
     };
+    function togglePassword(show: boolean) {
+      credentials.querySelector<HTMLElement>(".password")!.hidden = !show;
+      credentials.querySelector<HTMLInputElement>("[name=password]")!.disabled = !show;
+    }
     const match = credentials.querySelector<HTMLElement>(".match")!;
     const icons = new Map<string, string>(JSON.parse(match.dataset.icons!));
     const image = match.querySelector("img")!;
@@ -109,13 +109,19 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
         link.textContent = heading.textContent;
         heading.replaceChildren(link);
       }
-      credentials.hidden = credentials.disabled = !!card;
-      username.disabled = username.closest("label")!.hidden = !!card;
+      credentials.hidden = credentials.disabled = locked;
+      username.value = card?.dataset.name ?? "";
+      togglePassword(!card);
+      const issued = form.querySelector<HTMLElement>("[data-issued]");
+      if (issued) {
+        issued.hidden = !card || locked;
+        issued.dataset.username = id ?? "";
+      }
       credentials.querySelector(".password label")!.textContent = card ? "New password" : "Password";
       if (reset) reset.parentElement!.hidden = !card || locked;
       checkProfile();
       grants.disabled = locked;
-      form.querySelector(".locked")!.textContent = id === "owner" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
+      form.querySelector(".locked")!.textContent = id === "PainterFlow11" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
       for (const box of grants.querySelectorAll("input")) {
         box.checked = card ? card.dataset.grants!.split(",").includes(box.value) : box.value === "dashboard";
       }
@@ -127,7 +133,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       if (card) heading.focus({ preventScroll: true });
     }
     for (const card of cards) card.onclick = () => open(card);
-    root.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
+    document.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
     dialog.onclose = () => form.reset();
     async function save(action: string) {
       const fields = new FormData(form);
@@ -157,6 +163,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     };
     form.onsubmit = event => {
       event.preventDefault();
+      if (id && username.value !== id && !confirm("Rename this account and sign out all devices?")) return;
       save(id ? "update" : "create");
     };
   }
@@ -166,8 +173,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   #accounts :global(dialog h2 a) { color: inherit; text-decoration: none; }
   #accounts :global(dialog h2 a:is(:hover, :focus-visible)) { text-decoration: underline; }
   #accounts { margin-top: 2rem; }
-  header { display: flex; align-items: center; gap: .25rem; margin: .6rem 0 .45rem; }
-  header :global(form) { min-width: 0; }
   footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
   h2 { margin: 0; font-size: 1.3rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .25rem; }

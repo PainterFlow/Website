@@ -1,0 +1,12 @@
+---
+const { tab, history } = Astro.props;
+---
+<canvas data-dashboard={tab} data-periods={JSON.stringify(history)} aria-label={tab + " stars"}></canvas>
+<style>
+  canvas { display: block; width: 100%; height: 100%; }
+  canvas:is([data-dashboard=settings],[data-dashboard=stats]) { cursor: pointer; }
+</style>
+<script>
+  import { dashboardStars } from "../dashboard-stars";
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-dashboard]")) dashboardStars(canvas);
+</script>

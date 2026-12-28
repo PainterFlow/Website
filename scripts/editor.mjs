@@ -19,6 +19,7 @@ await db.exec(await readFile(new URL("../db/010-hourly-traffic.sql", import.meta
 await db.exec(await readFile(new URL("../db/011-post-push.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/012-image-variants.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/014-dashboard.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");
@@ -61,6 +62,7 @@ Object.assign(process.env, {
   DATABASE_URL: "postgres://postgres:postgres@" + socket.getServerConn() + "/postgres",
   EDITOR_GITHUB_IDS: "1",
   SITE_URL: "http://" + host,
+  ISSUED_PASSWORD_KEY: randomBytes(32).toString("hex"),
   LOCAL_EDITOR: "1",
   GITHUB_CLIENT_ID: "",
   GITHUB_CLIENT_SECRET: "",

@@ -17,10 +17,11 @@ export async function trafficHistory() {
       FROM clock
     ), ranges AS (
       SELECT r.* FROM dates CROSS JOIN LATERAL (VALUES
+        (0, 'This month', month_start, today, interval '1 day'),
         (1, 'This week', monday, today, interval '1 day'),
         (2, 'Last week', monday - interval '7 days', monday - interval '1 day', interval '1 day'),
         (3, 'Today', today, latest, interval '1 hour'),
-        (4, 'This month', month_start, today, interval '1 day'),
+        (4, 'Last 24 hours', latest - interval '23 hours', latest, interval '1 hour'),
         (5, 'Last month', month_start - interval '1 month', month_start - interval '1 day', interval '1 day'),
         (6, 'This year', year_start, today, interval '1 day'),
         (7, 'All time', coalesce((SELECT min(day)::timestamp FROM daily_traffic), today), today, interval '1 day')
@@ -54,7 +55,7 @@ export async function trafficHistory() {
   return Array.from(new Set(rows.map(row => row.label)), label => {
     const points = rows.filter(row => row.label === label);
     const code = points[0].country;
-    return { label, points, country: code ? names.of(code) : undefined, unavailable: !hourly && label === "Today" };
+    return { label, points, country: code ? names.of(code) : undefined, unavailable: !hourly && (label === "Today" || label === "Last 24 hours") };
   });
 }
 

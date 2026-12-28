@@ -1,0 +1,76 @@
+---
+import { db } from "../server/db";
+import { can, canEdit } from "../server/auth";
+import Button from "./Button.astro";
+const { user } = Astro.props;
+const sql = db();
+const q = (Astro.url.searchParams.get("q") || "").trim().slice(0,255);
+const page = Math.min(100000, Math.max(0, parseInt(Astro.url.searchParams.get("page") || "") || 0));
+const filters = q.split(/\s+/).slice(0,12).map(term => term.startsWith("#")
+  ? sql`AND action = lower(${term.slice(1)})`
+  : term.startsWith("@") ? sql`AND lower(actor) = lower(${term.slice(1)})`
+  : sql`AND strpos(lower(actor || ' ' || action || ' ' || details::text), lower(${term})) > 0`);
+const rows = await sql`SELECT id, actor, action, details, created_at, event IS NOT NULL AS restorable
+  FROM audit_log LEFT JOIN removed_accounts ON event = id WHERE true
+  ${filters.reduce((a,b) => sql`${a} ${b}`, sql``)} ORDER BY id DESC LIMIT 21 OFFSET ${page * 20}`;
+const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" + n;
+---
+<section id="audit-log">
+  <p>Search by @username or #post_creation. Press Enter to search.</p>
+  {!rows.length && <p>No events found.</p>}
+  {rows.slice(0,20).map(row => {
+    const { before, after } = row.details;
+    const editable = after?.author_id && canEdit(user, after.author_id);
+    return <details data-event={row.id}>
+      <summary>@{row.actor} · {row.action.replaceAll("_"," ")} <small>{row.created_at.toUTCString()}</small></summary>
+      {Object.entries(row.details).map(([field, value]) => <div>
+        <strong>{field}</strong>
+        <pre>{typeof value === "object" && value ? Object.entries(value).map(([k,v]) => k + " = " + v).join("\n") : String(value)}</pre>
+      </div>)}
+      {editable && <>
+        {before && <Button data-action="revert">Revert edit</Button>}
+        {!after.privat && <Button data-action="unpublish">Unpublish</Button>}
+        <Button data-action="delete">Delete post</Button>
+      </>}
+      {row.restorable && can(user,"user_management") && <>
+        <input type="password" autocomplete="new-password" placeholder="New password, 15+ characters" minlength="15" maxlength="256" required />
+        <Button data-action="restore">Restore account</Button>
+      </>}
+    </details>;
+  })}
+  {page > 0 && <Button href={href(page - 1)}>Newer</Button>}
+  {rows.length > 20 && <Button href={href(page + 1)}>Older</Button>}
+</section>
+<script>
+  const search = document.querySelector<HTMLInputElement>("#audit-search");
+  search?.form?.addEventListener("submit", e => {
+    e.preventDefault();
+    location.search = "?tab=audit&q=" + encodeURIComponent(search.value);
+  });
+  for (const button of document.querySelectorAll<HTMLButtonElement>("#audit-log [data-action]")) {
+    button.onclick = async () => {
+      const card = button.closest("details")!;
+      const password = card.querySelector("input");
+      if (password && !password.reportValidity()) return;
+      if (!confirm(button.textContent + "?")) return;
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/audit", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ event: card.dataset.event, action: button.dataset.action, password: password?.value }) });
+        if (response.ok) location.reload();
+        else alert((await response.json()).error);
+      } catch { alert("Request failed. Please retry."); }
+      finally { button.disabled = false; }
+    };
+  }
+</script>
+<style>
+  details { padding: 1rem 0; border-top: 1px solid #333; }
+  details[open] { background: #222; padding: 1rem; margin-inline: -1rem; border-radius: .75rem; }
+  summary { cursor: pointer; }
+  small, p { color: #bbb; }
+  small { display: block; margin-top: .35rem; }
+  div { margin-block: 1rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; }
+  input { padding: .6rem; font: inherit; max-width: 100%; }
+</style>

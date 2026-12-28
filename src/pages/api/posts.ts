@@ -9,6 +9,7 @@ import { renderBody, renderSummary, type Attachment } from "../../markdown/post-
 import { excerpt } from "../../markdown/excerpt";
 import { deploymentKey, findPost, postFileReferences, postMedia } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
+import { audit } from "../../server/audit";
 import { emit } from "../../server/events";
 import { can, canEdit, writer, editor, origin, privateHeaders } from "../../server/auth";
 import { db, hasAlignment, hasLibrary, hasPostRedirects } from "../../server/db";
@@ -60,7 +61,8 @@ async function cleanPreviewUploads() {
   }
 }
 
-export const POST: APIRoute = async ({ cookies, request }) => {
+export const POST: APIRoute = context => handlePost(context);
+export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>[0], "cookies" | "request">) {
   const reply = (data: object, status = 200) => Response.json(data, { status, headers: privateHeaders });
   if (request.headers.get("origin") !== origin) return reply({ error: "Invalid origin." }, 403);
   const blocked = await limited(request, "write");
@@ -72,17 +74,21 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Check the post fields and attachment details." }, 400);
   const data = parsed.data;
+  const quota = await limited(request, data.action === "save" ? data.slug ? "edit" : "create"
+    : data.action === "preview" ? "preview" : data.action === "delete" ? "remove" : "media", user);
+  if (quota) return quota;
   const filesDenied = () => reply({ error: "Only admins can add or change post files." }, 403);
   if (!user.admin && data.action !== "save" && data.action !== "preview" && data.action !== "delete")
     return filesDenied();
   if (!await hasLibrary()) return reply({ error: "Apply database migration 004 before editing posts." }, 503);
   if (data.action === "delete") {
     const deleted = await db().begin(async tx => {
-      const [post] = await tx`SELECT slug, privat FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
+      const [post] = await tx`SELECT slug, title, summary, body, alignment, privat, revision, author_id::text, extract(epoch FROM created_at)::text AS created FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
         AND revision = ${data.revision} AND extract(epoch FROM created_at) = ${data.created}::numeric
         FOR UPDATE`;
       if (!post) return false;
       await tx`DELETE FROM posts WHERE slug = ${data.slug}`;
+      await audit(tx, user, post.privat ? "draft_deletion" : "post_deletion", { before: post });
       return post.privat ? "draft.deleted" : "post.deleted";
     });
     if (deleted) {
@@ -187,7 +193,10 @@ export const POST: APIRoute = async ({ cookies, request }) => {
         return reply({ error: "Only admins can publish drafts with private files." }, 403);
     }
     if (used.size > 50) return reply({ error: "A post can reference up to 50 files." }, 400);
-    if (data.action === "preview") return reply({ html, summary: renderSummary(data.summary) });
+    if (data.action === "preview") {
+      await audit(sql, user, "post_preview", { slug: data.slug });
+      return reply({ html, summary: renderSummary(data.summary) });
+    }
     const requestedSlug = slugForTitle(data.title);
     const writeAlignment = data.alignment !== undefined && await hasAlignment();
     if (!writeAlignment && data.alignment && data.alignment !== "left") {
@@ -200,7 +209,7 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       let current: { slug: string; title: string; published_at: Date | null } | undefined;
       if (data.slug) {
         const [existing] = await tx<{ slug: string; title: string; published_at: Date | null }[]>`
-          SELECT slug, title, published_at FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
+          SELECT slug, title, published_at, summary, body, alignment, privat, revision, author_id::text, extract(epoch FROM created_at)::text AS created FROM posts WHERE slug = ${data.slug} AND (author_id = ${user.id} OR ${manage})
             AND revision = ${data.revision ?? 0} AND extract(epoch FROM created_at) = ${data.created ?? null}::numeric
           FOR UPDATE`;
         if (!existing) return null;
@@ -237,6 +246,11 @@ export const POST: APIRoute = async ({ cookies, request }) => {
       if (user.admin && used.size) {
         const links = [...used].map(({ id, name }) => ({ id, name, post_slug: slug, embedded: true }));
         await tx`INSERT INTO post_media ${tx(links, "id", "name", "post_slug", "embedded")}`;
+      }
+      if (!user.admin) {
+        const [after] = await tx`SELECT slug, title, summary, body, alignment, privat, revision,
+          author_id::text, extract(epoch FROM created_at)::text AS created FROM posts WHERE slug = ${slug}`;
+        await audit(tx, user, (data.privat ? "draft" : "post") + (current ? "_edit" : "_creation"), { before: current, after });
       }
       return { row, firstPublication: !data.privat && !current?.published_at };
     });

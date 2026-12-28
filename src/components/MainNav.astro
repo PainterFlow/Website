@@ -1,5 +1,6 @@
 ---
-const links = [
+interface Props { links?: { href: string; label: string }[] }
+const links = Astro.props.links ?? [
   { href: "/", label: "Home" },
   { href: "/projects/", label: "Projects" },
   { href: "/posts/", label: "Posts" },
@@ -8,10 +9,10 @@ const links = [
 const path = Astro.url.pathname.replace(/\/?$/, "/");
 ---
 
-<nav aria-label="Main">
+<nav aria-label={Astro.props.links ? "Dashboard" : "Main"}>
   {links.map(({ href, label }) => (
     <a href={href === "/" && path === "/" ? "#top" : href}
-      aria-current={path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
+      aria-current={Astro.props.links ? (Astro.url.searchParams.get("tab") || "settings") === href.split("=")[1] ? "page" : undefined : path === href ? "page" : href !== "/" && path.startsWith(href) ? "location" : undefined}>{label}</a>
   ))}
   {(Astro.slots.has("left") || Astro.slots.has("right")) && (
     <div class="controls compact-controls">
@@ -31,6 +32,9 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     align-items: center;
     pointer-events: none;
   }
+  nav[aria-label="Dashboard"] { position: static; }
+  nav[aria-label="Dashboard"] .controls { inset: calc(1rem + env(safe-area-inset-top, 0px)) 5% auto; }
+  nav[aria-label="Dashboard"] .left { width: min(200px, 100% - 3rem); }
   .left { display: flex; width: min(200px, 50% - 10.5rem); }
   .controls :global(form), .controls :global(.site-button) { pointer-events: auto; }
   .right { display: flex; margin-left: auto; }

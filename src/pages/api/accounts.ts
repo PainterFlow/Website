@@ -2,17 +2,18 @@ import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { can, editor, origin, owner, permissions, privateHeaders, signIn } from "../../server/auth";
 import { credentials } from "../../server/password";
+import { audit, notify } from "../../server/audit";
 import { db } from "../../server/db";
 import { emit } from "../../server/events";
 import { limited } from "../../server/limit";
 
 export const prerender = false;
 const grants = z.array(z.enum(permissions)).max(permissions.length);
-const id = z.string().regex(/^-[1-9]\d{0,18}$/).refine(value => BigInt(value) >= -(1n << 63n));
+const id = z.string().regex(/^[A-Za-z0-9_]{1,32}$/);
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), username: z.string().regex(/^[A-Za-z0-9_]{1,32}$/),
     password: z.string().min(15).max(256), permissions: grants }),
-  z.object({ action: z.literal("update"), id, permissions: grants, password: z.string().min(15).max(256).optional() }),
+  z.object({ action: z.literal("update"), id, username: id.optional(), permissions: grants, password: z.string().min(15).max(256).optional() }),
   z.object({ action: z.literal("login"), id }),
   z.object({ action: z.literal("delete"), id }),
 ]);
@@ -24,50 +25,58 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (blocked) return blocked;
   const user = await editor(cookies);
   if (!user || !can(user, "user_management")) return reply(403, "Access denied.");
+  const quota = await limited(request, "account", user);
+  if (quota) return quota;
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(400, "Check the account details.");
   const data = parsed.data;
   const sql = db();
+  if ("username" in data && data.username?.toLowerCase() === owner.toLowerCase()) return reply(409, "Reserved username.");
   if (data.action === "login") {
     if (!user.admin) return reply(403, "Access denied.");
-    // Only negative password-account IDs can be switched to. GitHub admins have positive IDs.
-    const [target] = await sql`SELECT id::text FROM accounts WHERE id = ${data.id} AND id < 0`;
+    const [target] = await sql`SELECT id::text FROM accounts WHERE username = ${data.id}`;
     if (!target) return reply(404, "Account no longer exists.");
-    await signIn(target.id, request, cookies);
+    if (!await signIn(target.id, request, cookies, undefined, data.id)) return reply(409, "Account changed.");
     emit("account.switched", user.id, target.id);
     return reply(200);
   }
-  if (data.action === "create") {
-    if (data.username.toLowerCase() === owner.toLowerCase()) return reply(409, "Reserved username.");
-    const account = await credentials(data.password);
-    const [created] = await sql`INSERT INTO accounts ${sql({ ...account, username: data.username, permissions: data.permissions })}
-      ON CONFLICT DO NOTHING RETURNING id`;
-    if (!created) return reply(409, "Username already taken.");
-    emit("account.created", user.id, account.id);
-  } else {
-    if (data.id === user.id) return reply(403, "You cannot change your own account.");
-    if (data.action === "update" && data.password) {
-      if (!user.admin) return reply(403, "Access denied.");
-      const { salt, verifier } = await credentials(data.password);
-      const updated = await sql.begin(async tx => {
-        const rows = await tx`UPDATE accounts SET permissions = ${data.permissions}, salt = ${salt},
-          verifier = ${verifier} WHERE id = ${data.id} RETURNING id`;
-        await tx`DELETE FROM editor_sessions WHERE github_id = ${data.id}`;
-        return rows.length;
-      });
-      if (!updated) return reply(404, "Account no longer exists.");
-      emit("password.reset", user.id, data.id);
-      return reply(200);
-    }
-    const changed = data.action === "update"
-      ? await sql`UPDATE accounts SET permissions = ${data.permissions} WHERE id = ${data.id}`
-      : await sql.begin(async tx => {
-          const removed = await tx`DELETE FROM accounts WHERE id = ${data.id}`;
-          await tx`DELETE FROM editor_sessions WHERE github_id = ${data.id}`;
-          return removed;
-        });
-    if (!changed.count) return reply(404, "Account no longer exists.");
-    emit(data.action === "delete" ? "account.deleted" : "permissions.updated", user.id, data.id);
+  const secret = "password" in data && data.password ? await credentials(data.password) : undefined;
+  try {
+    const result = await sql.begin(async tx => {
+      if (data.action === "create") {
+        const [created] = await tx`INSERT INTO accounts ${tx({ ...secret, username: data.username, permissions: data.permissions })} RETURNING id::text`;
+        await audit(tx, user, "account_creation", { username: data.username, permissions: data.permissions });
+        return { id: created.id, action: "account.created" };
+      }
+      const [target] = await tx`SELECT id::text, username, permissions FROM accounts WHERE username = ${data.id} FOR UPDATE`;
+      if (!target) return;
+      if (target.id === user.id) return "self";
+      const rename = data.action === "update" && data.username && data.username !== target.username;
+      if (rename) {
+        await tx`DELETE FROM rename_notices WHERE expires_at <= now()`;
+        await tx`INSERT INTO rename_notices SELECT token_hash, ${data.username!}, expires_at FROM editor_sessions
+          WHERE github_id = ${target.id} AND expires_at > now()`;
+      }
+      if (rename || secret || data.action === "delete")
+        await tx`DELETE FROM editor_sessions WHERE github_id = ${target.id}`;
+      if (data.action === "delete") {
+        const event = await audit(tx, user, "account_deletion", { username: target.username, permissions: target.permissions });
+        if (event) await tx`INSERT INTO removed_accounts VALUES (${event}, ${target.id}, ${target.username}, ${target.permissions})`;
+        await tx`DELETE FROM accounts WHERE id = ${target.id}`;
+        return { id: target.id, action: "account.deleted" };
+      }
+      const after = { username: data.username ?? target.username, permissions: data.permissions };
+      await tx`UPDATE accounts SET ${tx({ ...after, ...secret })} WHERE id = ${target.id}`;
+      await audit(tx, user, "account_update", { before: { username: target.username, permissions: target.permissions }, after, passwordChanged: !!secret });
+      return { id: target.id, action: rename ? "username.changed" : secret ? "password.reset" : "permissions.updated" };
+    });
+    if (!result) return reply(404, "Account no longer exists.");
+    if (result === "self") return reply(403, "You cannot change your own account.");
+    emit(result.action, user.id, result.id);
+    if (data.action === "update") await notify(result.id, "@" + user.username + " updated your account" + (secret ? " and reset your password." : "."));
+    return reply(200);
+  } catch (error) {
+    if ((error as {code?: string}).code === "23505") return reply(409, "Username already taken.");
+    throw error;
   }
-  return reply(200);
 };
