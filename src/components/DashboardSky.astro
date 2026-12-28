@@ -3,7 +3,7 @@ const { tab, history } = Astro.props;
 ---
 <canvas data-dashboard={tab} data-periods={JSON.stringify(history)} tabindex={tab === "audit" ? 0 : undefined} aria-label={tab === "audit" ? "Cycle audit rows with the up and down arrows" : tab + " stars"}></canvas>
 <style>
-  canvas { display: block; width: 100%; height: 100%; }
+  canvas { display: block; }
   canvas:is([data-dashboard=settings],[data-dashboard=stats],[data-dashboard=audit]) { cursor: pointer; }
 </style>
 <script>
