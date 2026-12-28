@@ -139,7 +139,7 @@ const number = (value: number) => value.toLocaleString("en-US");
           control.setAttribute("aria-pressed", String(control === button));
           document.getElementById(control.getAttribute("aria-controls")!)!.hidden = control !== button;
         }
-        chart.querySelector<HTMLButtonElement>("#traffic-range > button")!.focus();
+        chart.querySelector<HTMLButtonElement>("#traffic-range > button")!.focus({ preventScroll: true });
       });
     }
   }

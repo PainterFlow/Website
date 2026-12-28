@@ -33,7 +33,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
       <IssuedPassword />
-      <label hidden><input type="checkbox" id="reset-password" /> Change password and sign out all devices</label>
       <fieldset>
         <Credentials create>
           <span class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
@@ -59,23 +58,17 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   const root = document.querySelector<HTMLElement>("#accounts");
   if (root) {
     const search = document.querySelector<HTMLInputElement>("#user-search")!;
-    const cards = root.querySelectorAll<HTMLButtonElement>("[data-id]");
-    search.oninput = () => {
-      for (const card of cards) card.hidden = !card.dataset.name!.toLowerCase().includes(search.value.trim().replace(/^@/, "").toLowerCase());
-      root.querySelector<HTMLElement>("#no-users")!.hidden = !!root.querySelector("[data-id]:not([hidden])");
-    };
+    const grid = root.querySelector<HTMLElement>("#user-grid")!;
+    function filterUsers() {
+      for (const card of grid.querySelectorAll<HTMLButtonElement>("[data-id]")) card.hidden = !card.dataset.name!.toLowerCase().includes(search.value.trim().replace(/^@/, "").toLowerCase());
+      document.querySelector<HTMLElement>("#no-users")!.hidden = !!grid.querySelector("[data-id]:not([hidden])");
+    }
+    search.oninput = filterUsers;
     const dialog = root.querySelector("dialog")!;
     const form = root.querySelector<HTMLFormElement>("#account-form")!;
     const [credentials, grants] = form.querySelectorAll("fieldset");
     const username = credentials.querySelector<HTMLInputElement>("[name=username]")!;
-    const reset = form.querySelector<HTMLInputElement>("#reset-password");
-    if (reset) reset.onchange = () => {
-      togglePassword(reset.checked);
-    };
-    function togglePassword(show: boolean) {
-      credentials.querySelector<HTMLElement>(".password")!.hidden = !show;
-      credentials.querySelector<HTMLInputElement>("[name=password]")!.disabled = !show;
-    }
+    const password = credentials.querySelector<HTMLInputElement>("[name=password]")!;
     const match = credentials.querySelector<HTMLElement>(".match")!;
     const icons = new Map<string, string>(JSON.parse(match.dataset.icons!));
     const image = match.querySelector("img")!;
@@ -111,14 +104,14 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       }
       credentials.hidden = credentials.disabled = locked;
       username.value = card?.dataset.name ?? "";
-      togglePassword(!card);
+      password.required = !card;
+      password.placeholder = card ? "Leave blank to keep current password" : "At least 15 characters";
       const issued = form.querySelector<HTMLElement>("[data-issued]");
       if (issued) {
         issued.hidden = !card || locked;
         issued.dataset.username = id ?? "";
       }
       credentials.querySelector(".password label")!.textContent = card ? "New password" : "Password";
-      if (reset) reset.parentElement!.hidden = !card || locked;
       checkProfile();
       grants.disabled = locked;
       form.querySelector(".locked")!.textContent = id === "PainterFlow11" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
@@ -132,7 +125,10 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       dialog.showModal();
       if (card) heading.focus({ preventScroll: true });
     }
-    for (const card of cards) card.onclick = () => open(card);
+    grid.onclick = event => {
+      const card = (event.target as Element).closest<HTMLButtonElement>("[data-id]");
+      if (card) open(card);
+    };
     document.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
     dialog.onclose = () => form.reset();
     async function save(action: string) {
@@ -142,14 +138,21 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       try {
         const response = await fetch("/api/accounts", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, id, username: fields.get("username"), password: action === "create" || (action === "update" && reset?.checked) ? fields.get("password") : undefined,
+          body: JSON.stringify({ action, id, username: fields.get("username"), password: action === "create" || action === "update" ? password.value || undefined : undefined,
             permissions: fields.getAll("permissions") }),
         });
         if (response.ok && action === "login") location.replace("/");
-        else if (response.ok) location.reload();
-        else error.textContent = (await response.json()).error;
+        else if (response.ok) {
+          dialog.close();
+          const page = await fetch(location.href);
+          const updated = new DOMParser().parseFromString(await page.text(), "text/html").getElementById("user-grid");
+          if (!updated) throw Error();
+          grid.replaceChildren(...updated.children);
+          filterUsers();
+        } else error.textContent = (await response.json()).error;
       } catch {
-        error.textContent = "Request failed. Please retry.";
+        if (dialog.open) error.textContent = "Request failed. Please retry.";
+        else alert("Account saved. Reload to see the updated user list.");
       } finally {
         if (login) login.disabled = false;
         submit.disabled = remove.disabled = false;
@@ -163,7 +166,8 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     };
     form.onsubmit = event => {
       event.preventDefault();
-      if (id && username.value !== id && !confirm("Rename this account and sign out all devices?")) return;
+      if (id && (username.value !== id || password.value) &&
+          !confirm("Saving these credentials will sign out all devices for @" + id + ". Continue?")) return;
       save(id ? "update" : "create");
     };
   }

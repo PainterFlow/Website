@@ -112,7 +112,7 @@ function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displace
 
 function canvas2D(canvas: HTMLCanvasElement, displacementComponents: number) {
   const ctx = canvas.getContext("2d")!;
-  const missing = !!canvas.dataset.missing;
+  const offsets = !!canvas.dataset.missing || !!canvas.dataset.dashboard;
   let stars: Star[];
   return {
     resize(next: Star[], width: number, height: number) {
@@ -128,8 +128,8 @@ function canvas2D(canvas: HTMLCanvasElement, displacementComponents: number) {
         if (entrance <= 0) continue;
         const offset = index * displacementComponents;
         const dynamic = displacementComponents === 4 && positions;
-        const dx = (dynamic || missing) && positions ? positions[offset] : s.dx;
-        const dy = dynamic ? positions[offset + 1] : s.dy;
+        const dx = (dynamic || offsets) && positions ? positions[offset] : s.dx;
+        const dy = (dynamic || offsets) && positions ? positions[offset + 1] : s.dy;
         const alpha = dynamic ? positions[offset + 3] : 1;
         const wave = time * s.frequency + s.phase;
         const travel = Math.max(0, progress - s.depth * 0.13) ** 2 * 1.7;

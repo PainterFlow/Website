@@ -32,9 +32,6 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     align-items: center;
     pointer-events: none;
   }
-  nav[aria-label="Dashboard"] { position: static; }
-  nav[aria-label="Dashboard"] .controls { inset: calc(1rem + env(safe-area-inset-top, 0px)) 5% auto; }
-  nav[aria-label="Dashboard"] .left { width: min(200px, 100% - 3rem); }
   .left { display: flex; width: min(200px, 50% - 10.5rem); }
   .controls :global(form), .controls :global(.site-button) { pointer-events: auto; }
   .right { display: flex; margin-left: auto; }
@@ -49,6 +46,12 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
 
   @media (width > 48rem) {
     nav { position: relative; }
+  }
+
+  @media (width > 40rem) {
+    nav[aria-label="Dashboard"] { position: relative; }
+    nav[aria-label="Dashboard"] .controls { inset: 0 max(0px, 50% - 27rem); }
+    nav[aria-label="Dashboard"] .left { width: min(200px, 50% - 13.5rem); }
   }
 
   nav {
