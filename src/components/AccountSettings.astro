@@ -41,6 +41,6 @@ const messages = await db()`SELECT message, created_at FROM notifications WHERE 
   .notifications :global(p) { color: #bcbcbc; line-height: 1.55; margin: .75rem 0 0; }
   [data-messages] :global(p) { border-top: 1px solid #333; padding-top: .8rem; color: #eee; }
   [data-messages] :global(small) { display: block; color: #aaa; }
-  input { margin: 0; width: 1.1rem; height: 1.1rem; accent-color: #82dcb0; }
+  input { margin: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
   .actions :global(button:disabled) { opacity: .5; cursor: default; }
 </style>

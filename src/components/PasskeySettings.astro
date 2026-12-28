@@ -10,16 +10,16 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   {security ? <p>Verified email <strong>{security.email}</strong></p> : <>
     <form id="email">
       <label for="address">Email address</label>
-      <div>
-        <span class="text-field"><input type="email" id="address" autocomplete="email" placeholder="you@example.com" required maxlength="254" /></span>
-        <Button type="submit">Send code</Button>
+      <div class="text-field account-field">
+        <input type="email" id="address" autocomplete="email" placeholder="you@example.com" required maxlength="254" />
+        <Button type="submit" variant="quiet">Send code</Button>
       </div>
     </form>
     <form hidden id="verify">
       <label for="verification">Enter the 8 digits we emailed you</label>
-      <div>
-        <span class="text-field"><input id="verification" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required /></span>
-        <Button type="submit">Verify email</Button>
+      <div class="text-field account-field">
+        <input id="verification" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required />
+        <Button type="submit" variant="quiet">Verify email</Button>
       </div>
     </form>
   </>}
@@ -71,10 +71,10 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
 </script>
 <style>
   #security { display: grid; gap: .8rem; justify-items: start; min-width: 0; }
-  form { width: 100%; }
-  form div { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .45rem; }
-  .text-field { flex: 1 1 13rem; height: 2.6rem; padding: 0 .9rem; border-radius: .65rem; }
-  .text-field:focus-within { outline: 1px solid #82dcb0; }
+  form { width: 100%; min-width: 0; color: #ccc; font-size: .95rem; }
+  form:focus-within label { color: #fff; }
+  .text-field.account-field { margin-top: .45rem; padding-right: .3rem; gap: .4rem; }
+  .text-field :global(button) { flex: none; min-height: 2rem; padding: 0 .65rem; border-radius: .45rem; color: #eee; font-weight: 600; }
   p { margin: 0; color: #bcbcbc; line-height: 1.5; overflow-wrap: anywhere; }
   strong { color: #eee; }
   p:empty { display: none; }

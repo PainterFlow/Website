@@ -30,3 +30,13 @@
 }
 
 .text-field input::placeholder { color: #a3a3a3; }
+
+.text-field.account-field {
+  background: #ffffff0d;
+  padding: 0 .9rem;
+  height: 2.6rem;
+  border-radius: .65rem;
+  corner-shape: round;
+}
+
+.text-field.account-field:focus-within { background: #ffffff19; }
