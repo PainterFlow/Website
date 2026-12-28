@@ -82,6 +82,7 @@ const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" +
   }
 </script>
 <style>
+  #audit-log { min-width: 0; overflow-wrap: anywhere; }
   p { color: #aaa; font-size: .9rem; margin-bottom: 1.4rem; }
   code { color: #d3e6f4; }
   #audit-log :global(.expanding-row) { border-top: 1px solid #333; }
@@ -90,7 +91,7 @@ const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" +
   .marker { width: .55rem; height: .55rem; border-radius: 50%; background: #88b5d8; }
   .added { background: #82dcb0; }
   .removed { background: #ff998d; }
-  .subject { display: grid; gap: .27rem; min-width: 0; }
+  .subject { display: grid; grid-template-columns: minmax(0, 1fr); gap: .27rem; min-width: 0; }
   .subject > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ddd; }
   small, time, svg { color: #aaa; }
   small { overflow-wrap: anywhere; }
@@ -106,6 +107,7 @@ const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" +
   @media (max-width: 36rem) {
     .summary { grid-template-columns: auto minmax(0,1fr) auto; gap: .25rem .65rem; padding: .85rem .55rem; }
     time { grid-column: 2; }
+    dl { grid-template-columns: minmax(0, 35%) minmax(0, 1fr); }
     svg { grid-area: 1 / 3; }
   }
 </style>

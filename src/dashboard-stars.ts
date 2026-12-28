@@ -13,7 +13,7 @@ function highlight(star: Star, image: HTMLCanvasElement, radius: number) {
 }
 
 function settings(): StarScene {
-  let start = -Infinity;
+  const spins: number[] = [];
   let centerX = 0, centerY = 0;
   let particles: Star[] = [];
   let spinning = false;
@@ -75,13 +75,14 @@ function settings(): StarScene {
       spinning = true;
     },
     doubleTap() {
-      if (performance.now() - start > 1200) start = performance.now();
+      if (!reduced.matches) spins.push(performance.now());
     },
     animate(now, positions) {
-      const elapsed = reduced.matches ? Infinity : Math.max(0, now - start);
+      while (spins.length && (reduced.matches || now - spins[0] >= 1600)) spins.shift();
+      const elapsed = spins.length ? Math.max(0, now - spins[spins.length - 1]) : Infinity;
       if (!spinning && elapsed >= 1600) return;
       spinning = elapsed < 1600;
-      const angle = rotation(elapsed / 1080);
+      const angle = spins.reduce((sum, start) => sum + rotation(Math.max(0, now - start) / 1080), 0);
       const cos = Math.cos(angle), sin = Math.sin(angle);
       particles.forEach((star, i) => {
         const x = star.x - centerX, y = star.y - centerY;
