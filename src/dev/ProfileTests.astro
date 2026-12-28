@@ -11,7 +11,7 @@ const blocked = await limited(Astro.request, "read");
 if (blocked) return blocked;
 Astro.response.headers.set("Cache-Control", "no-store");
 const sql = process.env.DATABASE_URL && db();
-const rows = sql ? await sql`SELECT username FROM accounts WHERE lower(username) IN ${sql([...pages.keys()])}` : [];
+const rows = sql ? await sql`SELECT username FROM accounts LEFT JOIN preferences ON account = id WHERE private IS NOT TRUE AND lower(username) IN ${sql([...pages.keys()])}` : [];
 ---
 <SiteLayout title="Profile tests">
   <StarHeader slot="intro" title="Profile tests" shape="red blobface" />

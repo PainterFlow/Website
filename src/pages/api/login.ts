@@ -20,8 +20,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!username || username.length > 32 || !password || password.length > 256 || username.includes("\0")) return fail(400);
 
   const sql = db();
-  const [account] = await sql<{ id: string; salt: string; verifier: string }[]>`
-    SELECT id::text, salt, verifier FROM accounts WHERE lower(username) = lower(${username})`;
+  const [account] = await sql<{ id: string; username: string; salt: string; verifier: string }[]>`
+    SELECT id::text, username, salt, verifier FROM accounts WHERE lower(username) = lower(${username})`;
   const ip = address(request);
   if (!await matches(password, account)) {
     const [row] = await sql`INSERT INTO login_attempts AS a VALUES (${ip}, 1, now() + interval '1 hour')
@@ -35,6 +35,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
   await sql`DELETE FROM login_attempts WHERE address = ${ip} AND (failures < 3 OR expires_at <= now())`;
   if (await banned(request)) return fail(429);
-  if (!await signIn(account.id, request, cookies, account.verifier)) return fail(401);
+  if (!await signIn(account.id, request, cookies, account.verifier, account.username)) return fail(401);
   return Response.json({ location: destination(String(form?.get("returnTo") || "/")) }, { headers: privateHeaders });
 };

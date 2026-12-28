@@ -1,0 +1,42 @@
+---
+import { vapid } from "../server/push";
+import Button from "./Button.astro";
+import BellIcon from "./BellIcon.astro";
+const { active, setting } = Astro.props;
+const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits" : "Account notifications";
+---
+<Button variant="quiet" iconOnly aria-label={label} title={label} aria-pressed={!!active} data-key={vapid?.publicKey} data-setting={setting}><BellIcon /></Button>
+<script>
+  for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("[data-setting], [data-request]")) {
+    control.onclick = async () => {
+      const { setting, request } = control.dataset;
+      const value = control instanceof HTMLInputElement ? control.checked : control.getAttribute("aria-pressed") !== "true";
+      control.disabled = true;
+      try {
+        const key = control.dataset.key;
+        if (key && value && "Notification" in window && "PushManager" in window && "serviceWorker" in navigator
+          && await Notification.requestPermission() === "granted") {
+          await navigator.serviceWorker.register("/dashboard-push.js", { scope: "/dashboard/" });
+          const { pushManager } = await navigator.serviceWorker.ready;
+          const subscription = await pushManager.getSubscription() ?? await pushManager.subscribe({
+            userVisibleOnly: true, applicationServerKey: key,
+          });
+          const result = await fetch("/api/push?dashboard", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription),
+          });
+          if (!result.ok) throw Error();
+        }
+        const response = await fetch("/api/settings", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ setting, value, request }),
+        });
+        if (!response.ok) throw Error();
+        location.reload();
+      } catch {
+        if (control instanceof HTMLInputElement) control.checked = !value;
+        control.disabled = false;
+        alert("Could not save your change. Please retry.");
+      }
+    };
+  }
+</script>

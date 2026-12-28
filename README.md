@@ -46,11 +46,15 @@ The feed shows 12 posts per page. Posts longer than 500 characters use a summary
 
 ## Accounts and profiles
 
-Apply [migration 013](db/013-accounts.sql) after 012 before deploying accounts. The Vercel preview branch runs 013 on its own preview database during the build. Production requires a separate migration.
+Apply [migration 013](db/013-accounts.sql) and [migration 014](db/014-dashboard.sql) after 012 before deploying accounts. The Vercel preview branch runs both migrations on its own preview database during the build. Production requires a separate migration.
 
 Sign in at /login/. PainterFlow11 uses GitHub. The local editor and PainterFlow11 have permanent admin access. A user manager can create password accounts, grant any non-admin permission and remove other accounts. Deletion signs out all devices and leaves posts under "Deleted user". Sessions last 12 hours. Three consecutive password failures within an hour of each other block sign-in from that IP for one hour.
 
-Use `dashboard` for traffic and device access. A user manager can open the account section without traffic access. Grant `post_creation` for writing and editing your own posts. The editor lists only your own drafts and published posts unless you have `post_management`, which includes post creation and lets you manage other authors' work too. Only admins can reset existing passwords. A reset signs out all devices and preserves the account ID. Stored passwords cannot be displayed. New accounts use salted scrypt output for their numeric ID and a separate portion for password verification.
+Every signed-in account can open Settings and manage devices. Use `dashboard` for traffic, `user_management` for Users and `audit_log` for audit history. Audit history includes draft content and previous post revisions. Only grant it to people who can read private drafts. Grant `post_creation` for writing and editing your own posts. The editor lists only your own drafts and published posts unless you have `post_management`, which includes post creation and lets you manage other authors' work too. Managers can reset other password accounts and rename them. Either change ends active sessions. Account actions use the username. An internal sequence keeps post ownership stable across renames.
+
+By default, the server stores only salted scrypt verifiers. Setting `ISSUED_PASSWORD_KEY` to a separate random 32-byte key encoded as 64 hex digits enables reversible storage of newly issued passwords. This lets users and user managers view those passwords. Anyone with the key and database access can recover them. Existing hashes cannot be displayed. Changing the key leaves sign-in working but requires a reset to view an older password. The temporary editor generates its own key on startup.
+
+Dashboard messages appear in Settings. Browser delivery uses the existing VAPID settings and requires an active session on the subscribed device. The audit bell covers signed-in account limits and admin sign-ins where the device and IP combination differs from previous sessions. Email and passkeys are inactive.
 
 To add a profile, copy [painterflow11.md](src/md-files/socials/painterflow11.md) to a lowercase username in the same folder. Set the title, local icon path, description and links. Use `git`, `discord`, `bluesky`, `x`, `youtube` or `minecraft` as the type and supply a handle and HTTPS URL.
 

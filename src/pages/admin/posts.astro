@@ -4,7 +4,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 import StarHeader from "../../components/StarHeader.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import PostEditor from "../../components/PostEditor.astro";
-import { can, canEdit, writer, editor, privateHeaders } from "../../server/auth";
+import { canEdit, writer, editor, privateHeaders } from "../../server/auth";
 import { localEditor } from "../../server/db";
 import { findPost } from "../../server/posts";
 
@@ -24,7 +24,7 @@ const heading = post ? "Edit post" : "Write a post";
   <StarHeader slot="intro" title={heading} shape="red blobface" />
   <section class="post-editor">
     {localEditor && <p class="muted">Local preview. Posts and uploads disappear when you stop the server.</p>}
-    <PostEditor {post} create admin={user.admin} dashboard={can(user, "dashboard") || can(user, "user_management")} />
+    <PostEditor {post} create admin={user.admin} dashboard />
   </section>
   <div class="editor-footer"><SiteFooter /></div>
 </SiteLayout>

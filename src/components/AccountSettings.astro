@@ -1,0 +1,32 @@
+---
+import IssuedPassword from "./IssuedPassword.astro";
+import Button from "./Button.astro";
+import { can } from "../server/auth";
+import { db } from "../server/db";
+const { user, prefs } = Astro.props;
+const messages = await db()`SELECT message, created_at FROM notifications WHERE recipient = ${user.id} AND (NOT security_alert OR ${can(user, "audit_log")}) ORDER BY id DESC LIMIT 50`;
+---
+<section>
+  <h2>@{user.username}</h2>
+  {!user.admin && <IssuedPassword />}
+  <label><input type="checkbox" data-setting="private" checked={prefs?.private} /> Make my socials page private</label>
+  <div>
+    {!user.admin && <>
+      <Button data-request="username">Request username change</Button>
+      <Button data-request="password">Request password reset</Button>
+    </>}
+    <form method="post" action="/api/github"><Button type="submit">Sign out</Button></form>
+  </div>
+  <div><Button disabled>Add email</Button><Button disabled>Add passkey</Button></div>
+  <h2>Notifications</h2>
+  <p>Account alerts are {prefs?.notifications ? "on" : "off"}. Use the bell to change this.</p>
+  {messages.length === 0 && <p>No notifications yet.</p>}
+  {messages.map(row => <p>{row.message} <small>{row.created_at.toUTCString()}</small></p>)}
+</section>
+<style>
+  div { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
+  small, p { color: #bcbcbc; }
+  h2 { margin-top: 2rem; }
+  input { accent-color: #82dcb0; }
+  section :global(button:disabled) { opacity: .5; cursor: default; }
+</style>

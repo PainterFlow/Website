@@ -28,16 +28,26 @@ const { home = false, post = false } = Astro.props;
       }
     });
     async function updateSession() {
+      if (form.dataset.ready) return checkSession();
+      form.dataset.ready = "1";
       dashboard.hidden = true;
       form.action = "/login/";
       form.method = "get";
       button.textContent = "Sign in";
       if (!document.cookie.split("; ").includes("editor-present=1") && !import.meta.env.DEV) return;
+      await checkSession();
+      window.setInterval(() => { if (!document.hidden) checkSession(); }, 60000);
+    }
+    async function checkSession() {
       const response = await fetch("/api/session").catch(() => null);
       if (!response?.ok) return;
-      const { signedIn, dashboard: showDashboard } = await response.json();
+      const { signedIn, dashboard: showDashboard, renamed } = await response.json();
+      if (renamed && !form.dataset.notified && location.pathname !== "/login/") {
+        form.dataset.notified = "1";
+        if (confirm("Your username changed to @" + renamed + ". Sign in again?")) location.assign("/login/");
+      }
       dashboard.hidden = !showDashboard;
-      if (signedIn) form.action = "/api/github";
+      form.action = signedIn ? "/api/github" : "/login/";
       form.method = signedIn ? "post" : "get";
       button.textContent = signedIn ? "Sign out" : "Sign in";
     }

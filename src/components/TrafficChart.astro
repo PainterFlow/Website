@@ -33,13 +33,13 @@ const number = (value: number) => value.toLocaleString("en-US");
     const series = ["views", "bots"] as const;
     const weekly = label === "All time" || label === "This year";
     const format = new Intl.DateTimeFormat("en-US", {
-      timeZone: "UTC", ...(label === "Today" ? { hour: "numeric" }
+      timeZone: "UTC", ...((label === "Today" || label === "Last 24 hours") ? { hour: "numeric" }
         : weekly ? { month: "short", day: "numeric", year: "2-digit" } : { month: "short", day: "numeric" }),
     });
     const dates = points.map(p => format.format(new Date(p.stamp)));
     const detail = new Intl.DateTimeFormat("en-US", {
       timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
-      ...(label === "Today" && { hour: "numeric", minute: "2-digit" }),
+      ...((label === "Today" || label === "Last 24 hours") && { hour: "numeric", minute: "2-digit" }),
     });
     const samples = points.map(p => ({
       date: detail.formatRange(new Date(p.stamp), new Date(p.end)),

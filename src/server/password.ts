@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 function derive(password: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) => {
@@ -7,12 +7,37 @@ function derive(password: string, salt: string) {
   });
 }
 
+// Optional for manager-issued passwords only. Never capture passwords submitted at login.
+const encoded = process.env.ISSUED_PASSWORD_KEY;
+const key = encoded && /^[a-f0-9]{64}$/i.test(encoded) ? Buffer.from(encoded, "hex") : null;
+export const viewingEnabled = !!key;
+
+function seal(password: string, salt: string) {
+  if (!key) return null;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(salt));
+  const body = Buffer.concat([cipher.update(password, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
+}
+
+export function issuedPassword(value: string | null, salt: string) {
+  if (!key || !value) return;
+  const bytes = Buffer.from(value, "base64");
+  try {
+    const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    cipher.setAAD(Buffer.from(salt));
+    cipher.setAuthTag(bytes.subarray(12, 28));
+    return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8");
+  } catch {
+    return;
+  }
+}
+
 export async function credentials(password: string) {
   const salt = randomBytes(24).toString("base64url");
   const key = await derive(password, salt);
-  // Keep the ID separate from the bytes used for authentication.
-  const id = (key.readBigInt64BE() | -(1n << 63n)).toString();
-  return { id, salt, verifier: key.subarray(8).toString("hex") };
+  return { salt, issued_password: seal(password, salt), verifier: key.subarray(8).toString("hex") };
 }
 
 export async function matches(password: string, account?: { salt: string; verifier: string }) {

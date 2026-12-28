@@ -1,4 +1,10 @@
 ---
+import AccountSettings from "../components/AccountSettings.astro";
+import AuditLog from "../components/AuditLog.astro";
+import DashboardSky from "../components/DashboardSky.astro";
+import NotificationBell from "../components/NotificationBell.astro";
+import ExpandableSearch from "../components/ExpandableSearch.astro";
+import AddButton from "../components/AddButton.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import StarHeader from "../components/StarHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -22,12 +28,20 @@ if (!user) return new Response(null, {
 });
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
-const dashboard = can(user, "dashboard");
-const manage = can(user, "user_management");
-if (!dashboard && !manage) return new Response("Access denied", { status: 403, headers: privateHeaders });
+const tab = Astro.url.searchParams.get("tab") || "settings";
+const tabs = [
+  { id: "settings", label: "Settings", allowed: true },
+  { id: "stats", label: "Stats", allowed: can(user, "dashboard") },
+  { id: "users", label: "Users", allowed: can(user, "user_management") },
+  { id: "audit", label: "Audit logs", allowed: can(user, "audit_log") },
+].filter(item => item.allowed);
+const active = tabs.find(item => item.id === tab);
+if (!active) return new Response("Access denied", { status: 403, headers: privateHeaders });
+const links = [{ href: "/", label: "Go back" }, ...tabs.map(({ id, label }) => ({ href: "?tab=" + id, label }))];
 const sql = db();
+const [prefs] = await sql`SELECT * FROM preferences WHERE account = ${user.id}`;
 const current = hash(Astro.cookies.get("editor")!.value);
-const sessions = await sql`SELECT token_hash = ${current} AS active,
+const sessions = tab !== "settings" ? [] : await sql`SELECT token_hash = ${current} AS active,
     encode(sha256(convert_to(token_hash, 'UTF8')), 'hex') AS id,
     to_jsonb(s)->>'ip' AS ip, to_jsonb(s)->>'location' AS location,
     to_jsonb(s)->>'device' AS device, CASE WHEN isfinite(expires_at) THEN expires_at END AS expires
@@ -40,24 +54,39 @@ const devices = sessions.map(row => ({
   label: row.device ?? (row.active ? deviceLabel(Astro.request.headers.get("user-agent") ?? "") : "Unknown device"),
   expires: row.expires?.toISOString() ?? null,
 }));
-const history = dashboard && await trafficHistory();
-const traffic = dashboard && await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
+const history = tab === "stats" ? await trafficHistory() : null;
+const traffic = tab === "stats" && await hasTraffic() ? await sql`SELECT bot, hits FROM site_traffic` : [];
 const hits = (bot: boolean) => {
   const row = traffic.find(row => row.bot === bot);
   return row ? Number(row.hits) : null;
 };
 ---
 <SiteLayout title="Dashboard">
-  <StarHeader slot="intro" title="Dashboard" shape="red blobface" />
+  <StarHeader slot="intro" title={active.label} shape="circle" {links}>
+    <DashboardSky slot="sky" {tab} {history} />
+    <Fragment slot="left">
+      {tab === "users" && <ExpandableSearch local id="user-search" label="Search users" target="user-grid" />}
+      {tab === "audit" && <ExpandableSearch local id="audit-search" label="Search audit logs" target="audit-log" value={Astro.url.searchParams.get("q") || ""} />}
+    </Fragment>
+    <Fragment slot="right">
+      {tab === "users" && <AddButton id="add-user" label="New user" controls="account-dialog" />}
+      {tab === "settings" && <NotificationBell setting="notifications" active={prefs?.notifications} />}
+      {tab === "audit" && <NotificationBell setting="alerts" active={prefs?.alerts} />}
+    </Fragment>
+  </StarHeader>
   <section class="dashboard">
-    {dashboard && <Stats items={[
+    {tab === "stats" && <Stats items={[
       { label: "Views", value: hits(false), color: "#82dcb0" },
       { label: "Bot views", value: hits(true), color: "#f0b575" },
     ]} />}
     {history && <TrafficChart periods={history} />}
-    {!avatar(user.username).href && <p class="warning"><span aria-hidden="true">&#9888;</span> Your account has no socials page.</p>}
-    <DeviceList {devices} username={user.username} />
-    {manage && <AccountGrid {user} />}
+    {tab === "settings" && <>
+      {!avatar(user.username).href && <p class="warning"><span aria-hidden="true">&#9888;</span> Your account has no socials page.</p>}
+      <AccountSettings {user} {prefs} />
+      <DeviceList {devices} username={user.username} />
+    </>}
+    {tab === "audit" && <AuditLog {user} />}
+    {tab === "users" && <AccountGrid {user} />}
   </section>
   <SiteFooter />
 </SiteLayout>

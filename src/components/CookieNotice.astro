@@ -1,0 +1,44 @@
+---
+import Button from "./Button.astro";
+import IconButton from "./IconButton.astro";
+import EditorDialog from "./EditorDialog.astro";
+import { Content } from "../cookies.md";
+---
+<aside id="cookie-notice" hidden aria-label="Cookies">
+  <IconButton label="Dismiss"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5"><path d="M3 3l10 10M13 3 3 13"/></svg></IconButton>
+  <p>Allow cookies <a href="#cookies">(read more)</a></p>
+  <Button variant="primary">Yes.</Button>
+</aside>
+<EditorDialog id="cookies" title="Cookies"><Content /></EditorDialog>
+<script>
+  const notice = document.querySelector<HTMLElement>("#cookie-notice")!;
+  const intro = document.querySelector("#top, main > header .sky");
+  function checkScroll() {
+    if (intro && intro.getBoundingClientRect().bottom > 1 && scrollY + innerHeight < document.documentElement.scrollHeight - 1) return;
+    notice.hidden = false;
+    window.removeEventListener("scroll", checkScroll);
+  }
+  try {
+    if (!localStorage.getItem("cookie-choice")) {
+      window.addEventListener("scroll", checkScroll, { passive: true });
+      checkScroll();
+    }
+  } catch {}
+  notice.querySelector("a")!.onclick = event => {
+    event.preventDefault();
+    document.querySelector<HTMLDialogElement>("#cookies")!.showModal();
+  };
+  for (const button of notice.querySelectorAll("button")) button.onclick = () => {
+    notice.hidden = true;
+    localStorage.setItem("cookie-choice", button.classList.contains("site-button--primary") ? "yes" : "dismissed");
+  };
+</script>
+<style>
+  aside { position: fixed; z-index: 20; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); max-width: calc(100vw - 2rem); background: #222; padding: 1.25rem 3rem 1rem 1.25rem; border: 1px solid #444; border-radius: .85rem; }
+  aside :global(button:first-child) { position: absolute; top: .25rem; right: .25rem; }
+  p { margin: 0 0 .85rem; }
+  a { color: #bcbcbc; text-underline-offset: .2em; }
+  :global(#cookies > header) { position: static; }
+  @media (prefers-reduced-motion: no-preference) { aside { animation: appear .3s ease-out; } }
+  @keyframes appear { from { opacity: 0; } }
+</style>

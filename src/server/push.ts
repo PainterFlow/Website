@@ -10,7 +10,20 @@ export async function notifyPost(slug: string, title: string) {
   const sql = db();
   const subscribers = await sql<{ endpoint: string; p256dh: string; auth: string }[]>
     `SELECT endpoint, p256dh, auth FROM post_push WHERE origin = ${origin}`;
-  const payload = JSON.stringify({ slug, title });
+  await deliver(subscribers, JSON.stringify({ slug, title }), false);
+}
+
+export async function notifyDashboard(ids: string[]) {
+  if (!vapid || !ids.length) return;
+  const sql = db();
+  const subscribers = await sql<{ endpoint: string; p256dh: string; auth: string }[]>`SELECT endpoint, p256dh, auth FROM dashboard_push JOIN editor_sessions USING (token_hash)
+    WHERE github_id IN ${sql(ids)} AND expires_at > now()`;
+  await deliver(subscribers, JSON.stringify({ dashboard: true }), true);
+}
+
+async function deliver(subscribers: { endpoint: string; p256dh: string; auth: string }[], payload: string, dashboard: boolean) {
+  if (!vapid) return;
+  const sql = db();
   for (let i = 0; i < subscribers.length; i += 10) {
     await Promise.all(subscribers.slice(i, i + 10).map(async ({ endpoint, ...keys }) => {
       try {
@@ -18,7 +31,8 @@ export async function notifyPost(slug: string, title: string) {
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) {
-          await sql`DELETE FROM post_push WHERE origin = ${origin} AND endpoint = ${endpoint}`;
+          if (dashboard) await sql`DELETE FROM dashboard_push WHERE endpoint = ${endpoint}`;
+          else await sql`DELETE FROM post_push WHERE origin = ${origin} AND endpoint = ${endpoint}`;
         } else console.warn("Post push failed", status);
       }
     }));

@@ -1,19 +1,23 @@
 ---
 import SocialPage from "../components/SocialPage.astro";
 import NotFound from "../components/NotFound.astro";
-import { owner } from "../server/auth";
+import { editor, owner } from "../server/auth";
 import { db } from "../server/db";
 import { limited } from "../server/limit";
 import { pages } from "../socials";
 export const prerender = false;
 const username = Astro.params.username!.toLowerCase();
 Astro.response.headers.set("Cache-Control", "no-store");
-let active = username === owner.toLowerCase();
-if (!active && pages.has(username) && process.env.DATABASE_URL) {
+const isOwner = username === owner.toLowerCase();
+let active = isOwner;
+if ((isOwner || pages.has(username)) && process.env.DATABASE_URL) {
   const blocked = await limited(Astro.request, "read");
   if (blocked) return blocked;
-  const [account] = await db()`SELECT 1 FROM accounts WHERE lower(username) = ${username}`;
-  active = !!account;
+  const [account] = await db()`SELECT id::text, private FROM (
+    SELECT id FROM accounts WHERE lower(username) = ${username}
+    UNION ALL SELECT ${process.env.EDITOR_GITHUB_IDS || "0"}::bigint WHERE ${isOwner}
+  ) profile LEFT JOIN preferences ON account = id`;
+  active = !!account && (!account.private || (await editor(Astro.cookies))?.id === account.id);
 }
 if (!active) Astro.response.status = 404;
 ---

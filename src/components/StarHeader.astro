@@ -3,6 +3,7 @@ import ProjectNotice from "./ProjectNotice.astro";
 import MainNav from "./MainNav.astro";
 
 interface Props {
+  links?: { href: string; label: string }[];
   title: string;
   shape: "question" | "dynamic island" | "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
   flag?: "outdated" | "private";
@@ -14,10 +15,10 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 
 <header class:list={{ posts: shape === "bird", flagged: flag }}>
   {flag && <ProjectNotice {flag} banner />}
-  <div class="sky" class:list={{ horizon: shape === "horizon" }}><canvas data-shape={shape} data-flag={flag} aria-hidden="true"></canvas></div>
+  <div class="sky" class:list={{ horizon: shape === "horizon" }}><slot name="sky"><canvas data-shape={shape} data-flag={flag} aria-hidden="true"></canvas></slot></div>
   <div class="heading">
     <h1>{title}</h1>
-    <MainNav>
+    <MainNav links={Astro.props.links}>
       <slot name="left" slot="left" />
       <slot name="right" slot="right" />
     </MainNav>
@@ -101,6 +102,8 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     mix-blend-mode: screen;
   }
 
+  header:has(:global(nav[aria-label="Dashboard"])) .heading { isolation: auto; }
+  header:has(:global(nav[aria-label="Dashboard"])) h1 { position: relative; }
   .heading {
     isolation: isolate;
     width: min(90%, 72rem, 100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));

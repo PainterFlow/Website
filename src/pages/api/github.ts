@@ -1,7 +1,8 @@
 import { emit } from "../../server/events";
 import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
-import { allowed, banned, destination, signIn, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
+import { audit } from "../../server/audit";
+import { editor, allowed, banned, destination, signIn, cookie, hash, nonce, origin, privateHeaders } from "../../server/auth";
 import { db } from "../../server/db";
 
 export const prerender = false;
@@ -61,6 +62,8 @@ export const POST: APIRoute = async ({ cookies, request }) => {
   if (request.headers.get("origin") !== origin) return new Response(null, { status: 403 });
   const token = cookies.get("editor")?.value;
   if (token) {
+    const user = await editor(cookies);
+    if (user) await audit(db(), user, "logout");
     const [row] = await db()`DELETE FROM editor_sessions WHERE token_hash = ${hash(token)} RETURNING github_id`;
     if (row) emit("logout", String(row.github_id));
   }
