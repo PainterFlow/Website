@@ -13,16 +13,17 @@ function highlight(star: Star, image: HTMLCanvasElement, radius: number) {
 }
 
 function settings(): StarScene {
-  const spins: number[] = [];
+  const spins: { start: number; windUp: boolean }[] = [];
   let centerX = 0, centerY = 0;
   let particles: Star[] = [];
   let spinning = false;
-  let sparks: { delay: number; life: number; x: number; y: number; vx: number; vy: number; gravity: number }[] = [];
-  function rotation(t: number) {
+  let sparks: { delay: number; born: number; life: number; x: number; y: number; vx: number; vy: number; gravity: number }[] = [];
+  function rotation(t: number, windUp = true) {
     // A short wind-up followed by a fast turn and a soft stop.
-    if (t < .12) return -.12 * Math.sin(t / .12 * Math.PI / 2) ** 2;
-    const u = Math.min(1, (t - .12) / .88);
-    return -.12 + (tau + .12) * (1 - (1 - u) ** 4 * (1 + 4 * u));
+    if (windUp && t < .12) return -.12 * Math.sin(t / .12 * Math.PI / 2) ** 2;
+    const u = Math.min(1, windUp ? (t - .12) / .88 : t);
+    const back = windUp ? .12 : 0;
+    return -back + (tau + back) * (1 - (1 - u) ** 4 * (1 + 4 * u));
   }
   return {
     skyDensity: .48,
@@ -67,7 +68,7 @@ function settings(): StarScene {
         spark.image = i % 4 === 0 ? amber : i % 3 ? ice : white;
         if (i % 23 === 0) highlight(spark, i % 2 ? gold : beacon, 11 + 12 * Math.random());
         return {
-          delay, life: 360 + Math.random() * 550,
+          delay, born: -Infinity, life: 360 + Math.random() * 550,
           x: size * .91 * Math.cos(axis), y: size * .91 * Math.sin(axis),
           vx: speed * Math.cos(angle), vy: speed * Math.sin(angle), gravity: size * (.3 + Math.random()),
         };
@@ -75,14 +76,16 @@ function settings(): StarScene {
       spinning = true;
     },
     doubleTap() {
-      if (!reduced.matches) spins.push(performance.now());
+      if (reduced.matches) return;
+      const start = performance.now();
+      const last = spins.at(-1);
+      spins.push({ start, windUp: !last || start - last.start >= 1080 });
     },
     animate(now, positions) {
-      while (spins.length && (reduced.matches || now - spins[0] >= 1600)) spins.shift();
-      const elapsed = spins.length ? Math.max(0, now - spins[spins.length - 1]) : Infinity;
-      if (!spinning && elapsed >= 1600) return;
-      spinning = elapsed < 1600;
-      const angle = spins.reduce((sum, start) => sum + rotation(Math.max(0, now - start) / 1080), 0);
+      while (spins.length && (reduced.matches || now - spins[0].start >= 1600)) spins.shift();
+      if (!spinning && !spins.length) return;
+      spinning = spins.length > 0;
+      const angle = spins.reduce((sum, spin) => sum + rotation(Math.max(0, now - spin.start) / 1080, spin.windUp), 0);
       const cos = Math.cos(angle), sin = Math.sin(angle);
       particles.forEach((star, i) => {
         const x = star.x - centerX, y = star.y - centerY;
@@ -91,7 +94,13 @@ function settings(): StarScene {
       });
       sparks.forEach((spark, i) => {
         const base = (particles.length + i) * 4;
-        const age = elapsed - spark.delay;
+        // Keep sparks in flight when another turn starts.
+        for (const spin of spins) {
+          const born = spin.start + spark.delay;
+          if (born > now) break;
+          if (born >= spark.born + spark.life) spark.born = born;
+        }
+        const age = spinning ? now - spark.born : Infinity;
         if (age <= 0 || age >= spark.life) {
           positions[base + 3] = 0;
           return;
