@@ -121,6 +121,18 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
     margin: clamp(-8rem, -12svh, -5rem) auto 0;
   }
 
+  @font-face {
+    font-family: DashboardLatin;
+    src: url("/fonts/PainterLatin-Regular.woff2") format("woff2");
+    font-display: block;
+  }
+
+  .heading:has(:global(nav[aria-label=Dashboard])) {
+    font-family: DashboardLatin, Libron, Georgia, serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   .heading:has(:global(nav[aria-label=Dashboard])) h1 { line-height: 1.2; }
 
   h1 {
