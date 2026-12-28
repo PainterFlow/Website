@@ -32,13 +32,14 @@ const { id, label } = Astro.props;
         document.body.style.setProperty("--row-scroll", -savedScroll + "px");
         document.body.classList.add("row-open");
       }
-      dialog.style.top = "12px";
+      dialog.style.top = mobile ? "" : "12px";
       dialog.showModal();
       dialog.querySelector(".content")!.scrollTop = 0;
       const height = dialog.offsetHeight;
-      const preferredTop = mobile ? source.top : source.top - (height - source.height) / 2;
-      const viewportHeight = window.visualViewport?.height ?? innerHeight;
-      dialog.style.top = Math.max(12, Math.min(viewportHeight - height - 12, preferredTop)) + "px";
+      if (!mobile) {
+        const top = Math.max(12, Math.min(innerHeight - height - 12, source.top - (height - source.height) / 2));
+        dialog.style.top = top + "px";
+      }
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const target = dialog.getBoundingClientRect();
       animation = dialog.animate([
@@ -80,8 +81,7 @@ const { id, label } = Astro.props;
     transform-origin: top left; overflow: hidden;
   }
   @media (max-width: 48rem) {
-    dialog { max-height: min(84svh, 100dvh - 24px); }
-    .expanding-row:has(dialog[open]) > button { opacity: 0; }
+    dialog { top: max(12px, 8svh); max-height: min(84svh, 100dvh - 8svh - 12px); }
   }
   dialog[open] { display: flex; flex-direction: column; }
   dialog > button { flex: none; background: #212121; outline-offset: -3px; }
