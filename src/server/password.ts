@@ -8,7 +8,7 @@ function derive(password: string, salt: string) {
 }
 
 // Optional for manager-issued passwords only. Never capture passwords submitted at login.
-const encoded = process.env.ISSUED_PASSWORD_KEY;
+const encoded = process.env.ISSUED_PASSWORD_KEY?.trim();
 const key = encoded && /^[a-f0-9]{64}$/i.test(encoded) ? Buffer.from(encoded, "hex") : null;
 export const viewingEnabled = !!key;
 

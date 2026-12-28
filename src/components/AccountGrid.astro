@@ -3,20 +3,20 @@ import { db } from "../server/db";
 import { owner, permissions } from "../server/auth";
 import { avatar, pages } from "../socials";
 import Button from "./Button.astro";
-import IssuedPassword from "./IssuedPassword.astro";
+import { viewingEnabled } from "../server/password";
 import Credentials from "./Credentials.astro";
 import EditorDialog from "./EditorDialog.astro";
-const rows = await db()`SELECT id::text, username, permissions FROM accounts ORDER BY lower(username)`;
-const users = [{ id: "owner", username: owner, permissions }, ...rows];
+const rows = await db()`SELECT id::text, username, permissions, issued_password IS NOT NULL AS issued FROM accounts ORDER BY lower(username)`;
+const users = [{ id: "owner", username: owner, permissions, issued: false }, ...rows];
 const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon]);
 ---
 <section id="accounts">
   <h2>Users</h2>
   <div class="grid" id="user-grid">
-    {users.map(({ id, username, permissions }) => {
+    {users.map(({ id, username, permissions, issued }) => {
       const { icon, href } = avatar(username);
       return <div class="user">
-        <button aria-label={"Edit @" + username} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
+        <button aria-label={"Edit @" + username} data-issued={viewingEnabled && issued ? "yes" : undefined} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
           data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
           <span class="portrait">
             <img src={icon} width="40" height="40" alt="" />
@@ -32,7 +32,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   <p id="no-users" hidden>No matching users.</p>
   <EditorDialog id="account-dialog" title="New user">
     <form id="account-form">
-      <IssuedPassword />
       <fieldset>
         <Credentials create>
           <span class="match" role="status" data-icons={JSON.stringify(icons)} hidden>
@@ -86,7 +85,37 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     const error = form.querySelector<HTMLElement>("[role=alert]")!;
     let id: string | undefined;
+    let original = "";
+    let lookup: AbortController | undefined;
+    function clearIssued() {
+      lookup?.abort();
+      if (original && password.value === original) password.value = "";
+      original = "";
+      if (password.type === "text") credentials.querySelector<HTMLButtonElement>(".reveal")!.click();
+    }
+    password.addEventListener("input", () => lookup?.abort());
+    window.addEventListener("pagehide", clearIssued);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) clearIssued(); });
+    async function fillPassword(name: string) {
+      lookup = new AbortController();
+      const { signal } = lookup;
+      try {
+        const response = await fetch("/api/issued-password", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: name }), signal,
+        });
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (signal.aborted || !dialog.open || password.value) return;
+        original = result.password;
+        password.value = original;
+      } catch {
+        if (!signal.aborted) error.textContent = "Could not retrieve the current password. Leave it blank to keep it.";
+      }
+    }
+    const replacement = () => password.value && password.value !== original ? password.value : undefined;
     function open(card?: HTMLButtonElement) {
+      clearIssued();
       form.reset();
       error.textContent = "";
       id = card?.dataset.id;
@@ -106,12 +135,9 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       username.value = card?.dataset.name ?? "";
       password.required = !card;
       password.placeholder = card ? "Leave blank to keep current password" : "At least 15 characters";
-      const issued = form.querySelector<HTMLElement>("[data-issued]");
-      if (issued) {
-        issued.hidden = !card || locked;
-        issued.dataset.username = id ?? "";
-      }
-      credentials.querySelector(".password label")!.textContent = card ? "New password" : "Password";
+      const issued = !locked && card?.dataset.issued === "yes";
+      credentials.querySelector(".password label")!.textContent = card && !issued ? "New password" : "Password";
+      if (issued) fillPassword(card.dataset.name!);
       checkProfile();
       grants.disabled = locked;
       form.querySelector(".locked")!.textContent = id === "PainterFlow11" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
@@ -130,7 +156,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       if (card) open(card);
     };
     document.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
-    dialog.onclose = () => form.reset();
+    dialog.onclose = () => { clearIssued(); form.reset(); };
     async function save(action: string) {
       const fields = new FormData(form);
       if (login) login.disabled = true;
@@ -138,7 +164,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       try {
         const response = await fetch("/api/accounts", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, id, username: fields.get("username"), password: action === "create" || action === "update" ? password.value || undefined : undefined,
+          body: JSON.stringify({ action, id, username: fields.get("username"), password: action === "create" || action === "update" ? replacement() : undefined,
             permissions: fields.getAll("permissions") }),
         });
         if (response.ok && action === "login") location.replace("/");
@@ -166,7 +192,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     };
     form.onsubmit = event => {
       event.preventDefault();
-      if (id && (username.value !== id || password.value) &&
+      if (id && (username.value !== id || replacement()) &&
           !confirm("Saving these credentials will sign out all devices for @" + id + ". Continue?")) return;
       save(id ? "update" : "create");
     };
