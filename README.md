@@ -22,11 +22,12 @@ Apply `db/015-passkeys.sql` once after migration 014. The build does not apply 0
 Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
 Each hostname has its own passkeys.
 
-Set `ICLOUD_EMAIL` to the full iCloud Mail login and `ICLOUD_APP_PASSWORD` to
+The iCloud Mail login, sender and sample recipient default to the Contact page address.
+Set `ICLOUD_EMAIL` only to override that default. Set `ICLOUD_APP_PASSWORD` to
 an app-specific password in the ignored `.env` and in the deployment's server
 environment. The sender needs outbound STARTTLS access to smtp.mail.me.com on port 587.
 Run `npm run test:emails -- --dry-run` to inspect both templates, or
-`npm run test:emails` to send samples to `ICLOUD_EMAIL`. Sample codes never work.
+`npm run test:emails` to send samples to the sender's mailbox. Sample codes never work.
 
 Verify an email in dashboard settings before adding a passkey. Verification codes
 expire after ten minutes or five attempts and work only in the requesting session.

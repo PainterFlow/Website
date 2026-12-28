@@ -1,4 +1,7 @@
 import nodemailer from "nodemailer";
+import { contactEmail } from "../contact.ts";
+
+export const mailbox = process.env.ICLOUD_EMAIL?.trim() || contactEmail;
 
 function template(title: string, intro: string, lines: string[], footer: string) {
   // All copy is static. Only server-generated digits and hex codes enter the HTML.
@@ -23,7 +26,8 @@ export const backupEmail = (codes: string[]) => template("Your passkey is ready"
   "Choose Use a backup code on the sign-in page if you lose access to your passkey. If you did not add a passkey, contact the site owner immediately.");
 
 export async function sendEmail(to: string, message: ReturnType<typeof template>) {
-  const { ICLOUD_EMAIL: user, ICLOUD_APP_PASSWORD: pass } = process.env;
+  const user = mailbox;
+  const pass = process.env.ICLOUD_APP_PASSWORD;
   if (!user || !pass) throw new Error("Missing mail configuration");
   const transport = nodemailer.createTransport({
     host: "smtp.mail.me.com", port: 587, secure: false, requireTLS: true,
