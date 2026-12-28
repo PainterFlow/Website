@@ -23,8 +23,7 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
       </div>
     </form>
   </>}
-  <p>{security ? <>Registered passkeys · <span data-count>{security.keys}</span>.</> : "Verify your email to add a passkey."}
-    Each new passkey replaces your backup codes. We'll email you eight single-use codes.</p>
+  {security && <p>Registered passkeys · <span data-count>{security.keys}</span>.</p>}
   <Button id="register" disabled={!security}>Add passkey</Button>
   <p role="status"></p>
 </div>
