@@ -8,13 +8,27 @@ const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits"
 <Button variant="quiet" iconOnly aria-label={label} title={label} aria-pressed={!!active} data-key={vapid?.publicKey} data-setting={setting}><BellIcon /></Button>
 <script>
   for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("[data-setting], [data-request]")) {
+    const display = (value: boolean) => {
+      if (control instanceof HTMLInputElement) control.checked = value;
+      else if (control.dataset.setting) {
+        control.setAttribute("aria-pressed", String(value));
+        const state = document.querySelector("[data-alert-state]");
+        if (state) state.textContent = value ? "on" : "off";
+      }
+    };
+    let saving = false;
+    let desired = control instanceof HTMLInputElement ? control.checked : control.getAttribute("aria-pressed") === "true";
+    let saved = desired;
     control.onclick = async () => {
       const { setting, request } = control.dataset;
-      const value = control instanceof HTMLInputElement ? control.checked : control.getAttribute("aria-pressed") !== "true";
-      control.disabled = true;
+      if (request && saving) return;
+      desired = control instanceof HTMLInputElement ? control.checked : !desired;
+      display(desired);
+      if (saving) return;
+      saving = true;
       try {
         const key = control.dataset.key;
-        if (key && value && "Notification" in window && "PushManager" in window && "serviceWorker" in navigator
+        if (key && desired && "Notification" in window && "PushManager" in window && "serviceWorker" in navigator
           && await Notification.requestPermission() === "granted") {
           await navigator.serviceWorker.register("/dashboard-push.js", { scope: "/dashboard/" });
           const { pushManager } = await navigator.serviceWorker.ready;
@@ -26,11 +40,16 @@ const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits"
           });
           if (!result.ok) throw Error();
         }
-        const response = await fetch("/api/settings", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ setting, value, request }),
-        });
-        if (!response.ok) throw Error();
+        do {
+          const value = desired;
+          const response = await fetch("/api/settings", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ setting, value, request }),
+            keepalive: true,
+          });
+          if (!response.ok) throw Error();
+          saved = value;
+        } while (saved !== desired);
         if (request) {
           const entry = document.createElement("p");
           const time = document.createElement("small");
@@ -38,16 +57,13 @@ const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits"
           entry.append("You requested a " + request + " change. ", time);
           document.querySelector("[data-messages]")!.prepend(entry);
           document.querySelector<HTMLElement>("[data-empty]")!.hidden = true;
-        } else if (control instanceof HTMLButtonElement) {
-          control.setAttribute("aria-pressed", String(value));
-          const state = document.querySelector("[data-alert-state]");
-          if (state) state.textContent = value ? "on" : "off";
         }
       } catch {
-        if (control instanceof HTMLInputElement) control.checked = !value;
+        desired = saved;
+        display(saved);
         alert("Could not save your change. Please retry.");
       } finally {
-        control.disabled = false;
+        saving = false;
       }
     };
   }

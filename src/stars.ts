@@ -387,6 +387,7 @@ export type StarScene = {
   skyDensity?: number;
   background?: (star: Star, width: number, height: number) => void;
   layout: (stars: Star[], width: number, height: number, add: (x: number, y: number) => Star) => void;
+  // Animated scenes use four floats per star, x/y displacement, reserved, opacity.
   animate?: (now: number, positions: Float32Array) => void;
   doubleTap?: () => void;
 };
@@ -434,7 +435,8 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
       ? sprite("#d8d8d8", "#858585", rays, core, "#ffffff")
       : sprite("#ff3030", "#ef1010", rays, core, "#ff4848");
   }) : sprites;
-  let renderer = createRenderer(canvas, palette);
+  const stride = scene?.animate ? 4 : 2;
+  let renderer = createRenderer(canvas, palette, stride);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0;
   let size = 0;
@@ -621,8 +623,8 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
         s.dx = s.dy = s.driftX = s.driftY = 0;
         moving.delete(i);
       }
-      positions[i * 2] = s.dx;
-      positions[i * 2 + 1] = s.dy;
+      positions[i * stride] = s.dx;
+      positions[i * stride + 1] = s.dy;
     }
     tipAnchors.forEach((anchor, i) => {
       const flare = stars[i];
@@ -717,7 +719,7 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
     lost = true;
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    renderer = createRenderer(canvas, palette);
+    renderer = createRenderer(canvas, palette, stride);
     lost = false;
     resize();
     refresh();
@@ -800,7 +802,8 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
     }
     moving.clear();
     wave.length = 0;
-    positions = new Float32Array(stars.length * 2);
+    positions = new Float32Array(stars.length * stride);
+    if (stride === 4) for (let i = 3; i < positions.length; i += stride) positions[i] = 1;
     columns = Math.ceil(width / reach);
     cells.clear();
     stars.forEach((star, i) => {
@@ -896,9 +899,13 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
           }, 350);
         }
       } else if (doubleTap) {
-        scene?.doubleTap?.();
-        const rect = canvas.getBoundingClientRect();
-        shockwave(event.clientX - rect.left, event.clientY - rect.top);
+        if (scene?.doubleTap) {
+          scene.doubleTap();
+          activeUntil = performance.now() + 1500;
+        } else if (!scene?.animate) {
+          const rect = canvas.getBoundingClientRect();
+          shockwave(event.clientX - rect.left, event.clientY - rect.top);
+        }
       }
       lastTap = doubleTap ? null : event;
     }
@@ -924,5 +931,8 @@ export function startStars(canvas: HTMLCanvasElement, input: Shape | StarScene =
     if (homeFace) activeUntil = performance.now() + 200;
     refresh();
   });
-  return { refresh };
+  return { refresh(duration = 0) {
+    activeUntil = performance.now() + duration;
+    refresh();
+  } };
 }

@@ -17,6 +17,13 @@ function settings(): StarScene {
   let centerX = 0, centerY = 0;
   let particles: Star[] = [];
   let spinning = false;
+  let sparks: { delay: number; life: number; x: number; y: number; vx: number; vy: number; gravity: number }[] = [];
+  function rotation(t: number) {
+    // A short wind-up followed by a fast turn and a soft stop.
+    if (t < .12) return -.12 * Math.sin(t / .12 * Math.PI / 2) ** 2;
+    const u = Math.min(1, (t - .12) / .88);
+    return -.12 + (tau + .12) * (1 - (1 - u) ** 4 * (1 + 4 * u));
+  }
   return {
     skyDensity: .48,
     background(star, width, height) {
@@ -51,22 +58,48 @@ function settings(): StarScene {
           [beacon, pearl, gold, pearl][i % 4], size * (.18 + .16 * Math.random()));
       }
       particles = stars.slice();
+      sparks = Array.from({ length: 420 }, (_, i) => {
+        const delay = 145 + Math.random() ** 1.6 * 525;
+        const axis = rotation(delay / 1080) + (i % 8) * tau / 8 - Math.PI / 8;
+        const angle = axis + .52 + scatter() * .85;
+        const speed = size * (1.7 + Math.random() ** 2 * 8);
+        const spark = add(centerX, centerY);
+        spark.image = i % 4 === 0 ? amber : i % 3 ? ice : white;
+        if (i % 23 === 0) highlight(spark, i % 2 ? gold : beacon, 11 + 12 * Math.random());
+        return {
+          delay, life: 360 + Math.random() * 550,
+          x: size * .91 * Math.cos(axis), y: size * .91 * Math.sin(axis),
+          vx: speed * Math.cos(angle), vy: speed * Math.sin(angle), gravity: size * (.3 + Math.random()),
+        };
+      });
+      spinning = true;
     },
     doubleTap() {
       if (performance.now() - start > 1200) start = performance.now();
     },
     animate(now, positions) {
-      const t = reduced.matches ? 1 : Math.min(1, (now - start) / 1200);
-      if (t === 1 && !spinning) return;
-      spinning = t < 1;
-      const angle = tau * t * t * (3 - 2 * t);
+      const elapsed = reduced.matches ? Infinity : Math.max(0, now - start);
+      if (!spinning && elapsed >= 1600) return;
+      spinning = elapsed < 1600;
+      const angle = rotation(elapsed / 1080);
       const cos = Math.cos(angle), sin = Math.sin(angle);
       particles.forEach((star, i) => {
         const x = star.x - centerX, y = star.y - centerY;
-        const age = Math.max(0, (t - star.depth * .35) / (1 - star.depth * .35));
-        const burst = i % 5 === 0 ? 1 + (1 + star.depth * 2) * Math.sin(age * Math.PI) ** 2 : 1;
-        positions[2*i] = star.dx + burst * (x*cos - y*sin) - x;
-        positions[2*i+1] = star.dy + burst * (x*sin + y*cos) - y;
+        positions[4*i] = star.dx + x*cos - y*sin - x;
+        positions[4*i+1] = star.dy + x*sin + y*cos - y;
+      });
+      sparks.forEach((spark, i) => {
+        const base = (particles.length + i) * 4;
+        const age = elapsed - spark.delay;
+        if (age <= 0 || age >= spark.life) {
+          positions[base + 3] = 0;
+          return;
+        }
+        const t = age / 1000;
+        const distance = (1 - Math.exp(-3.1 * t)) / 3.1;
+        positions[base] = spark.x + spark.vx * distance;
+        positions[base + 1] = spark.y + spark.vy * distance + spark.gravity * t*t;
+        positions[base + 3] = Math.min(1, age / 28) * (1 - (age / spark.life) ** 2);
       });
     },
   };
@@ -104,7 +137,7 @@ function stats(canvas: HTMLCanvasElement) {
   const green = sprite("#86ffd0", "#29bf92", 0, .06, "#a4ffcf");
   const orange = sprite("#ffb569", "#e77428", 0, .06, "#ffcb81");
   let index = 0, start = -Infinity, height = 0;
-  let lines: { star: Star; u: number; key: "views" | "bots"; from: number; to: number }[] = [];
+  let lines: { star: Star; u: number; key: "views" | "bots"; from: number; to: number; delay: number }[] = [];
   function series() {
     const points = periods[index]?.points || [];
     const peak = Math.max(1, ...points.flatMap(p => [p.views, p.bots]));
@@ -115,9 +148,9 @@ function stats(canvas: HTMLCanvasElement) {
       return (left + (right - left) * (at % 1)) / peak;
     };
   }
-  function progress(now: number) {
-    const t = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - start) / 780));
-    return t * t * (3 - 2 * t);
+  function progress(now: number, delay: number) {
+    const t = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - start - delay) / 650));
+    return t*t*t * (10 + t * (6*t - 15));
   }
   const sky = startStars(canvas, {
     sprites: [green, orange],
@@ -135,35 +168,43 @@ function stats(canvas: HTMLCanvasElement) {
           star.image = key === "views" ? green : orange;
           star.radius *= .8 + Math.random() * .7;
           if (Math.random() < .012) highlight(star, key === "views" ? pearl : gold, 10 + Math.random() * 14);
-          lines.push({ star, u, key, from: v, to: v });
+          const delay = 230 * u + (key === "bots" ? 65 : 0) + star.depth * 45;
+          lines.push({ star, u, key, from: v, to: v, delay });
         }
       }
     },
     animate(now, positions) {
-      const t = progress(now);
-      lines.forEach(({ star, from, to }, i) => {
-        positions[2*i+1] = star.dy - height * .48 * (from + (to - from) * t);
+      lines.forEach(({ star, from, to, delay }, i) => {
+        const t = progress(now, delay);
+        const lift = 4 * t * (1 - t);
+        positions[4*i] = star.dx + lift * Math.cos(star.phase) * 6;
+        positions[4*i+1] = star.dy - height * .48 * (from + (to - from) * t) + lift * Math.sin(star.phase) * 9;
       });
     },
   });
   const buttons = document.querySelectorAll<HTMLButtonElement>("#traffic-range-options button");
   buttons.forEach((button, i) => button.addEventListener("click", () => {
     const now = performance.now();
-    const t = progress(now);
+    if (i === index) return;
     index = i;
     const value = series();
     for (const line of lines) {
-      line.from += (line.to - line.from) * t;
+      line.from += (line.to - line.from) * progress(now, line.delay);
       line.to = value(line.u, line.key);
     }
     start = now;
-    sky.refresh();
+    sky.refresh(1000);
   }));
   canvas.onclick = () => buttons[(index + 1) % buttons.length]?.click();
 }
 
 function audit(canvas: HTMLCanvasElement) {
-  let offset = 0, spacing = 0, halfWidth = 0;
+  let from = 0, target = 0, start = -Infinity;
+  function position(now: number) {
+    const t = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - start) / 480));
+    return from + (target - from) * (1 - (1 - t) ** 3 * (1 + 3*t));
+  }
+  let spacing = 0;
   let rows: { star: Star; origin: number }[] = [];
   const sky = startStars(canvas, {
     skyDensity: .38,
@@ -174,50 +215,43 @@ function audit(canvas: HTMLCanvasElement) {
     layout(_, w, h, add) {
       const size = Math.min(w * .27, h * .225);
       spacing = size * .5;
-      halfWidth = size * 1.42;
       rows = [];
       for (let i = -2; i <= 2; i++) {
         const y = h * .41 + i * spacing;
+        const length = [.9, .7, 1, .83, .78][i+2];
         for (let j = 0; j < size * 3; j++) {
           const bottom = j % 3 === 0;
           const star = j < size * .65
             ? add(w/2 - size * 1.19 + scatter() * size * .19, y + scatter() * size * .19)
-            : add(w/2 + size * (-.86 + Math.random() * (bottom ? 1.34 : 2.2)), y + size * ((bottom ? .08 : -.07) + scatter() * .055));
+            : add(w/2 + size * (-.86 + Math.random() * (bottom ? 1.34 : 2.2 * length)), y + size * ((bottom ? .08 : -.07) + scatter() * .055));
           if (j === 0) highlight(star, i % 2 ? gold : beacon, size * .23);
           rows.push({ star, origin: i * spacing });
         }
       }
     },
-    animate(_, positions) {
+    animate(now, positions) {
+      const offset = position(now) * spacing;
       const loop = spacing * 5;
       rows.forEach(({ star, origin }, i) => {
         const y = origin - offset;
-        positions[2*i+1] = star.dy - offset - Math.round(y / loop) * loop;
+        const wrapped = y - Math.round(y / loop) * loop;
+        positions[4*i+1] = star.dy + wrapped - origin;
+        positions[4*i+3] = Math.max(0, Math.min(1, (2.5 - Math.abs(wrapped / spacing)) * 1.5));
       });
     },
   });
-  const overList = (x: number) => Math.abs(x - canvas.clientWidth/2) < halfWidth;
-  function scroll(delta: number) {
-    offset = (offset + delta) % (5 * spacing);
-    sky.refresh();
+  function step(direction: number) {
+    const now = performance.now();
+    from = position(now);
+    target += direction;
+    start = now;
+    sky.refresh(500);
   }
-  canvas.addEventListener("wheel", e => {
-    if (!overList(e.offsetX) || e.ctrlKey) return;
-    e.preventDefault();
-    scroll(e.deltaY);
-  }, { passive: false });
-  let y = 0;
-  canvas.onpointerdown = e => {
-    y = e.clientY;
-    if (e.pointerType === "touch" && overList(e.offsetX)) {
-      canvas.style.touchAction = "pinch-zoom";
-      setTimeout(() => { canvas.style.touchAction = ""; }, 600);
-    }
-  };
-  canvas.onpointermove = e => {
-    if (!e.buttons || !overList(e.offsetX)) return;
-    scroll(y - e.clientY);
-    y = e.clientY;
+  canvas.onclick = event => step(event.offsetY < canvas.clientHeight * .41 ? -1 : 1);
+  canvas.onkeydown = event => {
+    if (!["ArrowUp", "ArrowDown", "Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    step(event.key === "ArrowUp" ? -1 : 1);
   };
 }
 

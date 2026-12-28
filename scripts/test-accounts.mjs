@@ -192,8 +192,10 @@ export async function run(origin, db) {
   await db.exec("UPDATE login_attempts SET expires_at = now() - interval '1 second'");
   await login("Alice");
   const history = await (await request("/dashboard/?tab=audit&q=%40Alice+%23draft_edit", 200)).text();
-  assert.match(history, /Revised draft/);
-  assert.doesNotMatch(history, /@Bob ·/);
+  const diff = parse(history);
+  assert.ok(diff.querySelectorAll('[data-mark="+"] code').some(line => line.text === "Revised draft"));
+  assert.ok(diff.querySelectorAll('[data-mark="-"] code').some(line => line.text === "Private @photo"));
+  assert.doesNotMatch(history, /@Bob/);
   const event = (await db.query("SELECT id::text FROM audit_log WHERE action = 'draft_creation' ORDER BY audit_log.id DESC LIMIT 1")).rows[0].id;
   await request("/api/audit", 403, alice, { event, action: "delete" });
   await request("/api/audit", 200, "", { event, action: "delete" });
@@ -212,6 +214,9 @@ export async function run(origin, db) {
   await request(accounts, 403, session, { action: "login", id });
   await request(accounts, 404, session, reset);
   await request(accounts, 200, session, { action: "create", username: "Temp", password, permissions: [] });
+  const managerGrid = await (await request("/dashboard/?tab=users", 200, session)).text();
+  assert.ok(!managerGrid.includes(password));
+  assert.equal((await (await request(reveal, 200, session, { username: "Temp" })).json()).password, password);
   await request(accounts, 200, session, { action: "delete", id: "Temp" });
   const removed = (await db.query("SELECT event::text FROM removed_accounts")).rows[0];
   await db.exec("UPDATE accounts SET permissions = ARRAY['user_management','audit_log']");
