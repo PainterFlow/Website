@@ -16,11 +16,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const data = await request.json().catch(() => null);
   const username = data?.username ?? user.username;
   if (typeof username !== "string" || !/^[A-Za-z0-9_]{1,32}$/.test(username)) return deny();
-  const [account] = await db()`SELECT salt, issued_password FROM accounts WHERE username = ${username}
+  const [account] = await db()`SELECT id::text AS id, salt, issued_password FROM accounts WHERE username = ${username}
     AND (id = ${user.id} OR ${can(user, "user_management")})`;
   if (!account) return deny();
   const password = issuedPassword(account.issued_password, account.salt);
   if (!password) return new Response(null, { status: 404, headers: privateHeaders });
-  await audit(db(), user, "password_view", { username });
+  if (account.id !== user.id) await audit(db(), user, "password_view", { username });
   return Response.json({ password }, { headers: privateHeaders });
 };
