@@ -6,8 +6,8 @@ layout(location=1) in vec4 motion; // burst velocity, phase, depth
 layout(location=2) in vec2 light; // brightness, reveal delay
 layout(location=3) in vec4 displacement;
 uniform vec2 viewport;
-uniform float time, reveal, progress;
-out vec3 uv;
+uniform float time, reveal, progress, pixelRatio;
+flat out float layer;
 out float opacity;
 
 void main() {
@@ -17,10 +17,9 @@ void main() {
   vec2 center = shape.xy + displacement.xy
     + (2. + depth * 5.) * vec2(cos(wave), sin(wave))
     + travel * travel * 1.7 * motion.xy;
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vec2 pixel = center + (corner * 2. - 1.) * shape.z;
-  gl_Position = vec4((pixel / viewport * 2. - 1.) * vec2(1., -1.), 0., 1.);
-  uv = vec3(corner, shape.w);
+  gl_Position = vec4((center / viewport * 2. - 1.) * vec2(1., -1.), 0., 1.);
+  gl_PointSize = shape.z * 2. * pixelRatio;
+  layer = shape.w;
   opacity = light.x * clamp((reveal - light.y) * 4., 0., 1.)
     * (0.91 + 0.09 * sin(time * 1.7 + motion.z))
     * min(1., (1. - progress) * 4.) * displacement.w;
@@ -29,11 +28,11 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 uniform highp sampler2DArray sprites;
-in vec3 uv;
+flat in float layer;
 in float opacity;
 out vec4 color;
 void main() {
-  color = texture(sprites, uv, -1.0) * opacity;
+  color = texture(sprites, vec3(gl_PointCoord, layer), -1.0) * opacity;
 }`;
 
 function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displacementComponents: number) {
@@ -51,6 +50,7 @@ function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displace
   }
   gl.useProgram(program);
   const viewport = gl.getUniformLocation(program, "viewport");
+  const pixelRatio = gl.getUniformLocation(program, "pixelRatio");
   const time = gl.getUniformLocation(program, "time");
   const reveal = gl.getUniformLocation(program, "reveal");
   const progress = gl.getUniformLocation(program, "progress");
@@ -73,7 +73,6 @@ function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displace
   function attribute(index: number, components: number, stride: number, offset: number) {
     gl.enableVertexAttribArray(index);
     gl.vertexAttribPointer(index, components, gl.FLOAT, false, stride * 4, offset * 4);
-    gl.vertexAttribDivisor(index, 1);
   }
   const fixed = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, fixed);
@@ -88,6 +87,7 @@ function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displace
     resize(stars: Star[], width: number, height: number) {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.uniform2f(viewport, width, height);
+      gl.uniform1f(pixelRatio, gl.drawingBufferWidth / width);
       const data = new Float32Array(stars.length * 10);
       stars.forEach((s, i) => data.set([
         s.x, s.y, s.radius, images.indexOf(s.image), s.vx, s.vy, s.phase, s.depth,
@@ -105,7 +105,8 @@ function webGL(gl: WebGL2RenderingContext, images: HTMLCanvasElement[], displace
       gl.uniform1f(time, seconds);
       gl.uniform1f(reveal, light);
       gl.uniform1f(progress, burst);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, positions.length / displacementComponents);
+      // One vertex per sprite avoids thousands of tiny quad instances on software GPUs.
+      gl.drawArrays(gl.POINTS, 0, positions.length / displacementComponents);
     },
   };
 }
@@ -145,7 +146,7 @@ function canvas2D(canvas: HTMLCanvasElement, displacementComponents: number) {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, images: HTMLCanvasElement[], displacementComponents = 2) {
-  const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
+  const gl = canvas.getContext("webgl2", { antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
   if (!gl) return canvas2D(canvas, displacementComponents);
   return webGL(gl, images, displacementComponents);
 }

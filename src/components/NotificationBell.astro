@@ -8,6 +8,6 @@ const label = setting === "alerts" ? "Unfamiliar admin sign-ins and rate limits"
   <Button disabled variant="quiet" iconOnly aria-label={label}><BellIcon /></Button>
 </span>
 <style>
-  span { display: inline-flex; cursor: not-allowed; }
+  span { pointer-events: auto; display: inline-flex; cursor: not-allowed; }
   span :global(button) { opacity: .4; pointer-events: none; }
 </style>
