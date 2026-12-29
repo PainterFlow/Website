@@ -11,11 +11,11 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
     <label for="address">Email address</label>
     <div class="text-field account-field">
       <input type="email" id="address" value={security?.email} autocomplete="email" placeholder="you@example.com" required maxlength="254" />
-      <span data-verified hidden={!security} role="img" aria-label="Verified email" title="Verified email">✓</span>
+      <span data-verified hidden={!security} role="img" aria-label="Verified email" title="Verified email"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
       <Button hidden={!!security} type="submit" variant="quiet">Send link</Button>
     </div>
   </form>
-  {security && <p>Registered passkeys · <span data-count>{security.keys}</span>.</p>}
+  {security && <p>Registered passkeys · <span data-count>{security.keys}</span></p>}
   <Button id="register" disabled={!security}>Add passkey</Button>
   <p role="status"></p>
 </div>
@@ -68,6 +68,7 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   .text-field :global(button) { flex: none; min-height: 2rem; padding: 0 .65rem; border-radius: .45rem; color: #eee; font-weight: 600; }
   p { margin: 0; color: #bcbcbc; line-height: 1.5; overflow-wrap: anywhere; }
   #email :global([hidden]) { display: none; }
+  [data-verified] svg { display: block; }
   [data-verified] { color: #83dba0; padding: 0 .65rem; }
   p:empty { display: none; }
   [role=status] { color: #eee; }

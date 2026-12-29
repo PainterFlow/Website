@@ -198,8 +198,8 @@ export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>
     if (data.action === "preview") {
       await audit(sql, user, "post_preview", { slug: data.slug });
       return reply({
-        html: await linkMentions(html, request),
-        summary: await linkMentions(renderSummary(data.summary), request),
+        html: await linkMentions(html, request, cookies),
+        summary: await linkMentions(renderSummary(data.summary), request, cookies),
       });
     }
     const requestedSlug = slugForTitle(displayText(data.title));

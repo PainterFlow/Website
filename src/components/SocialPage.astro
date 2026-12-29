@@ -21,7 +21,7 @@ const socialsPreview = preview(username);
     <section>
       <h2>{frontmatter.title}<Avatar src={frontmatter.icon} inline /></h2>
       <MarkdownArticle alignment={frontmatter.alignment}>
-        <Fragment set:html={Astro.isPrerendered ? bio : await linkMentions(bio, Astro.request)} />
+        <Fragment set:html={Astro.isPrerendered ? bio : await linkMentions(bio, Astro.request, Astro.cookies)} />
       </MarkdownArticle>
       {profiles.length > 0 && <ul>
         {profiles.map(({ name, handle, url, path, color, favicon }, index) => (

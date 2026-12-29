@@ -11,9 +11,9 @@ export async function audit(sql: Sql | TransactionSql, user: User, action: strin
   return event.id;
 }
 
-export async function notify(account: string, message: string) {
-  await db()`INSERT INTO notifications (recipient, message) VALUES (${account}, ${message})`;
-  const [prefs] = await db()`SELECT notifications FROM preferences WHERE account = ${account}`;
+export async function notify(account: string, message: string, sql: Sql | TransactionSql = db()) {
+  await sql`INSERT INTO notifications (recipient, message) VALUES (${account}, ${message})`;
+  const [prefs] = await sql`SELECT notifications FROM preferences WHERE account = ${account}`;
   if (prefs?.notifications) push([account]);
 }
 

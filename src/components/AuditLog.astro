@@ -22,7 +22,7 @@ const rows = await sql`SELECT id, actor, action, ${visible} AS details, created_
 const format = (value: unknown): string => Array.isArray(value) ? value.join(", ") || "None"
   : value && typeof value === "object" ? Object.entries(value).map(([k,v]) => k + " · " + format(v)).join("\n")
   : typeof value === "boolean" ? value ? "Yes" : "No" : String(value);
-const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" + n;
+const href = (n: number) => "?q=" + encodeURIComponent(q) + "&page=" + n;
 ---
 <section id="audit-log">
   <p>Filter by <code>@username</code> or <code>#post_creation</code>.</p>
@@ -66,7 +66,7 @@ const href = (n: number) => "?tab=audit&q=" + encodeURIComponent(q) + "&page=" +
   const search = document.querySelector<HTMLInputElement>("#audit-search");
   search?.form?.addEventListener("submit", e => {
     e.preventDefault();
-    location.search = "?tab=audit&q=" + encodeURIComponent(search.value);
+    location.search = "?q=" + encodeURIComponent(search.value);
   });
   for (const button of document.querySelectorAll<HTMLButtonElement>("#audit-log [data-action]")) {
     button.onclick = async () => {

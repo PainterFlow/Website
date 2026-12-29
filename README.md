@@ -18,7 +18,7 @@ If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
 ## Email and passkeys
 
-The preview branch build applies migrations 013 through 016. Other environments need `db/015-passkeys.sql` and `db/016-email-links.sql` once after migration 014.
+The preview branch build applies migrations 013 through 017. Other environments need `db/015-passkeys.sql`, `db/016-email-links.sql` and `db/017-notification-actions.sql` once after migration 014.
 Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
 Each hostname has its own passkeys.
 

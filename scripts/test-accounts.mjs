@@ -43,9 +43,11 @@ export async function run(origin, db) {
   assert.ok(!(await profiles()).includes("testificate"));
   await request(profile, 404, "guest=1");
   await request(profile, 200, testificate);
+  assert.ok((await (await request("/api/profiles", 200, testificate)).json()).includes("testificate"));
+  assert.equal((await (await request("/api/session", 200, testificate)).json()).profile, profile);
   await request("/api/settings", 200, testificate, { setting: "private", value: false });
-  await request("/dashboard/?tab=audit", 403, testificate);
-  await request("/dashboard/?tab=stats", 200);
+  await request("/dashboard/logs", 403, testificate);
+  await request("/dashboard/stats", 200);
   await request("/socials/", 200, "guest=1");
   const ownerHtml = await (await request("/painterflow11/", 200, "guest=1")).text();
   for (const folder of ["skins", "capes", "ears"]) {
@@ -61,17 +63,17 @@ export async function run(origin, db) {
   await request(reveal, 403, alice, { username: "Bob" });
   assert.equal((await (await request(reveal, 200, alice, {})).json()).password, password);
   assert.equal((await (await request(reveal, 200, "", { username: "Bob" })).json()).password, password);
-  const grid = await (await request("/dashboard/?tab=users", 200)).text();
+  const grid = await (await request("/dashboard/users", 200)).text();
   assert.match(grid, /data-name="Alice"/);
   assert.match(grid, /No socials page/);
   const id = "Bob";
   const grant = { action: "update", id, permissions: ["post_management"] };
   await request(accounts, 403, alice, grant);
   await request(accounts, 400, "", { ...grant, permissions: ["admin"] });
-  await request("/dashboard/?tab=stats", 403, bob);
+  await request("/dashboard/stats", 403, bob);
   await request(accounts, 200, "", { ...grant, permissions: ["dashboard", "post_creation"] });
   await db.exec("UPDATE editor_sessions SET device = 'Owner device' WHERE github_id = 1");
-  const dashboard = await (await request("/dashboard/", 200, bob)).text();
+  const dashboard = await (await request("/dashboard/settings", 200, bob)).text();
   assert.match(dashboard, /@Bob/);
   assert.doesNotMatch(dashboard, /Owner device|data-name="Alice"|id="account-dialog"/);
   const post = { action: "save", title: "Test", body: "Private @photo", summary: "", privat: true };
@@ -196,7 +198,7 @@ export async function run(origin, db) {
   await login("Alice", 429);
   await db.exec("UPDATE login_attempts SET expires_at = now() - interval '1 second'");
   await login("Alice");
-  const history = await (await request("/dashboard/?tab=audit&q=%40Alice+%23draft_edit", 200)).text();
+  const history = await (await request("/dashboard/logs?q=%40Alice+%23draft_edit", 200)).text();
   const diff = parse(history);
   assert.ok(diff.querySelectorAll('[data-mark="+"] code').some(line => line.text === "Revised draft"));
   assert.ok(diff.querySelectorAll('[data-mark="-"] code').some(line => line.text === "Private @photo"));
@@ -210,16 +212,16 @@ export async function run(origin, db) {
   await request(accounts, 404, "", { action: "login", id: "1" });
   await request(accounts, 404, "", { action: "login", id });
   await request(accounts, 403, "guest=1", switchUser);
-  assert.match(await (await request("/dashboard/?tab=users", 200)).text(), /id="login-user"/);
+  assert.match(await (await request("/dashboard/users", 200)).text(), /id="login-user"/);
   const switched = await request(accounts, 200, "", switchUser);
   const session = switched.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
   assert.equal((await (await request("/api/session", 200)).json()).signedIn, false);
   await db.query("UPDATE accounts SET permissions = ARRAY['user_management'] WHERE id = $1", [aliceId]);
-  assert.doesNotMatch(await (await request("/dashboard/?tab=users", 200, session)).text(), /id="login-user"/);
+  assert.doesNotMatch(await (await request("/dashboard/users", 200, session)).text(), /id="login-user"/);
   await request(accounts, 403, session, { action: "login", id });
   await request(accounts, 404, session, reset);
   await request(accounts, 200, session, { action: "create", username: "Temp", password, permissions: [] });
-  const managerGrid = await (await request("/dashboard/?tab=users", 200, session)).text();
+  const managerGrid = await (await request("/dashboard/users", 200, session)).text();
   assert.ok(!managerGrid.includes(password));
   assert.equal((await (await request(reveal, 200, session, { username: "Temp" })).json()).password, password);
   await request(accounts, 200, session, { action: "delete", id: "Temp" });
@@ -230,6 +232,11 @@ export async function run(origin, db) {
   const actor = await login("Temp");
   await request("/api/settings", 403, actor, { setting: "alerts", value: true });
   await request("/api/settings", 200, actor, { request: "username" });
+  await request("/api/settings", 200, actor, { request: "password" });
+  const inbox = await (await request("/dashboard/settings", 200, session)).text();
+  assert.match(inbox, /Change username/);
+  assert.match(inbox, /Change password/);
+  assert.doesNotMatch(await (await request("/dashboard/settings", 200, actor)).text(), /change=password/);
   const temp = (await db.query("SELECT id FROM accounts WHERE username = 'Temp'")).rows[0];
   const transport = nodemailer.createTransport;
   process.env.ICLOUD_APP_PASSWORD = "test-only";
@@ -254,11 +261,12 @@ export async function run(origin, db) {
     await request("/api/email", 200, actor, { token });
     await request("/api/email", 400, actor, { token });
     await request("/api/email", 200, actor, { email: "change@example.com" });
-    const settings = await (await request("/dashboard/", 200, actor)).text();
+    const settings = await (await request("/dashboard/settings", 200, actor)).text();
     assert.match(settings, /value="temp@example.com"/);
     await request("/api/email", 200, actor, { token: message.text.split("#verify/")[1].slice(0, 43) });
-    assert.match(await (await request("/dashboard/?tab=users", 200, session)).text(), /data-email="change@example.com"/);
-    const logs = async q => (await request("/dashboard/?tab=audit&q=" + q, 200, actor)).text();
+    assert.match(await (await request("/dashboard/users", 200, session)).text(), /data-email="change@example.com"/);
+    assert.match(await (await request("/dashboard/settings", 200, actor)).text(), /Your email address has changed/);
+    const logs = async q => (await request("/dashboard/logs?q=" + q, 200, actor)).text();
     await db.exec("UPDATE accounts SET permissions = ARRAY['audit_log'] WHERE username = 'Temp'");
     for (const action of ["email_verified", "email_changed"]) {
       const masked = await logs("%23" + action);
@@ -267,7 +275,7 @@ export async function run(origin, db) {
     }
     assert.match(await logs("change%40example.com"), /No events found/);
     await db.exec("UPDATE accounts SET permissions = ARRAY[]::text[] WHERE username = 'Temp'");
-    assert.match(await (await request("/dashboard/?tab=audit&q=%23email_changed", 200, session)).text(), /change@example.com/);
+    assert.match(await (await request("/dashboard/logs?q=%23email_changed", 200, session)).text(), /change@example.com/);
   } finally {
     nodemailer.createTransport = transport;
   }
@@ -277,7 +285,7 @@ export async function run(origin, db) {
   const bucket = createHash("sha256").update("account:user:" + temp.id).digest("hex");
   await db.query("UPDATE request_limits SET hits = 25, minute = minute + 1 WHERE bucket = $1", [bucket]);
   await request("/api/settings", 429, actor, { request: "password" });
-  assert.match(await (await request("/dashboard/", 200, session)).text(), /@Temp hit the account rate limit/);
+  assert.match(await (await request("/dashboard/settings", 200, session)).text(), /@Temp hit the account rate limit/);
   const token = createHash("sha256").update(crypto.randomUUID()).digest("base64url");
   const digest = createHash("sha256").update(token).digest("base64url");
   await db.query("INSERT INTO backup_downloads(account, token_hash, expires_at) VALUES ($1, $2, now())", [temp.id, digest]);
@@ -292,7 +300,13 @@ export async function run(origin, db) {
   const recovery = { action: "backup", code: codes[0] };
   const recovered = await request("/api/passkeys", 200, "guest=1", recovery);
   const recoveredCookie = recovered.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
-  assert.match(await (await request("/dashboard/", 200, recoveredCookie)).text(), /@Temp</);
+  assert.match(await (await request("/dashboard/settings", 200, recoveredCookie)).text(), /@Temp</);
   await request("/api/passkeys", 401, "guest=1", recovery);
+  await request(accounts, 200, session, { action: "update", id: "Temp", password: crypto.randomUUID(), permissions: [] });
+  const updatedInbox = await (await request("/dashboard/settings", 200, session)).text();
+  assert.doesNotMatch(updatedInbox, /Change password/);
+  assert.match(updatedInbox, /Change username/);
+  const notices = await db.query("SELECT message FROM notifications WHERE recipient = $1", [temp.id]);
+  assert.ok(notices.rows.some(row => row.message.includes("reset your password")));
   console.log("Account checks passed");
 }

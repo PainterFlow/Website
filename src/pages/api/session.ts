@@ -1,3 +1,4 @@
+import { avatar } from "../../socials";
 import { limited } from "../../server/limit";
 import type { APIRoute } from "astro";
 import { db } from "../../server/db";
@@ -14,7 +15,7 @@ export const GET: APIRoute = async ({ cookies, request }) => {
   const token = cookies.get("editor")?.value;
   const [notice] = !user && token ? await db()`SELECT username FROM rename_notices
     WHERE token_hash = ${hash(token)} AND expires_at > now()` : [];
-  return Response.json({ signedIn: !!user, dashboard: !!user, renamed: notice?.username }, { headers: privateHeaders });
+  return Response.json({ signedIn: !!user, profile: user && avatar(user.username).href, dashboard: !!user, renamed: notice?.username }, { headers: privateHeaders });
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
@@ -34,5 +35,5 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     await audit(db(), user, "session_revoked");
     emit("session.revoked", user.id);
   }
-  return new Response(null, { status: 303, headers: { ...privateHeaders, Location: "/dashboard/" } });
+  return new Response(null, { status: 303, headers: { ...privateHeaders, Location: "/dashboard/settings" } });
 };

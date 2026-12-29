@@ -67,13 +67,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
       const after = { username: data.username ?? target.username, permissions: data.permissions };
       await tx`UPDATE accounts SET ${tx({ ...after, ...secret })} WHERE id = ${target.id}`;
+      if (rename || secret) await tx`UPDATE notifications SET target = NULL WHERE target = ${target.id}
+        AND ((request_kind = 'username' AND ${!!rename}) OR (request_kind = 'password' AND ${!!secret}))`;
+      await notify(target.id, "@" + user.username + (secret ? " reset your password." : " updated your account."), tx);
       await audit(tx, user, "account_update", { before: { username: target.username, permissions: target.permissions }, after, passwordChanged: !!secret });
       return { id: target.id, action: rename ? "username.changed" : secret ? "password.reset" : "permissions.updated" };
     });
     if (!result) return reply(404, "Account no longer exists.");
     if (result === "self") return reply(403, "You cannot change your own account.");
     emit(result.action, user.id, result.id);
-    if (data.action === "update") await notify(result.id, "@" + user.username + " updated your account" + (secret ? " and reset your password." : "."));
     return reply(200);
   } catch (error) {
     if ((error as {code?: string}).code === "23505") return reply(409, "Username already taken.");
