@@ -1,21 +1,29 @@
 ---
+import DashboardSky from "./DashboardSky.astro";
+import { dashboardShapes, starShapes } from "../star-shapes";
 import ProjectNotice from "./ProjectNotice.astro";
 import MainNav from "./MainNav.astro";
 
 interface Props {
   links?: { href: string; label: string }[];
   title: string;
-  shape: "question" | "dynamic island" | "bird" | "eleven" | "circle" | "horizon" | "twitter bird" | "raining stars" | "blob face" | "anytype" | "vsq" | "red blobface";
+  shape: typeof starShapes[number];
   flag?: "outdated" | "private";
 }
 
 const { title, shape: name, flag } = Astro.props;
 const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "horizon" : name;
+const dashboard = dashboardShapes.find(tab => tab === shape);
 ---
 
 <header class:list={{ posts: shape === "bird", flagged: flag }}>
   {flag && <ProjectNotice {flag} banner />}
-  <div class="sky" class:list={{ horizon: shape === "horizon" }}><slot name="sky"><canvas data-shape={shape} data-flag={flag} aria-hidden="true"></canvas></slot></div>
+  <div class="sky" class:list={{ horizon: shape === "horizon" }}>
+    <slot name="sky">
+      {dashboard ? <DashboardSky tab={dashboard} /> :
+        <canvas data-shape={shape} data-flag={flag} data-missing={shape === "404" ? "true" : undefined} aria-hidden="true"></canvas>}
+    </slot>
+  </div>
   <div class="heading">
     <h1>{title}</h1>
     <MainNav links={Astro.props.links}>
@@ -26,10 +34,14 @@ const shape = name === "twitter bird" ? "bird" : name === "raining stars" ? "hor
 </header>
 
 <script>
-  import { questionPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
+  import { missingPoints, miziusPoints, questionPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-shape]")) {
-    if (canvas.dataset.shape === "dynamic island") {
+    if (canvas.dataset.shape === "mizius") {
+      miziusPoints().then(points => startStars(canvas, points), () => startStars(canvas, "circle"));
+    } else if (canvas.dataset.shape === "404") {
+      startStars(canvas, missingPoints());
+    } else if (canvas.dataset.shape === "dynamic island") {
       startStars(canvas, "dynamic island");
     } else if (canvas.dataset.shape === "question") {
       startStars(canvas, questionPoints());
