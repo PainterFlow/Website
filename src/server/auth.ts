@@ -14,7 +14,7 @@ export const allowed = (id: string) => /^\d+$/.test(id) &&
 
 export const permissions = ["dashboard", "post_creation", "post_management", "user_management", "audit_log"] as const;
 type Permission = typeof permissions[number];
-export type User = { id: string; username: string; permissions: Permission[]; admin: boolean };
+export type User = { id: string; username: string; permissions: Permission[]; switched?: boolean; admin: boolean };
 export const owner = "PainterFlow11";
 export const can = (user: User | undefined, permission: Permission) =>
   !!user && (user.admin || user.permissions.includes(permission) ||
@@ -26,12 +26,45 @@ export const writer = (user?: User) => can(user, "post_creation");
 export async function editor(cookies: AstroCookies): Promise<User | undefined> {
   const token = cookies.get("editor")?.value;
   if (!token) return;
-  const [session] = await db()`SELECT github_id::text AS id, username, permissions
+  const [session] = await db()`SELECT github_id::text AS id, username, permissions, switched_from IS NOT NULL AS switched
     FROM editor_sessions LEFT JOIN accounts ON id = github_id
     WHERE token_hash = ${hash(token)} AND expires_at > now()`;
   if (!session) return;
   if (allowed(session.id)) return { id: session.id, username: owner, permissions: [], admin: true };
-  if (session.username) return { id: session.id, username: session.username, permissions: session.permissions, admin: false };
+  if (session.username) return { id: session.id, username: session.username, permissions: session.permissions, switched: session.switched, admin: false };
+}
+
+// Consume the old session and rotate both credentials atomically. No client-supplied
+// account ID is accepted on return, and neither exchange extends the original expiry.
+export async function exchangeSession(cookies: AstroCookies, target?: { id: string; username: string }) {
+  const current = cookies.get("editor")?.value;
+  const proof = target ? nonce() : cookies.get("switch-proof")?.value;
+  if (!current || !proof) return false;
+  const token = nonce();
+  const sql = db();
+  const exchanged = await sql.begin(async tx => {
+    if (target) {
+      const [account] = await tx`SELECT id FROM accounts WHERE id = ${target.id}
+        AND username = ${target.username} FOR SHARE`;
+      if (!account) return false;
+    }
+    const [session] = await tx`SELECT github_id::text AS id, switched_from::text AS owner,
+      return_hash FROM editor_sessions WHERE token_hash = ${hash(current)} AND expires_at > now() FOR UPDATE`;
+    if (!session) return false;
+    if (target ? !allowed(session.id) || session.owner
+        : !session.owner || !allowed(session.owner) || session.return_hash !== hash(proof)) return false;
+    await tx`WITH previous AS (DELETE FROM editor_sessions WHERE token_hash = ${hash(current)}
+        RETURNING expires_at, ip, location, device)
+      INSERT INTO editor_sessions (token_hash, github_id, expires_at, ip, location, device, switched_from, return_hash)
+      SELECT ${hash(token)}, ${target?.id ?? session.owner}, expires_at, ip, location, device,
+        ${target ? session.id : null}, ${target ? hash(proof) : null} FROM previous`;
+    return true;
+  });
+  if (!exchanged) return false;
+  cookies.set("editor", token, { ...cookie, maxAge: 43200 });
+  if (target) cookies.set("switch-proof", proof, { ...cookie, sameSite: "strict", path: "/api/switch-back", maxAge: 43200 });
+  else cookies.delete("switch-proof", { path: "/api/switch-back" });
+  return true;
 }
 
 export function destination(path: string) {

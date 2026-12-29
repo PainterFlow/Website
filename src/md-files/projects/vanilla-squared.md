@@ -17,3 +17,4 @@ You can find the mod and its requirements on [GitHub](https://github.com/Vanilla
 ---
 
 -# Special thanks to @the_jan_craft for his big contributions to the project.
+

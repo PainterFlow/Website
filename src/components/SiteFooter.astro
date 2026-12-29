@@ -41,16 +41,16 @@ const { home = false, post = false } = Astro.props;
     async function checkSession() {
       const response = await fetch("/api/session").catch(() => null);
       if (!response?.ok) return;
-      const { signedIn, profile, dashboard: showDashboard, renamed } = await response.json();
+      const { signedIn, switched, profile, dashboard: showDashboard, renamed } = await response.json();
       if (renamed && !form.dataset.notified && location.pathname !== "/login/") {
         form.dataset.notified = "1";
         if (confirm("Your username changed to @" + renamed + ". Sign in again?")) location.assign("/login/");
       }
       dashboard.hidden = !showDashboard;
       form.closest("footer")!.querySelector<HTMLAnchorElement>("[data-socials]")!.href = profile || "/socials/";
-      form.action = signedIn ? "/api/github" : "/login/";
+      form.action = switched ? "/api/switch-back" : signedIn ? "/api/github" : "/login/";
       form.method = signedIn ? "post" : "get";
-      button.textContent = signedIn ? "Sign out" : "Sign in";
+      button.textContent = switched ? "Switch Back" : signedIn ? "Sign out" : "Sign in";
     }
     updateSession();
     window.addEventListener("pageshow", event => {

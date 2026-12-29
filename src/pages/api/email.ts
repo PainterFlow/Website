@@ -34,13 +34,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (!pending) return false;
       const [created] = await tx`INSERT INTO account_security(account, email) VALUES (${user.id}, ${pending.email})
         ON CONFLICT DO NOTHING RETURNING account`;
+      let previous = null;
       if (!created) {
+        const [current] = await tx`SELECT email FROM account_security WHERE account = ${user.id} FOR UPDATE`;
+        previous = current?.email;
         const [changed] = await tx`UPDATE account_security SET email = ${pending.email}
           WHERE account = ${user.id} AND email <> ${pending.email} RETURNING account`;
         if (!changed) return false;
       }
       if (!created) await notify(user.id, "Your email address has changed.", tx);
-      await audit(tx, user, created ? "email_verified" : "email_changed", { email: pending.email });
+      await audit(tx, user, created ? "email_verified" : "email_changed", { before: { email: previous }, after: { email: pending.email } });
       return true;
     });
     return verified ? reply(200) : reply(400, "Open the latest link in the browser that requested it, or request a new link.");

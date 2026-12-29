@@ -247,7 +247,7 @@ function audit(canvas: HTMLCanvasElement) {
       const offset = position(now) * spacing;
       const loop = spacing * 5;
       rows.forEach(({ star, origin }, i) => {
-        const y = origin - offset;
+        const y = origin + offset;
         const wrapped = y - Math.round(y / loop) * loop;
         positions[4*i+1] = star.dy + wrapped - origin;
         positions[4*i+3] = Math.max(0, Math.min(1, (2.5 - Math.abs(wrapped / spacing)) * 1.5));

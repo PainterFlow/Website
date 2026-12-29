@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
-import { can, editor, origin, owner, permissions, privateHeaders, signIn } from "../../server/auth";
+import { can, editor, origin, owner, permissions, privateHeaders, exchangeSession } from "../../server/auth";
 import { credentials } from "../../server/password";
 import { audit, notify } from "../../server/audit";
 import { db } from "../../server/db";
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     if (!user.admin) return reply(403, "Access denied.");
     const [target] = await sql`SELECT id::text FROM accounts WHERE username = ${data.id}`;
     if (!target) return reply(404, "Account no longer exists.");
-    if (!await signIn(target.id, request, cookies, undefined, data.id)) return reply(409, "Account changed.");
+    if (!await exchangeSession(cookies, { id: target.id, username: data.id })) return reply(409, "Account changed.");
     emit("account.switched", user.id, target.id);
     return reply(200);
   }
@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         await audit(tx, user, "account_creation", { username: data.username, permissions: data.permissions });
         return { id: created.id, action: "account.created" };
       }
-      const [target] = await tx`SELECT id::text, username, permissions FROM accounts WHERE username = ${data.id} FOR UPDATE`;
+      const [target] = await tx`SELECT id::text, username, permissions, salt, issued_password FROM accounts WHERE username = ${data.id} FOR UPDATE`;
       if (!target) return;
       if (target.id === user.id) return "self";
       const rename = data.action === "update" && data.username && data.username !== target.username;
@@ -70,7 +70,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (rename || secret) await tx`UPDATE notifications SET target = NULL WHERE target = ${target.id}
         AND ((request_kind = 'username' AND ${!!rename}) OR (request_kind = 'password' AND ${!!secret}))`;
       await notify(target.id, "@" + user.username + (secret ? " reset your password." : " updated your account."), tx);
-      await audit(tx, user, "account_update", { before: { username: target.username, permissions: target.permissions }, after, passwordChanged: !!secret });
+      const event = await audit(tx, user, "account_update", { before: { username: target.username, permissions: target.permissions }, after, passwordChanged: !!secret });
+      if (event && secret?.issued_password) {
+        await tx`INSERT INTO issued_changes (event, old_salt, old_value, new_salt, new_value)
+          VALUES (${event}, ${target.salt}, ${target.issued_password}, ${secret.salt}, ${secret.issued_password})`;
+      }
       return { id: target.id, action: rename ? "username.changed" : secret ? "password.reset" : "permissions.updated" };
     });
     if (!result) return reply(404, "Account no longer exists.");

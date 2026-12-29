@@ -45,7 +45,7 @@ const sessions = tab !== "settings" ? [] : await sql`SELECT token_hash = ${curre
     encode(sha256(convert_to(token_hash, 'UTF8')), 'hex') AS id,
     to_jsonb(s)->>'ip' AS ip, to_jsonb(s)->>'location' AS location,
     to_jsonb(s)->>'device' AS device, CASE WHEN isfinite(expires_at) THEN expires_at END AS expires
-  FROM editor_sessions s WHERE github_id = ${user.id} AND expires_at > now()
+  FROM editor_sessions s WHERE switched_from IS NULL AND github_id = ${user.id} AND expires_at > now()
   ORDER BY active DESC, expires_at DESC`;
 const devices = sessions.map(row => ({
   id: row.id,

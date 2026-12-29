@@ -128,8 +128,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       id = card?.dataset.id;
       const locked = card?.dataset.locked === "yes";
       const heading = dialog.querySelector("h2")!;
-      heading.tabIndex = -1;
-      heading.autofocus = !!card;
       username.autofocus = !card;
       heading.textContent = card ? "@" + card.dataset.name : "New user";
       if (card?.dataset.profile) {
@@ -162,7 +160,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       // Resolve only the selected account's password before the first dialog paint.
       if (issuedName && !await fillPassword(issuedName)) return;
       dialog.showModal();
-      if (card) heading.focus({ preventScroll: true });
     }
     grid.onclick = event => {
       const card = (event.target as Element).closest<HTMLButtonElement>("[data-id]");
@@ -209,7 +206,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       }
     }
     if (login) login.onclick = () => {
-      if (confirm("Log in as " + dialog.querySelector("h2")!.textContent + "? This ends your admin session.")) save("login");
+      if (confirm("Log in as " + dialog.querySelector("h2")!.textContent + "? Use Switch Back in the footer to return.")) save("login");
     };
     remove.onclick = () => {
       if (confirm("Delete " + dialog.querySelector("h2")!.textContent + " and sign out all their devices? Their posts will remain.")) save("delete");
@@ -224,7 +221,6 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
 </script>
 <style>
   #account-form :global(:is(label, input)) { -webkit-tap-highlight-color: transparent; }
-  #accounts :global(dialog h2:focus) { outline: none; }
   #accounts :global(dialog h2 a) { color: inherit; text-decoration: none; }
   #accounts :global(dialog h2 a:is(:hover, :focus-visible)) { text-decoration: underline; }
   footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
