@@ -1,0 +1,56 @@
+---
+import "../styles/global.css";
+import { privateHeaders } from "../server/auth";
+export const prerender = false;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account · PainterFlow11</title>
+  </head>
+  <body>
+    <main>
+      <strong>✦ PainterFlow11</strong>
+      <h1 role="status">Opening your link…</h1>
+      <noscript>Enable JavaScript and reopen the link in your email.</noscript>
+      <a id="save" hidden>Save backup codes (.txt)</a>
+      <a href="/dashboard/">Go to dashboard →</a>
+    </main>
+    <script>
+      async function redeem() {
+        // Keep secrets out of HTTP URLs and remove them from browser history.
+        const match = /^#(verify|backup)\/([\w-]{43})$/.exec(location.hash);
+        history.replaceState(null, "", location.pathname);
+        if (!match) return "This link is invalid.";
+        const [, purpose, token] = match;
+        const verify = purpose === "verify";
+        const response = await fetch(verify ? "/api/email" : "/api/backup-download", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+        });
+        if (verify) {
+          if (response.status === 401) return "Open the link in the browser where you requested it.";
+          if (!response.ok) return (await response.json()).error;
+          return "Your email is verified.";
+        }
+        if (!response.ok) return "This download link is invalid, expired or already used.";
+        const save = document.querySelector<HTMLAnchorElement>("#save")!;
+        save.href = URL.createObjectURL(await response.blob());
+        save.download = "PainterFlow11-backup-codes.txt";
+        save.hidden = false;
+        save.click();
+        return "Save your backup codes somewhere safe.";
+      }
+      redeem().catch(() => "Couldn’t open this link. Please try again.").then(message => {
+        document.querySelector("h1")!.textContent = message;
+      });
+    </script>
+  </body>
+</html>
+<style>
+  main { max-width: 32rem; margin: 15vh auto; padding: 1.5rem; }
+  strong, a { color: var(--accent); }
+  h1 { margin: 2rem 0; line-height: 1.2; }
+  a:not([hidden]) { display: block; margin-top: 1rem; }
+</style>

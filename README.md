@@ -18,7 +18,7 @@ If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
 ## Email and passkeys
 
-The preview branch build applies migrations 013 through 015. Other environments need `db/015-passkeys.sql` once after migration 014.
+The preview branch build applies migrations 013 through 016. Other environments need `db/015-passkeys.sql` and `db/016-email-links.sql` once after migration 014.
 Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
 Each hostname has its own passkeys.
 
@@ -29,12 +29,14 @@ in the ignored `.env` or deployment's server environment; never expose them in c
 The sender needs outbound STARTTLS access to smtp.mail.me.com on port 587.
 Run `npm run test:emails -- --dry-run` to inspect both templates without sending mail.
 To send samples, set `TEST_EMAIL_RECIPIENT` to an explicit controlled test inbox and
-run `npm run test:emails`. Sample codes never work. Inspect received message headers
+run `npm run test:emails`. Sample links never work. Inspect received message headers
 before enabling mail for other users to verify the private address is not exposed.
 
-Verify an email in dashboard settings before adding a passkey. Verification codes
-expire after ten minutes or five attempts and work only in the requesting session.
-Each registration emails eight new single-use backup codes and invalidates the old set.
+Verify an email in dashboard settings before adding a passkey. Verification links
+work once in the requesting session and expire after ten minutes.
+Each registration invalidates previous codes and emails a one-time download link
+valid for 24 hours. Opening it generates eight single-use codes in a text file.
+Both links require JavaScript. Only hashes are stored in the database.
 If SMTP rejects the message, registration rolls back. The sign-in page accepts one
 backup code without a username or password.
 
