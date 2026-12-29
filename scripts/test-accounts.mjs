@@ -47,7 +47,17 @@ export async function run(origin, db) {
   assert.equal((await (await request("/api/session", 200, testificate)).json()).profile, profile);
   await request("/api/settings", 200, testificate, { setting: "private", value: false });
   await request("/dashboard/logs", 403, testificate);
-  await request("/dashboard/stats", 200);
+  const legacy = await request("/dashboard/?tab=audit&q=change", 302);
+  assert.equal(legacy.headers.get("location"), "/dashboard/logs?q=change");
+  const settingsPage = parse(await (await request("/dashboard/settings", 200)).text());
+  const nav = settingsPage.querySelector('nav[aria-label="Dashboard"]');
+  const links = nav.querySelectorAll("a").map(link => link.getAttribute("href"));
+  assert.deepEqual(links, ["/", "/dashboard/settings", "/dashboard/stats", "/dashboard/users", "/dashboard/logs"]);
+  assert.ok(settingsPage.querySelector('.settings a[href="/painterflow11/"] img.site-avatar.inline'));
+  for (const href of links.slice(1)) {
+    const page = parse(await (await request(href, 200)).text());
+    assert.equal(page.querySelector('nav a[aria-current="page"]').getAttribute("href"), href);
+  }
   await request("/socials/", 200, "guest=1");
   const ownerHtml = await (await request("/painterflow11/", 200, "guest=1")).text();
   for (const folder of ["skins", "capes", "ears"]) {

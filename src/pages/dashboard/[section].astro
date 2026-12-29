@@ -61,7 +61,7 @@ const hits = (bot: boolean) => {
   return row ? Number(row.hits) : null;
 };
 ---
-<SiteLayout title="Dashboard">
+<SiteLayout title={active.label + " · Dashboard"}>
   <StarHeader slot="intro" title={active.label} shape="circle" {links}>
     <DashboardSky slot="sky" tab={tab === "logs" ? "audit" : tab} {history} />
     <Fragment slot="left">
