@@ -15,6 +15,10 @@
   margin-top: 0;
 }
 
+.markdown-article > .md-footer:last-child {
+  margin-block-end: 1em;
+}
+
 .markdown-article a {
   color: var(--accent);
   text-decoration: none;
