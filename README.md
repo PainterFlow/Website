@@ -22,12 +22,15 @@ The preview branch build applies migrations 013 through 015. Other environments 
 Set `SITE_URL` to the exact sign-in origin. Use HTTPS outside localhost.
 Each hostname has its own passkeys.
 
-The iCloud Mail login, sender and sample recipient default to the Contact page address.
-Set `ICLOUD_EMAIL` only to override that default. Set `ICLOUD_APP_PASSWORD` to
-an app-specific password in the ignored `.env` and in the deployment's server
-environment. The sender needs outbound STARTTLS access to smtp.mail.me.com on port 587.
-Run `npm run test:emails -- --dry-run` to inspect both templates, or
-`npm run test:emails` to send samples to the sender's mailbox. Sample codes never work.
+Set `ICLOUD_EMAIL` to the public sender (a regular iCloud Mail alias) and
+`ICLOUD_SMTP_USER` to the private iCloud Mail login. They must be distinct.
+Set `ICLOUD_APP_PASSWORD` to an app-specific password. Keep the login and password
+in the ignored `.env` or deployment's server environment; never expose them in client code.
+The sender needs outbound STARTTLS access to smtp.mail.me.com on port 587.
+Run `npm run test:emails -- --dry-run` to inspect both templates without sending mail.
+To send samples, set `TEST_EMAIL_RECIPIENT` to an explicit controlled test inbox and
+run `npm run test:emails`. Sample codes never work. Inspect received message headers
+before enabling mail for other users to verify the private address is not exposed.
 
 Verify an email in dashboard settings before adding a passkey. Verification codes
 expire after ten minutes or five attempts and work only in the requesting session.

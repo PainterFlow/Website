@@ -233,11 +233,20 @@ export async function run(origin, db) {
   const temp = (await db.query("SELECT id FROM accounts WHERE username = 'Temp'")).rows[0];
   const transport = nodemailer.createTransport;
   process.env.ICLOUD_APP_PASSWORD = "test-only";
-  let message;
-  nodemailer.createTransport = () => ({ sendMail: async mail => { message = mail; } });
+  process.env.ICLOUD_SMTP_USER = "private-login@example.com";
+  process.env.ICLOUD_EMAIL = "public-sender@example.com";
+  let message, config;
+  nodemailer.createTransport = options => {
+    config = options;
+    return { sendMail: async mail => { message = mail; } };
+  };
   try {
     await request("/api/email", 200, actor, { email: "temp@example.com" });
     assert.equal(message.to.address, "temp@example.com");
+    assert.equal(config.auth.user, "private-login@example.com");
+    assert.equal(message.from.address, "public-sender@example.com");
+    assert.deepEqual(message.envelope, { from: "public-sender@example.com", to: "temp@example.com" });
+    assert.ok(!JSON.stringify(message).includes("private-login@example.com"));
     await request("/api/email", 200, actor, { code: message.text.match(/\b\d{8}\b/)[0] });
   } finally {
     nodemailer.createTransport = transport;

@@ -1,7 +1,4 @@
 import nodemailer from "nodemailer";
-import { contactEmail } from "../contact.ts";
-
-export const mailbox = process.env.ICLOUD_EMAIL?.trim() || contactEmail;
 
 function template(title: string, intro: string, lines: string[], footer: string) {
   // All copy is static. Only server-generated digits and hex codes enter the HTML.
@@ -26,10 +23,12 @@ export const backupEmail = (codes: string[]) => template("Your passkey is ready"
   "Choose Use a backup code on the sign-in page if you lose access to your passkey. If you did not add a passkey, contact the site owner immediately.");
 
 export async function sendEmail(to: string, message: ReturnType<typeof template>) {
-  const user = mailbox;
+  const user = process.env.ICLOUD_SMTP_USER?.trim();
+  const from = process.env.ICLOUD_EMAIL?.trim();
   const pass = process.env.ICLOUD_APP_PASSWORD?.trim();
-  if (!user || !pass) {
-    console.error("Missing iCloud mailbox or ICLOUD_APP_PASSWORD");
+  // The authentication address is private and must never be used as the sender.
+  if (!user || !from || !pass || from.toLowerCase() === user.toLowerCase()) {
+    console.error("Missing or invalid separate iCloud login and sender configuration");
     throw new Error("Missing mail configuration");
   }
   const transport = nodemailer.createTransport({
@@ -37,7 +36,7 @@ export async function sendEmail(to: string, message: ReturnType<typeof template>
     auth: { user, pass }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000,
   });
   try {
-    await transport.sendMail({ from: { name: "PainterFlow11", address: user }, to: { name: "", address: to }, ...message });
+    await transport.sendMail({ from: { name: "PainterFlow11", address: from }, envelope: { from, to }, to: { name: "", address: to }, ...message });
   } catch (error) {
     // SMTP response text may include the address. Log only diagnostic codes.
     const { code, responseCode } = error as { code?: string; responseCode?: number };
