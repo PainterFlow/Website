@@ -22,7 +22,12 @@ if (VERCEL_ENV === "preview" && VERCEL_GIT_COMMIT_REF === "preview") {
       if (!keys.ready) await tx.unsafe(security).simple();
       const [downloads] = await tx`SELECT to_regclass('backup_downloads') IS NOT NULL AS ready`;
       if (!downloads.ready) await tx.unsafe(links).simple();
-      await tx.unsafe(actions).simple();
+      const [notificationActions] = await tx`
+        SELECT count(*) = 2 AS ready
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'notifications'
+          AND column_name IN ('target', 'request_kind')`;
+      if (!notificationActions.ready) await tx.unsafe(actions).simple();
       console.log(row.ready ? "Accounts already migrated" : "Applied preview migration 013");
     });
   } finally {
