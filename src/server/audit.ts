@@ -5,7 +5,7 @@ import type { User } from "./auth";
 import { db } from "./db";
 
 export async function audit(sql: Sql | TransactionSql, user: User, action: string, details: object = {}) {
-  if (user.admin) return;
+  if (user.admin && !["email_verified", "email_changed", "passkey_added"].includes(action)) return;
   const [event] = await sql`INSERT INTO audit_log (actor, action, details)
     VALUES (${user.username}, ${action}, ${sql.json(JSON.parse(JSON.stringify(details)))}) RETURNING id`;
   return event.id;

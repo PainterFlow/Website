@@ -32,6 +32,11 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
         if (verify) {
           if (response.status === 401) return "Open the link in the browser where you requested it.";
           if (!response.ok) return (await response.json()).error;
+          if ("BroadcastChannel" in window) {
+            const channel = new BroadcastChannel("email-verified");
+            channel.postMessage("verified");
+            channel.close();
+          }
           return "Your email is verified.";
         }
         if (!response.ok) return "This download link is invalid, expired or already used.";

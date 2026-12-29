@@ -1,3 +1,4 @@
+import { audit } from "../../server/audit";
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { editor, hash, nonce, origin, privateHeaders } from "../../server/auth";
@@ -31,13 +32,19 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         WHERE session_hash = ${session} AND expires_at > now() AND code_hash = ${hash(data.token)}
         RETURNING email`;
       if (!pending) return false;
-      const [saved] = await tx`INSERT INTO account_security(account, email) VALUES (${user.id}, ${pending.email})
+      const [created] = await tx`INSERT INTO account_security(account, email) VALUES (${user.id}, ${pending.email})
         ON CONFLICT DO NOTHING RETURNING account`;
-      return !!saved;
+      if (!created) {
+        const [changed] = await tx`UPDATE account_security SET email = ${pending.email}
+          WHERE account = ${user.id} AND email <> ${pending.email} RETURNING account`;
+        if (!changed) return false;
+      }
+      await audit(tx, user, created ? "email_verified" : "email_changed", { email: pending.email });
+      return true;
     });
     return verified ? reply(200) : reply(400, "Open the latest link in the browser that requested it, or request a new link.");
   }
-  const [existing] = await sql`SELECT 1 FROM account_security WHERE account = ${user.id}`;
+  const [existing] = await sql`SELECT 1 FROM account_security WHERE account = ${user.id} AND email = ${data.email}`;
   if (existing) return reply(409, "Email already verified. Reload settings.");
   const secret = nonce();
   const digest = hash(secret);

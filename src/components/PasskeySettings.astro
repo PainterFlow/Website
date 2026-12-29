@@ -7,15 +7,14 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   FROM account_security WHERE account = ${account}`;
 ---
 <div id="security">
-  {security ? <p>Verified email <strong>{security.email}</strong></p> : <>
-    <form id="email">
-      <label for="address">Email address</label>
-      <div class="text-field account-field">
-        <input type="email" id="address" autocomplete="email" placeholder="you@example.com" required maxlength="254" />
-        <Button type="submit" variant="quiet">Send link</Button>
-      </div>
-    </form>
-  </>}
+  <form id="email">
+    <label for="address">Email address</label>
+    <div class="text-field account-field">
+      <input type="email" id="address" value={security?.email} autocomplete="email" placeholder="you@example.com" required maxlength="254" />
+      <span data-verified hidden={!security} role="img" aria-label="Verified email" title="Verified email">✓</span>
+      <Button hidden={!!security} type="submit" variant="quiet">Send link</Button>
+    </div>
+  </form>
   {security && <p>Registered passkeys · <span data-count>{security.keys}</span>.</p>}
   <Button id="register" disabled={!security}>Add passkey</Button>
   <p role="status"></p>
@@ -24,13 +23,25 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   import { passkey, post, run } from "../passkeys";
   const section = document.querySelector<HTMLElement>("#security");
   if (section) {
+    if ("BroadcastChannel" in window) {
+      const channel = new BroadcastChannel("email-verified");
+      channel.onmessage = () => location.reload();
+    }
     const status = section.querySelector<HTMLElement>("[role=status]")!;
     const email = section.querySelector<HTMLFormElement>("#email");
     if (email) {
       const address = email.querySelector("input")!;
+      const button = email.querySelector("button")!;
+      const check = email.querySelector<HTMLElement>("[data-verified]")!;
+      address.oninput = () => {
+        button.hidden = !!address.defaultValue && address.value === address.defaultValue;
+        check.hidden = !button.hidden;
+        button.textContent = "Send link";
+        status.textContent = "";
+      };
       email.onsubmit = event => {
         event.preventDefault();
-        const button = email.querySelector("button")!;
+        if (button.hidden || button.disabled) return;
         const value = address.value;
         run(button, status, async () => {
           await post({ email: value }, "/api/email");
@@ -56,7 +67,8 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   .text-field.account-field { margin-top: .45rem; padding-right: .3rem; gap: .4rem; }
   .text-field :global(button) { flex: none; min-height: 2rem; padding: 0 .65rem; border-radius: .45rem; color: #eee; font-weight: 600; }
   p { margin: 0; color: #bcbcbc; line-height: 1.5; overflow-wrap: anywhere; }
-  strong { color: #eee; }
+  #email :global([hidden]) { display: none; }
+  [data-verified] { color: #83dba0; padding: 0 .65rem; }
   p:empty { display: none; }
   [role=status] { color: #eee; }
 </style>
