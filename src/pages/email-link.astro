@@ -4,10 +4,12 @@ import "../styles/global.css";
 import { privateHeaders } from "../server/auth";
 export const prerender = false;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
 ---
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Account · PainterFlow11</title>
   </head>
@@ -40,12 +42,13 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
       });
 
       async function redeem() {
-        // Keep secrets out of HTTP URLs and remove them from browser history.
-        const match = /^#(verify|backup)\/([\w-]{43})$/.exec(location.hash);
-        history.replaceState(null, "", location.pathname);
+        const path = /^\/(email-verify|security-keys)\/([\w-]{43})\/?$/.exec(location.pathname);
+        // Honor unexpired links sent before the route change.
+        const match = path ?? /^#(verify|backup)\/([\w-]{43})$/.exec(location.hash);
+        history.replaceState(null, "", "/email-link/");
         if (!match) return "This link is invalid.";
         const [, purpose, token] = match;
-        const verify = purpose === "verify";
+        const verify = purpose === "email-verify" || purpose === "verify";
         const response = await fetch(verify ? "/api/email" : "/api/backup-download", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
         });
@@ -71,7 +74,8 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
   </body>
 </html>
 <style>
-  body { background: black; min-height: 100dvh; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { background: black; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #020e19, #000); }
   main {
     position: absolute;

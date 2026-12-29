@@ -19,12 +19,12 @@ function template(title: string, intro: string, action: string, url: string, foo
 
 export const verificationEmail = (origin: string, token: string) => template("Verify your email",
   "Use the same browser you used to sign in. This link expires in 10 minutes and works once.",
-  "Verify email", origin + "/email-link/#verify/" + token,
+  "Verify email", origin + "/email-verify/" + token,
   "If you didn’t request this, you can ignore this email.");
 
 export const backupEmail = (origin: string, token: string) => template("Save your backup codes",
   "Your new passkey is ready. Save these eight codes somewhere safe in case you lose access. They replace your previous codes.",
-  "Download backup codes (.txt)", origin + "/email-link/#backup/" + token,
+  "Download backup codes (.txt)", origin + "/security-keys/" + token,
   "You can download the file once in the next 24 hours. Each code works once. If you didn’t add a passkey, contact the site owner immediately.");
 
 export async function sendEmail(to: string, message: ReturnType<typeof template>) {
