@@ -253,6 +253,21 @@ export async function run(origin, db) {
     await request("/api/email", 400, session, { token });
     await request("/api/email", 200, actor, { token });
     await request("/api/email", 400, actor, { token });
+    await request("/api/email", 200, actor, { email: "change@example.com" });
+    const settings = await (await request("/dashboard/", 200, actor)).text();
+    assert.match(settings, /value="temp@example.com"/);
+    await request("/api/email", 200, actor, { token: message.text.split("#verify/")[1].slice(0, 43) });
+    assert.match(await (await request("/dashboard/?tab=users", 200, session)).text(), /data-email="change@example.com"/);
+    const logs = async q => (await request("/dashboard/?tab=audit&q=" + q, 200, actor)).text();
+    await db.exec("UPDATE accounts SET permissions = ARRAY['audit_log'] WHERE username = 'Temp'");
+    for (const action of ["email_verified", "email_changed"]) {
+      const masked = await logs("%23" + action);
+      assert.match(masked, /••••••••/);
+      assert.doesNotMatch(masked, /(?:temp|change)@example.com/);
+    }
+    assert.match(await logs("change%40example.com"), /No events found/);
+    await db.exec("UPDATE accounts SET permissions = ARRAY[]::text[] WHERE username = 'Temp'");
+    assert.match(await (await request("/dashboard/?tab=audit&q=%23email_changed", 200, session)).text(), /change@example.com/);
   } finally {
     nodemailer.createTransport = transport;
   }

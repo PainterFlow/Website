@@ -1,3 +1,4 @@
+import { audit } from "../../server/audit";
 import type { APIRoute } from "astro";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse,
   verifyRegistrationResponse } from "@simplewebauthn/server";
@@ -84,6 +85,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         await tx`INSERT INTO backup_downloads(account, token_hash) VALUES (${user.id}, ${hash(secret)})
           ON CONFLICT (account) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`;
         await tx`DELETE FROM backup_codes WHERE account = ${user.id}`;
+        await audit(tx, user, "passkey_added");
         // Roll back the key and preserve previous codes if SMTP rejects delivery.
         await sendEmail(account.email, backupEmail(origin, secret));
         return reply({ registered: true });

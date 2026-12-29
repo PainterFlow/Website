@@ -1,5 +1,5 @@
 ---
-import { db } from "../server/db";
+import { db, hasPasskeys } from "../server/db";
 import { owner, permissions } from "../server/auth";
 import { avatar, pages } from "../socials";
 import Button from "./Button.astro";
@@ -7,6 +7,8 @@ import { viewingEnabled } from "../server/password";
 import Credentials from "./Credentials.astro";
 import EditorDialog from "./EditorDialog.astro";
 const rows = await db()`SELECT id::text, username, permissions, issued_password IS NOT NULL AS issued FROM accounts ORDER BY lower(username)`;
+const addresses = await hasPasskeys() ? await db()`SELECT account::text, email FROM account_security` : [];
+const emails = new Map(addresses.map(row => [row.account, row.email]));
 const users = [{ id: "owner", username: owner, permissions, issued: false }, ...rows];
 const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon]);
 ---
@@ -16,7 +18,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     {users.map(({ id, username, permissions, issued }) => {
       const { icon, href } = avatar(username);
       return <div class="user">
-        <button aria-label={"Edit @" + username} data-issued={viewingEnabled && issued ? "yes" : undefined} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
+        <button aria-label={"Edit @" + username} data-issued={viewingEnabled && issued ? "yes" : undefined} data-email={emails.get(id === "owner" ? process.env.EDITOR_GITHUB_IDS?.trim() : id)} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
           data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
           <span class="portrait">
             <img src={icon} width="40" height="40" alt="" />
@@ -40,6 +42,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
           </span>
         </Credentials>
       </fieldset>
+      <p data-address hidden></p>
       <p class="locked"></p>
       <fieldset>
         {permissions.map(key => <label><input type="checkbox" name="permissions" value={key} />{key.replace("_", " ")}</label>)}
@@ -95,7 +98,11 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     }
     password.addEventListener("input", () => lookup?.abort());
     window.addEventListener("pagehide", clearIssued);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) clearIssued(); });
+    let issuedName: string | undefined;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearIssued();
+      else if (dialog.open && issuedName && !password.value) fillPassword(issuedName);
+    });
     async function fillPassword(name: string) {
       lookup = new AbortController();
       const { signal } = lookup;
@@ -106,7 +113,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
         });
         if (!response.ok) throw Error();
         const result = await response.json();
-        if (signal.aborted || !dialog.open || password.value) return;
+        if (signal.aborted || !dialog.open) return;
         original = result.password;
         password.value = original;
       } catch {
@@ -137,7 +144,11 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       password.placeholder = card ? "Leave blank to keep current password" : "At least 15 characters";
       const issued = !locked && card?.dataset.issued === "yes";
       credentials.querySelector(".password label")!.textContent = card && !issued ? "New password" : "Password";
-      if (issued) fillPassword(card.dataset.name!);
+      issuedName = issued ? card.dataset.name : undefined;
+      if (card && !issued && !locked) password.placeholder = "Current password unavailable";
+      const address = form.querySelector<HTMLElement>("[data-address]")!;
+      address.hidden = !card;
+      address.textContent = card?.dataset.email ? "Verified email · " + card.dataset.email : "No verified email";
       checkProfile();
       grants.disabled = locked;
       form.querySelector(".locked")!.textContent = id === "PainterFlow11" ? "Admin has all permissions." : locked ? "You cannot change your own account." : "";
@@ -149,6 +160,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       submit.hidden = locked;
       submit.textContent = card ? "Save changes" : "Create account";
       dialog.showModal();
+      if (issuedName) fillPassword(issuedName);
       if (card) heading.focus({ preventScroll: true });
     }
     grid.onclick = event => {

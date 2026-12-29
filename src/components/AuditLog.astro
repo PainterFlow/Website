@@ -8,11 +8,15 @@ const { user } = Astro.props;
 const sql = db();
 const q = (Astro.url.searchParams.get("q") || "").trim().slice(0,255);
 const page = Math.min(100000, Math.max(0, parseInt(Astro.url.searchParams.get("page") || "") || 0));
+// Apply the same visibility rules to searches and displayed results.
+const visible = can(user, "user_management") ? sql`details`
+  : sql`(CASE WHEN action IN ('email_verified', 'email_changed')
+      THEN jsonb_build_object('email', '••••••••') ELSE details END)`;
 const filters = q.split(/\s+/).slice(0,12).map(term => term.startsWith("#")
   ? sql`AND action = lower(${term.slice(1)})`
   : term.startsWith("@") ? sql`AND lower(actor) = lower(${term.slice(1)})`
-  : sql`AND strpos(lower(actor || ' ' || action || ' ' || details::text), lower(${term})) > 0`);
-const rows = await sql`SELECT id, actor, action, details, created_at, event IS NOT NULL AS restorable
+  : sql`AND strpos(lower(actor || ' ' || action || ' ' || ${visible}::text), lower(${term})) > 0`);
+const rows = await sql`SELECT id, actor, action, ${visible} AS details, created_at, event IS NOT NULL AS restorable
   FROM audit_log LEFT JOIN removed_accounts ON event = id WHERE true
   ${filters.reduce((a,b) => sql`${a} ${b}`, sql``)} ORDER BY id DESC LIMIT 21 OFFSET ${page * 20}`;
 const format = (value: unknown): string => Array.isArray(value) ? value.join(", ") || "None"
