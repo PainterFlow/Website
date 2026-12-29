@@ -65,8 +65,8 @@ const hits = (bot: boolean) => {
   <StarHeader slot="intro" title={active.label} shape="circle" {links}>
     <DashboardSky slot="sky" tab={tab === "logs" ? "audit" : tab} {history} />
     <Fragment slot="left">
-      {tab === "users" && <ExpandableSearch local id="user-search" label="Search users" target="user-grid" />}
-      {tab === "logs" && <ExpandableSearch local id="audit-search" label="Search audit logs" target="audit-log" value={Astro.url.searchParams.get("q") || ""} />}
+      {tab === "users" && <ExpandableSearch local highlightTags id="user-search" label="Search users" target="user-grid" />}
+      {tab === "logs" && <ExpandableSearch local highlightTags id="audit-search" label="Search audit logs" target="audit-log" value={Astro.url.searchParams.get("q") || ""} />}
     </Fragment>
     <Fragment slot="right">
       {tab === "users" && <AddButton id="add-user" label="New user" controls="account-dialog" />}

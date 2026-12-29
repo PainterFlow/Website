@@ -26,28 +26,26 @@ const path = /^\/painterflow11\/?$/i.test(Astro.url.pathname) ? "/socials/" : As
 <style>
   .controls {
     position: absolute;
-    inset-inline: max(1.5rem, 50% - 24rem);
-    inset-block: 0;
+    inset: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
+      auto calc(1rem + env(safe-area-inset-left, 0px));
+    z-index: 1;
     display: flex;
     justify-content: space-between;
     align-items: center;
     pointer-events: none;
   }
-  .left { display: flex; width: min(200px, 50% - 10.5rem); }
+  .left { display: flex; width: min(200px, 100% - 3rem); }
   .controls :global(form), .controls :global(.site-button:enabled), .controls :global(a.site-button) { pointer-events: auto; }
   .right { display: flex; margin-left: auto; }
-  @media (max-width: 48rem) {
-    .controls {
-      inset: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px))
-        auto calc(1rem + env(safe-area-inset-left, 0px));
-      z-index: 1;
-    }
-    .left { width: min(200px, 100% - 3rem); }
-  }
 
   @media (width > 48rem) {
-    nav { position: relative; }
-    nav[aria-label="Dashboard"] .left { width: min(200px, 50% - 13.5rem); }
+    nav[aria-label="Main"] { position: relative; }
+    nav[aria-label="Main"] .controls { inset: 0 max(1.5rem, 50% - 24rem); }
+    nav[aria-label="Main"] .left { width: min(200px, 50% - 10.5rem); }
+  }
+  @media (width > 60rem) {
+    nav[aria-label="Dashboard"] { position: relative; }
+    nav[aria-label="Dashboard"] .controls { inset: 0 max(1rem, 50% - 27rem); }
   }
 
   nav {
