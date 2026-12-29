@@ -21,6 +21,10 @@ const { missing = false } = Astro.props;
 </script>
 
 <style>
+  :global(html):has(canvas[data-missing]) {
+    overflow: hidden;
+  }
+
   .skip { color: #bcbcbc; text-decoration: none; white-space: nowrap; }
   .skip:hover { color: white; }
   .home {
@@ -46,7 +50,7 @@ const { missing = false } = Astro.props;
     top: 0;
     display: block;
     width: 100%;
-    height: 100svh;
+    height: 100dvh;
     background: black;
   }
 
@@ -70,7 +74,13 @@ const { missing = false } = Astro.props;
   }
 
   canvas {
-    touch-action: pan-y pinch-zoom;
+    touch-action: pinch-zoom;
     mix-blend-mode: screen;
+  }
+
+  /* Keep the star field stable while the background follows the browser toolbar. */
+  canvas:not([data-missing]) {
+    height: 100svh;
+    touch-action: pan-y pinch-zoom;
   }
 </style>
