@@ -42,5 +42,20 @@
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
     "@types/nodemailer": "^8.0.2"
+  },
+  "overrides": {
+    "@vercel/routing-utils": {
+      "path-to-regexp": "6.3.0"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    },
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    },
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.0.2"
+    }
   }
 }
