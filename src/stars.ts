@@ -75,6 +75,18 @@ type Shape = "dynamic island" | "face" | "circle" | "horizon" | {
   tipPoints: [number, number][];
 };
 
+export async function miziusPoints() {
+  const logo = new Image();
+  logo.src = "/mizius.png";
+  await logo.decode();
+  const mask = document.createElement("canvas");
+  mask.width = mask.height = 320;
+  const ctx = mask.getContext("2d")!;
+  ctx.drawImage(logo, 0, 0, mask.width, mask.height);
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points };
+}
+
 export function missingPoints() {
   const mask = document.createElement("canvas");
   mask.width = 900;

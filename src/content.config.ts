@@ -1,3 +1,4 @@
+import { starShapes } from "./star-shapes";
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 import { mediaURL } from "./markdown/media-url.mjs";
@@ -12,7 +13,7 @@ const projects = defineCollection({
     privat: z.boolean().default(false),
     homepage: z.boolean().default(false),
     description: z.string().optional(),
-    stars_shape: z.enum(["blob face", "circle", "raining stars", "twitter bird", "eleven", "question", "dynamic island", "vsq", "anytype"]).default("eleven"),
+    stars_shape: z.enum(starShapes).default("eleven"),
     order: z.number().optional(),
     flag: z.enum(["outdated", "private"]).optional(),
     preview: z.object({

@@ -144,6 +144,10 @@ function users(): StarScene {
 
 function stats(canvas: HTMLCanvasElement) {
   const periods: Period[] = JSON.parse(canvas.dataset.periods || "null") || [];
+  // Public headers use illustrative curves without dashboard traffic data.
+  if (!canvas.dataset.periods) {
+    periods.push({ points: [3, 5, 4, 8, 6, 9, 5, 7, 4].map((views, i) => ({ views, bots: 1 + i % 3 })) });
+  }
   const green = sprite("#86ffd0", "#29bf92", 0, .06, "#a4ffcf");
   const orange = sprite("#ffb569", "#e77428", 0, .06, "#ffcb81");
   let index = 0, start = -Infinity, height = 0;
