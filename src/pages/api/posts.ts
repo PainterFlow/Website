@@ -1,3 +1,4 @@
+import { isLongPost } from "../../markdown/post-length";
 import { dangerouslyDeleteByTag, waitUntil } from "@vercel/functions";
 import { optimizeImage } from "../../server/images.mjs";
 import { notifyPost } from "../../server/push";
@@ -209,7 +210,7 @@ export async function handlePost({ cookies, request }: Pick<Parameters<APIRoute>
     }
     const redirectsReady = await hasPostRedirects();
     const deployment = deploymentKey();
-    const preview = data.body.length > 500 ? excerpt(html, "", true) : "";
+    const preview = isLongPost(data.body) ? excerpt(html, "", true) : "";
     const saved = await sql.begin(async tx => {
       let current: { slug: string; title: string; published_at: Date | null } | undefined;
       if (data.slug) {

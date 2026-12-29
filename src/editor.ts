@@ -1,3 +1,4 @@
+import { isLongPost } from "./markdown/post-length";
 import { displayText, tagParts } from "./markdown/tags.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
@@ -120,6 +121,12 @@ export function initEditor(root: HTMLElement) {
   const picker = root.querySelector<HTMLInputElement>("#file")!;
   const body = root.querySelector<HTMLTextAreaElement>("#body")!;
   const resizeBody = autoGrow(body);
+  const summaryNote = root.querySelector<HTMLElement>(".summary-note")!;
+  function updateSummaryNote() {
+    summaryNote.hidden = !isLongPost(body.value);
+  }
+  body.addEventListener("input", updateSummaryNote);
+  updateSummaryNote();
   for (const textarea of root.querySelectorAll<HTMLTextAreaElement>("#title, #summary, #body")) {
     const mirror = document.createElement("div");
     mirror.className = "tag-mirror";
