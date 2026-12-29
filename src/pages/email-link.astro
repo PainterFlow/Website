@@ -8,26 +8,21 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Account · PainterFlow11</title>
   </head>
   <body>
     <canvas data-missing="true" aria-hidden="true"></canvas>
     <main>
-      <svg class="result" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="ok" d="M12 52 38 78 88 22"/>
-        <path class="error" d="M20 20 80 80M80 20 20 80"/>
-      </svg>
       <h1 role="status">Opening your link…</h1>
       <a id="save" hidden download="PainterFlow11-backup-codes.txt"></a>
       <a href="/dashboard/settings">Back to dashboard <Arrow direction="right" /></a>
     </main>
     <script>
-      import { startStars } from "../stars";
-      const result = document.querySelector("main")!;
+      import { resultStars } from "../result-stars";
+      let success = false;
       async function openLink() {
         const message = await redeem().catch(() => "Couldn’t open this link. Please try again.");
-        result.dataset.state ??= "error";
         const heading = document.querySelector("h1")!;
         heading.textContent = message;
         const save = document.querySelector<HTMLAnchorElement>("#save")!;
@@ -36,9 +31,13 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
           save.hidden = false;
           heading.replaceChildren(save);
         }
+        resultStars(document.querySelector("canvas")!, success);
       }
       void openLink();
-      startStars(document.querySelector("canvas")!, { layout() {} });
+      // Opening a second email link in this tab changes only the fragment.
+      window.addEventListener("hashchange", () => {
+        if (/^#(verify|backup)\//.test(location.hash)) location.reload();
+      });
 
       async function redeem() {
         // Keep secrets out of HTTP URLs and remove them from browser history.
@@ -58,29 +57,39 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
             channel.postMessage("verified");
             channel.close();
           }
-          result.dataset.state = "ok";
+          success = true;
           return "Your email is verified.";
         }
         if (!response.ok) return "This download link is invalid, expired or already used.";
         const save = document.querySelector<HTMLAnchorElement>("#save")!;
         save.href = URL.createObjectURL(await response.blob());
         save.click();
-        result.dataset.state = "ok";
+        success = true;
         return "Your backup codes are ready. Download again";
       }
     </script>
   </body>
 </html>
 <style>
-  body { background: black; display: grid; place-items: center; min-height: 100dvh; }
+  body { background: black; min-height: 100dvh; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #020e19, #000); }
-  main { position: relative; text-align: center; padding: 1.5rem; text-shadow: 0 1px 5px black; }
-  .result { width: clamp(6rem, 17vmin, 10rem); }
-  .result path { display: none; }
-  [data-state=ok] .ok { display: block; color: #82dcb0; }
-  [data-state=error] .error { display: block; color: #ff887f; }
-  h1 { font-size: clamp(1rem, 2vw, 1.3rem); margin: 1.25rem 0 .75rem; }
+  main {
+    position: absolute;
+    top: min(89dvh, 100dvh - 3.5rem - env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    text-align: center;
+    text-shadow: 0 1px 5px black;
+  }
+  h1 {
+    position: absolute;
+    bottom: 100%;
+    inset-inline: 1rem;
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    line-height: 1.3;
+    text-wrap: balance;
+  }
   a { color: inherit; text-decoration: none; }
-  main > a:not([hidden]) { display: inline-flex; gap: .35rem; align-items: center; color: #bbb; }
+  main > a:not([hidden]) { display: inline-flex; gap: .3em; align-items: center; padding: 1rem; line-height: 1; color: #bcbcbc; }
   a:hover { color: white; text-decoration: underline; }
 </style>
