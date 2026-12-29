@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { can, canEdit, editor, origin, privateHeaders } from "../../server/auth";
 import { audit } from "../../server/audit";
-import { credentials } from "../../server/password";
+import { credentials, issuedPassword } from "../../server/password";
 import { limited } from "../../server/limit";
 import { db } from "../../server/db";
 import { handlePost } from "./posts";
@@ -10,7 +10,7 @@ import { handlePost } from "./posts";
 export const prerender = false;
 const input = z.object({
   event: z.string().regex(/^[1-9]\d{0,17}$/),
-  action: z.enum(["restore", "delete", "unpublish", "revert"]),
+  action: z.enum(["passwords", "restore", "delete", "unpublish", "revert"]),
   password: z.string().min(15).max(256).optional(),
 });
 
@@ -26,6 +26,18 @@ export const POST: APIRoute = async context => {
   if (!parsed.success) return fail(400);
   const { event, action, password } = parsed.data;
   const sql = db();
+  if (action === "passwords") {
+    if (!can(user, "user_management")) return fail(403);
+    const limit = await limited(request, "reveal", user);
+    if (limit) return limit;
+    const [row] = await sql`SELECT * FROM issued_changes WHERE event = ${event}`;
+    if (!row) return fail(404);
+    const before = issuedPassword(row.old_value, row.old_salt);
+    const after = issuedPassword(row.new_value, row.new_salt);
+    if (!before && !after) return fail(404);
+    await audit(sql, user, "password_history_view", { event });
+    return Response.json({ before, after }, { headers: privateHeaders });
+  }
   if (action === "restore") {
     if (!can(user, "user_management") || !password) return fail(403);
     const secret = await credentials(password);

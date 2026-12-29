@@ -322,5 +322,23 @@ export async function run(origin, db) {
   assert.match(updatedInbox, /Change username/);
   const notices = await db.query("SELECT message FROM notifications WHERE recipient = $1", [temp.id]);
   assert.ok(notices.rows.some(row => row.message.includes("reset your password")));
+  const proof = switched.headers.getSetCookie().find(value => value.startsWith("switch-proof="));
+  assert.match(proof, /HttpOnly/i);
+  const pair = session + "; " + proof.split(";")[0];
+  assert.equal((await (await request("/api/session", 200, session)).json()).switched, true);
+  assert.doesNotMatch(updatedInbox, /Owner device|This device/);
+  const change = (await db.query("SELECT event::text FROM issued_changes ORDER BY event DESC LIMIT 1")).rows[0];
+  const historyRequest = { action: "passwords", event: change.event };
+  const values = await (await request("/api/audit", 200, session, historyRequest)).json();
+  assert.equal(values.before, password);
+  assert.ok(values.after && values.after !== password);
+  await db.exec("UPDATE accounts SET permissions = ARRAY['audit_log'] WHERE username = 'Alice'");
+  await request("/api/audit", 403, session, historyRequest);
+  await request("/api/switch-back", 403, session, {});
+  await request("/api/switch-back", 403, alice + "; " + proof.split(";")[0], {});
+  const back = await request("/api/switch-back", 303, pair, {});
+  const restored = back.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
+  assert.match(await (await request("/dashboard/users", 200, restored)).text(), /id="login-user"/);
+  await request("/api/switch-back", 403, pair, {});
   console.log("Account checks passed");
 }

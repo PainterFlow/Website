@@ -33,6 +33,15 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
       const address = email.querySelector("input")!;
       const button = email.querySelector("button")!;
       const check = email.querySelector<HTMLElement>("[data-verified]")!;
+      document.addEventListener("pointerdown", event => {
+        if (document.activeElement === address && event.target !== address) address.blur();
+      });
+      address.onkeydown = event => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        event.preventDefault();
+        address.blur();
+        if (address.validity.valid && !button.hidden && !button.disabled) email.requestSubmit();
+      };
       address.oninput = () => {
         button.hidden = !!address.defaultValue && address.value === address.defaultValue;
         check.hidden = !button.hidden;

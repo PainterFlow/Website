@@ -337,3 +337,6 @@ body {
 
 .user-mention { color: var(--accent); text-decoration: none; }
 a.user-mention:is(:hover, :focus-visible) { text-decoration: underline; }
+
+/* Keep focus indicators on the controls inside the modal. */
+dialog:focus { outline: none; }
