@@ -25,7 +25,6 @@ const format = (value: unknown): string => Array.isArray(value) ? value.join(", 
 const href = (n: number) => "?q=" + encodeURIComponent(q) + "&page=" + n;
 ---
 <section id="audit-log">
-  <p>Filter by <code>@username</code> or <code>#post_creation</code>.</p>
   {!rows.length && <p>No events found.</p>}
   {rows.slice(0,20).map(row => {
     const { before, after } = row.details;
@@ -88,7 +87,6 @@ const href = (n: number) => "?q=" + encodeURIComponent(q) + "&page=" + n;
 <style>
   #audit-log { min-width: 0; overflow-wrap: anywhere; }
   p { color: #aaa; font-size: .9rem; margin-bottom: 1.4rem; }
-  code { color: #d3e6f4; }
   #audit-log :global(.expanding-row) { border-top: 1px solid #333; }
   #audit-log :global(.expanding-row:last-of-type) { margin-bottom: 1rem; }
   .summary { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto auto; padding: 1rem; gap: .85rem; }

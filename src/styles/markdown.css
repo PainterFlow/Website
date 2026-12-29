@@ -198,6 +198,13 @@
   user-select: none;
 }
 
+/* Search fragments are parsed in a document where scripting is disabled.
+   Evaluate the fallback in the live page instead of inserting noscript styles. */
+@media (scripting: none) {
+  .md-spoiler:not(.is-open) .md-spoiler-content { opacity: 1; pointer-events: auto; }
+  .md-spoiler-toggle { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .md-spoiler-content {
     transition: none !important;

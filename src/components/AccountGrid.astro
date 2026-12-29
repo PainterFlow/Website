@@ -13,7 +13,6 @@ const users = [{ id: "owner", username: owner, permissions, issued: false }, ...
 const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon]);
 ---
 <section id="accounts">
-  <h2>Users</h2>
   <div class="grid" id="user-grid">
     {users.map(({ id, username, permissions, issued }) => {
       const { icon, href } = avatar(username);
@@ -228,9 +227,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
   #accounts :global(dialog h2:focus) { outline: none; }
   #accounts :global(dialog h2 a) { color: inherit; text-decoration: none; }
   #accounts :global(dialog h2 a:is(:hover, :focus-visible)) { text-decoration: underline; }
-  #accounts { margin-top: 2rem; }
   footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-  h2 { margin: 0; font-size: 1.3rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .25rem; }
   .grid button { display: grid; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .grid button::after { content: ""; position: absolute; inset: 0; border-radius: .7rem; }

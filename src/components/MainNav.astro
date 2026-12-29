@@ -34,7 +34,7 @@ const path = /^\/painterflow11\/?$/i.test(Astro.url.pathname) ? "/socials/" : As
     pointer-events: none;
   }
   .left { display: flex; width: min(200px, 50% - 10.5rem); }
-  .controls :global(form), .controls :global(.site-button) { pointer-events: auto; }
+  .controls :global(form), .controls :global(.site-button:enabled), .controls :global(a.site-button) { pointer-events: auto; }
   .right { display: flex; margin-left: auto; }
   @media (max-width: 48rem) {
     .controls {
@@ -47,11 +47,6 @@ const path = /^\/painterflow11\/?$/i.test(Astro.url.pathname) ? "/socials/" : As
 
   @media (width > 48rem) {
     nav { position: relative; }
-  }
-
-  @media (width > 40rem) {
-    nav[aria-label="Dashboard"] { position: relative; }
-    nav[aria-label="Dashboard"] .controls { inset: 0 max(0px, 50% - 27rem); }
     nav[aria-label="Dashboard"] .left { width: min(200px, 50% - 13.5rem); }
   }
 
@@ -68,9 +63,9 @@ const path = /^\/painterflow11\/?$/i.test(Astro.url.pathname) ? "/socials/" : As
   @media (hover: hover) and (pointer: fine) {
     :global(html:has(nav[aria-label="Dashboard"])) { scrollbar-gutter: stable; }
   }
-  nav[aria-label="Dashboard"] { line-height: 1.4; }
   nav[aria-label="Dashboard"] a { white-space: nowrap; }
   nav[aria-label="Dashboard"] a:first-child { display: inline-flex; gap: .3em; align-items: center; }
+  nav[aria-label="Dashboard"] a:first-child :global(svg) { height: 1em; }
   @media (max-width: 26rem) {
     nav[aria-label="Dashboard"] { gap: min(.65rem, 2vw); font-size: min(.88rem, 3.65vw); }
   }
