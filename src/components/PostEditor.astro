@@ -21,7 +21,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
 <div id="editor" class:list={{ modal }} data-alignment={alignment} data-created={post?.created} data-slug={post?.slug} data-revision={post?.revision}>
   <nav class="post-manager" aria-label="Manage posts">
     {!modal && Astro.props.create && <Button href="/admin/posts/" variant="quiet">New post</Button>}
-    {!modal && Astro.props.dashboard && <Button href="/dashboard/" variant="quiet">Dashboard</Button>}
+    {!modal && Astro.props.dashboard && <Button href="/dashboard/settings" variant="quiet">Dashboard</Button>}
     <Button id="open-drafts" variant="quiet" aria-haspopup="dialog" aria-controls="drafts-dialog">Drafts</Button>
     {!modal && (localEditor ? <span class="muted">Local editor</span> : <form method="post" action="/api/github"><Button type="submit" variant="quiet">Sign out</Button></form>)}
   </nav>
@@ -66,6 +66,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     <div class="tag-field"><textarea id="title" rows="1" placeholder="Title" aria-label="Title" maxlength="200">{post?.title}</textarea></div>
     <div class="tag-field"><textarea id="summary" rows="2" placeholder="Summary (optional, inline Markdown)" aria-label="Summary" maxlength="2000">{post?.summary}</textarea></div>
     <div id="summary-preview" aria-label="Summary preview" role="region" hidden><MarkdownArticle /></div>
+    {(!post || post.privat) && <small class="summary-note">Only the summary will be shown in the posts list.</small>}
     <div class="writing-area">
       <div class="tag-field"><textarea id="body" placeholder="Write your post..." aria-label="Post content (Markdown)" maxlength="250000">{body}</textarea></div>
       <div id="preview" role="region" aria-label="Post preview" hidden><MarkdownArticle /></div>
@@ -122,8 +123,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     const dialog = editor.closest("dialog");
     if (dialog) {
       const trigger = document.querySelector<HTMLAnchorElement>('[aria-controls="create-post"]')!;
-      const close = dialog.querySelector<HTMLButtonElement>('header button')!;
-      dialog.addEventListener("focus", () => close.focus({ preventScroll: true }));
+      editor.querySelector("textarea")!.autofocus = true;
       let ready = false;
       trigger.addEventListener("click", event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -133,7 +133,6 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
           initEditor(editor);
           ready = true;
         }
-        if (event.detail === 0) editor.querySelector("textarea")?.focus();
       });
     } else initEditor(editor);
   }
@@ -159,6 +158,7 @@ const body = wrapped ? lines.slice(1).map(line => line.replace(/^> ?/, "")).join
     flex: 1;
     min-height: 0;
   }
+  .summary-note { display: block; flex: none; color: #ff958e; font-size: .8rem; padding: .3rem 0 .65rem; }
   .post-fields { display: contents; }
   .modal .post-fields > :is(.tag-field, #summary-preview), .modal #editor-status {
     max-height: 12dvh;

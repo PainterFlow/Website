@@ -1,4 +1,5 @@
 ---
+import Arrow from "../components/Arrow.astro";
 import "../styles/global.css";
 import { privateHeaders } from "../server/auth";
 export const prerender = false;
@@ -11,14 +12,34 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
     <title>Account · PainterFlow11</title>
   </head>
   <body>
+    <canvas data-missing="true" aria-hidden="true"></canvas>
     <main>
-      <strong>✦ PainterFlow11</strong>
+      <svg class="result" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="ok" d="M12 52 38 78 88 22"/>
+        <path class="error" d="M20 20 80 80M80 20 20 80"/>
+      </svg>
       <h1 role="status">Opening your link…</h1>
-      <noscript>Enable JavaScript and reopen the link in your email.</noscript>
-      <a id="save" hidden>Save backup codes (.txt)</a>
-      <a href="/dashboard/">Go to dashboard →</a>
+      <a id="save" hidden download="PainterFlow11-backup-codes.txt"></a>
+      <a href="/dashboard/settings">Back to dashboard <Arrow direction="right" /></a>
     </main>
     <script>
+      import { startStars } from "../stars";
+      const result = document.querySelector("main")!;
+      async function openLink() {
+        const message = await redeem().catch(() => "Couldn’t open this link. Please try again.");
+        result.dataset.state ??= "error";
+        const heading = document.querySelector("h1")!;
+        heading.textContent = message;
+        const save = document.querySelector<HTMLAnchorElement>("#save")!;
+        if (save.href) {
+          save.textContent = message;
+          save.hidden = false;
+          heading.replaceChildren(save);
+        }
+      }
+      void openLink();
+      startStars(document.querySelector("canvas")!, { layout() {} });
+
       async function redeem() {
         // Keep secrets out of HTTP URLs and remove them from browser history.
         const match = /^#(verify|backup)\/([\w-]{43})$/.exec(location.hash);
@@ -31,31 +52,35 @@ for (const [key, value] of Object.entries(privateHeaders)) Astro.response.header
         });
         if (verify) {
           if (response.status === 401) return "Open the link in the browser where you requested it.";
-          if (!response.ok) return (await response.json()).error;
+          if (!response.ok) return (await response.json()).error || "Couldn’t verify your email.";
           if ("BroadcastChannel" in window) {
             const channel = new BroadcastChannel("email-verified");
             channel.postMessage("verified");
             channel.close();
           }
+          result.dataset.state = "ok";
           return "Your email is verified.";
         }
         if (!response.ok) return "This download link is invalid, expired or already used.";
         const save = document.querySelector<HTMLAnchorElement>("#save")!;
         save.href = URL.createObjectURL(await response.blob());
-        save.download = "PainterFlow11-backup-codes.txt";
-        save.hidden = false;
         save.click();
-        return "Save your backup codes somewhere safe.";
+        result.dataset.state = "ok";
+        return "Your backup codes are ready. Download again";
       }
-      redeem().catch(() => "Couldn’t open this link. Please try again.").then(message => {
-        document.querySelector("h1")!.textContent = message;
-      });
     </script>
   </body>
 </html>
 <style>
-  main { max-width: 32rem; margin: 15vh auto; padding: 1.5rem; }
-  strong, a { color: var(--accent); }
-  h1 { margin: 2rem 0; line-height: 1.2; }
-  a:not([hidden]) { display: block; margin-top: 1rem; }
+  body { background: black; display: grid; place-items: center; min-height: 100dvh; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #020e19, #000); }
+  main { position: relative; text-align: center; padding: 1.5rem; text-shadow: 0 1px 5px black; }
+  .result { width: clamp(6rem, 17vmin, 10rem); }
+  .result path { display: none; }
+  [data-state=ok] .ok { display: block; color: #82dcb0; }
+  [data-state=error] .error { display: block; color: #ff887f; }
+  h1 { font-size: clamp(1rem, 2vw, 1.3rem); margin: 1.25rem 0 .75rem; }
+  a { color: inherit; text-decoration: none; }
+  main > a:not([hidden]) { display: inline-flex; gap: .35rem; align-items: center; color: #bbb; }
+  a:hover { color: white; text-decoration: underline; }
 </style>

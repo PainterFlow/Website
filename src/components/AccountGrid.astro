@@ -18,7 +18,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
     {users.map(({ id, username, permissions, issued }) => {
       const { icon, href } = avatar(username);
       return <div class="user">
-        <button aria-label={"Edit @" + username} data-issued={viewingEnabled && issued ? "yes" : undefined} data-email={emails.get(id === "owner" ? process.env.EDITOR_GITHUB_IDS?.trim() : id)} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
+        <button aria-label={"Edit @" + username} data-issued={viewingEnabled && issued ? "yes" : undefined} data-email={emails.get(id === "owner" ? process.env.EDITOR_GITHUB_IDS?.trim() : id)} data-account={id} data-id={username} data-name={username} data-profile={href} data-grants={permissions.join(",")}
           data-locked={id === "owner" || id === Astro.props.user.id ? "yes" : "no"} aria-haspopup="dialog">
           <span class="portrait">
             <img src={icon} width="40" height="40" alt="" />
@@ -121,7 +121,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       }
     }
     const replacement = () => password.value && password.value !== original ? password.value : undefined;
-    function open(card?: HTMLButtonElement) {
+    function open(card?: HTMLButtonElement, fromRequest = false) {
       clearIssued();
       form.reset();
       error.textContent = "";
@@ -142,7 +142,7 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       username.value = card?.dataset.name ?? "";
       password.required = !card;
       password.placeholder = card ? "Leave blank to keep current password" : "At least 15 characters";
-      const issued = !locked && card?.dataset.issued === "yes";
+      const issued = !fromRequest && !locked && card?.dataset.issued === "yes";
       credentials.querySelector(".password label")!.textContent = card && !issued ? "New password" : "Password";
       issuedName = issued ? card.dataset.name : undefined;
       if (card && !issued && !locked) password.placeholder = "Current password unavailable";
@@ -167,6 +167,17 @@ const icons = Array.from(pages, ([name, page]) => [name, page.frontmatter.icon])
       const card = (event.target as Element).closest<HTMLButtonElement>("[data-id]");
       if (card) open(card);
     };
+    const params = new URLSearchParams(location.search);
+    const target = params.get("account");
+    if (target) {
+      const card = Array.from(grid.querySelectorAll<HTMLButtonElement>('[data-locked="no"]'))
+        .find(item => item.dataset.account === target);
+      if (card) {
+        open(card, true);
+        history.replaceState(null, "", location.pathname);
+        (params.get("change") === "password" ? password : username).focus();
+      }
+    }
     document.querySelector<HTMLButtonElement>("#add-user")!.onclick = () => open();
     dialog.onclose = () => { clearIssued(); form.reset(); };
     async function save(action: string) {

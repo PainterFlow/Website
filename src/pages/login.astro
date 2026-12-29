@@ -22,7 +22,7 @@ const returnTo = Astro.url.searchParams.get("returnTo") || "/";
   </form>
   <form id="backup" method="post" hidden>
     <label for="code">Single-use backup code</label>
-    <span class="text-field"><input id="code" type="password" autocomplete="one-time-code" maxlength="64" required /></span>
+    <span class="text-field account-field"><input id="code" type="password" autocomplete="one-time-code" maxlength="64" required /></span>
     <p role="alert"></p>
     <Button type="submit" variant="primary">Sign in with a backup code</Button>
     <Button id="back" variant="quiet">Back to sign in</Button>
@@ -75,7 +75,6 @@ const returnTo = Astro.url.searchParams.get("returnTo") || "/";
 </script>
 <style>
   form:not([hidden]) { display: grid; gap: .85rem; width: min(100%, 21rem); margin: clamp(2rem, 6vw, 4rem) auto; }
-  .text-field { height: 2.6rem; padding: 0 .9rem; border-radius: .65rem; }
-  .text-field:focus-within { outline: 1px solid #82dcb0; }
+  #backup label { color: #ccc; font-size: .95rem; margin-bottom: -.4rem; }
   p { color: #ffa69d; margin: 0; font-size: .9rem; }
 </style>

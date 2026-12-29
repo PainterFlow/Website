@@ -1,4 +1,4 @@
-import { audit } from "../../server/audit";
+import { audit, notify } from "../../server/audit";
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { editor, hash, nonce, origin, privateHeaders } from "../../server/auth";
@@ -39,6 +39,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           WHERE account = ${user.id} AND email <> ${pending.email} RETURNING account`;
         if (!changed) return false;
       }
+      if (!created) await notify(user.id, "Your email address has changed.", tx);
       await audit(tx, user, created ? "email_verified" : "email_changed", { email: pending.email });
       return true;
     });

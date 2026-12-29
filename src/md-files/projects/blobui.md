@@ -87,3 +87,7 @@ BlobUI was supposed to show me how app development works and how to design a goo
 
 - Syncs bookmarks with Anytype.
 - Fixes a bunch of issues with Anytype pages and adds dark mode.
+
+---
+
+-# Special thanks to @the_jan_craft for his big contributions to the project.

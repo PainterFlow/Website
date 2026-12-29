@@ -23,10 +23,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const data = parsed.data;
   const sql = db();
   if ("request" in data) {
-    if (user.admin || !process.env.EDITOR_GITHUB_IDS) return reply(403);
-    await notify(process.env.EDITOR_GITHUB_IDS, "@" + user.username + " requested a " + data.request + " change.");
-    await notify(user.id, "You requested a " + data.request + " change.");
-    await audit(sql, user, "change_request", data);
+    if (user.admin) return reply(403);
+    await sql.begin(async tx => {
+      const owner = process.env.EDITOR_GITHUB_IDS?.trim() || null;
+      await tx`INSERT INTO notifications (recipient, message, target, request_kind)
+        SELECT manager, ${"@" + user.username + " requested a " + data.request + " change."}, ${user.id}, ${data.request}
+        FROM (SELECT id AS manager FROM accounts WHERE 'user_management' = ANY(permissions)
+          UNION SELECT ${owner}::bigint) managers WHERE manager <> ${user.id}`;
+      await notify(user.id, "You requested a " + data.request + " change.", tx);
+      await audit(tx, user, "change_request", data);
+    });
   } else {
     if (data.setting === "alerts" && !can(user, "audit_log")) return reply(403);
     await sql`INSERT INTO preferences (account, ${sql(data.setting)}) VALUES (${user.id}, ${data.value})

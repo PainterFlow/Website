@@ -31,8 +31,8 @@ const posts = await latestNews();
         </div>
         <h3><TaggedText value={title} permalink={`/posts/${slug}/`} /></h3>
         <div class="news-text">
-          {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={await linkMentions(body, Astro.request)} />}
-          <div class="markdown-article news-summary" set:html={await linkMentions(summary, Astro.request)} />
+          {body !== null && <div class="markdown-article news-body" data-alignment={alignment} set:html={await linkMentions(body, Astro.request, Astro.cookies)} />}
+          <div class="markdown-article news-summary" set:html={await linkMentions(summary, Astro.request, Astro.cookies)} />
           <a class="read-more" href={`/posts/${slug}/`} aria-label={`Read ${displayText(title)}`}>Read more</a>
         </div>
         {media && <div class:list={["attachment-slot", { "md-spoiler": media.spoiler }]}>

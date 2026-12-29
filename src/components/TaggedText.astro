@@ -3,7 +3,7 @@ import { tagParts } from "../markdown/tags.mjs";
 import { activeProfiles } from "../server/mentions";
 const { value = "", permalink, project } = Astro.props;
 const parts = tagParts(value, project ? "project" : "markdown");
-const profiles = !project && parts.some(part => part.username) ? await activeProfiles(Astro.request) : undefined;
+const profiles = !project && parts.some(part => part.username) ? await activeProfiles(Astro.request, Astro.cookies) : undefined;
 ---
 {parts.map(({ text, href, username }) => {
   if (username) {
