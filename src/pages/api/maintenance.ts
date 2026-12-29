@@ -16,6 +16,7 @@ export const GET: APIRoute = async ({ request }) => {
   if (await hasPasskeys()) {
     await sql`DELETE FROM passkey_challenges WHERE expires_at <= now()`;
     await sql`DELETE FROM email_verifications WHERE expires_at <= now()`;
+    await sql`DELETE FROM backup_downloads WHERE expires_at <= now()`;
   }
   if (await sharedLimits()) await sql`DELETE FROM request_limits WHERE minute < floor(extract(epoch FROM now()) / 60) - 1`;
   if (await hasPostRedirects()) await sql`DELETE FROM post_redirects WHERE expires_at <= now()`;

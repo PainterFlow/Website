@@ -12,14 +12,7 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
       <label for="address">Email address</label>
       <div class="text-field account-field">
         <input type="email" id="address" autocomplete="email" placeholder="you@example.com" required maxlength="254" />
-        <Button type="submit" variant="quiet">Send code</Button>
-      </div>
-    </form>
-    <form hidden id="verify">
-      <label for="verification">Enter the 8 digits we emailed you</label>
-      <div class="text-field account-field">
-        <input id="verification" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required />
-        <Button type="submit" variant="quiet">Verify email</Button>
+        <Button type="submit" variant="quiet">Send link</Button>
       </div>
     </form>
   </>}
@@ -33,11 +26,8 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
   if (section) {
     const status = section.querySelector<HTMLElement>("[role=status]")!;
     const email = section.querySelector<HTMLFormElement>("#email");
-    const verify = section.querySelector<HTMLFormElement>("#verify");
-    if (email && verify) {
+    if (email) {
       const address = email.querySelector("input")!;
-      const code = verify.querySelector("input")!;
-      address.oninput = () => { verify.hidden = true; };
       email.onsubmit = event => {
         event.preventDefault();
         const button = email.querySelector("button")!;
@@ -45,17 +35,8 @@ const [security] = await db()`SELECT email, (SELECT count(*) FROM passkeys WHERE
         run(button, status, async () => {
           await post({ email: value }, "/api/email");
           if (value !== address.value) return;
-          verify.hidden = false;
-          code.value = "";
-          code.focus();
-          button.textContent = "Resend code";
-        });
-      };
-      verify.onsubmit = event => {
-        event.preventDefault();
-        run(verify.querySelector("button")!, status, async () => {
-          await post({ code: code.value }, "/api/email");
-          location.reload();
+          status.textContent = "Open the verification link in this browser within 10 minutes.";
+          button.textContent = "Resend link";
         });
       };
     }

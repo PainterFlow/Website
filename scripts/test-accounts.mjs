@@ -247,7 +247,12 @@ export async function run(origin, db) {
     assert.equal(message.from.address, "public-sender@example.com");
     assert.deepEqual(message.envelope, { from: "public-sender@example.com", to: "temp@example.com" });
     assert.ok(!JSON.stringify(message).includes("private-login@example.com"));
-    await request("/api/email", 200, actor, { code: message.text.match(/\b\d{8}\b/)[0] });
+    const token = message.text.split("#verify/")[1].slice(0, 43);
+    assert.ok(message.html.includes(origin + "/email-link/#verify/" + token));
+    await request("/email-link/", 200, actor);
+    await request("/api/email", 400, session, { token });
+    await request("/api/email", 200, actor, { token });
+    await request("/api/email", 400, actor, { token });
   } finally {
     nodemailer.createTransport = transport;
   }
@@ -258,10 +263,18 @@ export async function run(origin, db) {
   await db.query("UPDATE request_limits SET hits = 25, minute = minute + 1 WHERE bucket = $1", [bucket]);
   await request("/api/settings", 429, actor, { request: "password" });
   assert.match(await (await request("/dashboard/", 200, session)).text(), /@Temp hit the account rate limit/);
-  const code = crypto.randomUUID().replaceAll("-", "");
-  const digest = createHash("sha256").update(code).digest("base64url");
-  await db.query("INSERT INTO backup_codes(account, code_hash) VALUES ($1, $2)", [temp.id, digest]);
-  const recovery = { action: "backup", code };
+  const token = createHash("sha256").update(crypto.randomUUID()).digest("base64url");
+  const digest = createHash("sha256").update(token).digest("base64url");
+  await db.query("INSERT INTO backup_downloads(account, token_hash, expires_at) VALUES ($1, $2, now())", [temp.id, digest]);
+  const download = (status) => request("/api/backup-download", status, "guest=1", { token });
+  await download(400);
+  await db.query("UPDATE backup_downloads SET expires_at = DEFAULT WHERE account = $1", [temp.id]);
+  const attachment = await download(200);
+  assert.match(attachment.headers.get("content-disposition"), /attachment;.*\.txt/);
+  const codes = (await attachment.text()).trim().split("\r\n");
+  assert.equal(new Set(codes).size, 8);
+  await download(400);
+  const recovery = { action: "backup", code: codes[0] };
   const recovered = await request("/api/passkeys", 200, "guest=1", recovery);
   const recoveredCookie = recovered.headers.getSetCookie().find(value => value.startsWith("editor=")).split(";")[0];
   assert.match(await (await request("/dashboard/", 200, recoveredCookie)).text(), /@Temp</);

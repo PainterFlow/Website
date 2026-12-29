@@ -13,7 +13,7 @@ export const localEditor = import.meta.env.DEV && process.env.LOCAL_EDITOR === "
 let passkeysReady = false;
 export async function hasPasskeys() {
   if (!passkeysReady) {
-    const [row] = await db()`SELECT to_regclass('passkey_challenges') IS NOT NULL AS ready`;
+    const [row] = await db()`SELECT to_regclass('backup_downloads') IS NOT NULL AS ready`;
     passkeysReady = row.ready;
   }
   return passkeysReady;

@@ -21,6 +21,7 @@ await db.exec(await readFile(new URL("../db/012-image-variants.sql", import.meta
 await db.exec(await readFile(new URL("../db/013-accounts.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/014-dashboard.sql", import.meta.url), "utf8"));
 await db.exec(await readFile(new URL("../db/015-passkeys.sql", import.meta.url), "utf8"));
+await db.exec(await readFile(new URL("../db/016-email-links.sql", import.meta.url), "utf8"));
 const dashboard = process.argv.includes("--dashboard");
 const token = randomBytes(32).toString("base64url");
 const hash = createHash("sha256").update(token).digest("base64url");

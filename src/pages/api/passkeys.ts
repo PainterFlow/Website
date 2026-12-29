@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import type { APIRoute } from "astro";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse,
   verifyRegistrationResponse } from "@simplewebauthn/server";
@@ -72,7 +71,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const result = await verifyRegistrationResponse(expected).catch(() => null);
     if (!result?.verified) return fail();
     const { credential } = result.registrationInfo;
-    const codes = Array.from({ length: 8 }, () => randomBytes(16).toString("hex"));
+    const secret = nonce();
     try {
       return await sql.begin(async tx => {
         const [account] = await tx`SELECT email FROM account_security JOIN editor_sessions ON github_id = account
@@ -82,10 +81,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           VALUES (${credential.id}, ${user.id}, ${Buffer.from(credential.publicKey)}, ${credential.counter})
           ON CONFLICT DO NOTHING RETURNING id`;
         if (!added) return fail("Passkey already registered.");
+        await tx`INSERT INTO backup_downloads(account, token_hash) VALUES (${user.id}, ${hash(secret)})
+          ON CONFLICT (account) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at`;
         await tx`DELETE FROM backup_codes WHERE account = ${user.id}`;
-        await tx`INSERT INTO backup_codes ${tx(codes.map(code => ({ account: user.id, code_hash: hash(code) })))}`;
         // Roll back the key and preserve previous codes if SMTP rejects delivery.
-        await sendEmail(account.email, backupEmail(codes.map(code => code.match(/.{8}/g)!.join("-"))));
+        await sendEmail(account.email, backupEmail(origin, secret));
         return reply({ registered: true });
       });
     } catch {
