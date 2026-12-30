@@ -1,5 +1,6 @@
 ---
 import { skinsFor, textureUrl } from "../minecraft";
+import IconButton from "./IconButton.astro";
 interface Props {
   username: string;
   skin: string;
@@ -18,10 +19,10 @@ const display = (name: string) => name.replace(/[-_]/g, " ");
   <div class="stage">
     <canvas class="player" tabindex="0" aria-label={username + ". Drag or use arrow keys to rotate."}></canvas>
     {capes.length > 0 && (
-      <div class="toggles">
-        <button type="button" disabled data-back aria-label="Cape">
+      <div class="compact-controls">
+        <IconButton disabled data-back label="Cape">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
-        </button>
+        </IconButton>
       </div>
     )}
   </div>
@@ -193,28 +194,24 @@ const display = (name: string) => name.replace(/[-_]/g, " ");
   .player { position: absolute; inset: 0; display: block; cursor: grab; }
   .player:active { cursor: grabbing; }
   p:empty { display: none; }
-  button {
+  .choices button {
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: .35rem;
     color: #ccd1d6;
-    padding: 0;
-    background: transparent;
+    padding: 3px;
+    background: #ffffff0a;
+    border-radius: .45rem;
     cursor: pointer;
   }
-  .toggles { position: absolute; top: .5rem; right: 0; display: grid; gap: .25rem; }
-  .toggles button { width: 2rem; height: 2rem; }
-  .toggles button:hover { background: #ffffff12; }
+  .compact-controls { position: absolute; top: .5rem; right: 0; }
   svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .toggles [data-active] { color: var(--accent); background: #ff9bdd1c; }
   .picker { margin-top: .75rem; border-top: 1px solid #ffffff24; }
   .heading { position: relative; display: flex; align-items: center; gap: .25rem; margin: .5rem 0; }
   h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
   span { color: #abb9c5; }
   .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
   .choices canvas { width: 2rem; height: auto; image-rendering: pixelated; border-radius: .25rem; }
-  .choices button { padding: 3px; background: #ffffff0a; border-radius: .45rem; }
   .choices button:hover { background: #ff9bdd26; }
   .choices button[aria-pressed="true"] { outline: 2px solid var(--accent); background: #ff9bdd26; }
   .choices button:focus-visible { outline: 2px solid white; }
