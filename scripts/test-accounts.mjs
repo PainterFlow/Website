@@ -60,8 +60,8 @@ export async function run(origin, db) {
   }
   await request("/socials/", 200, "guest=1");
   const ownerHtml = await (await request("/painterflow11/", 200, "guest=1")).text();
-  for (const folder of ["skins", "capes", "ears"]) {
-    assert.ok(ownerHtml.includes(`data-src="/cdn/${folder}/`), `Missing ${folder} on owner profile`);
+  for (const folder of ["painterflow11/mc-skins", "capes"]) {
+    assert.ok(ownerHtml.includes(`data-src="/cdn/socials/${folder}/`), `Missing ${folder} on owner profile`);
   }
   for (const username of ["Alice", "Bob"]) {
     await request(accounts, 200, "", { action: "create", username, password, permissions: ["post_creation"] });

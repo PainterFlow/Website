@@ -1,68 +1,39 @@
 ---
-// Vercel serves public assets separately from the profile function.
-const assets = Object.keys(import.meta.glob("/public/cdn/{skins,capes,ears}/*.[pP][nN][gG]"));
-
-const id = crypto.randomUUID();
-const customCapes = new Set(["Frozen Blob", "Blob", "Dark Blob Cape", "Oraxen Staff Cape"]);
-
+import { skinsFor, textureUrl } from "../minecraft";
+interface Props {
+  username: string;
+  skin: string;
+  capes?: string[];
+  defaultCape?: string;
+}
+const { username, skin, capes = [], defaultCape } = Astro.props;
 const groups = [
-  { label: "Skins", width: 8, height: 8 },
-  { label: "Capes", width: 10, height: 16 },
-  { label: "Ears", width: 14, height: 6 },
-].map(({ label, width, height }) => {
-  const folder = `/cdn/${label.toLowerCase()}`;
-  const prefix = `/public${folder}/`;
-  const items = assets
-    .filter(path => path.startsWith(prefix))
-    .map(path => path.slice(prefix.length))
-    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
-    .map(file => ({
-      url: `${folder}/${encodeURIComponent(file)}`,
-      file,
-    }));
-  const normalize = (value: string) => value.replace(/\.png$/i, "").replace(/^\d+-/, "").replace(/[-_]/g, " ");
-  const owned = label === "Capes"
-    ? `${items.filter(item => !customCapes.has(normalize(item.file))).length} capes`
-    : "no ears";
-  const info = label === "Skins" ? null :
-    `Some ${label.toLowerCase()} are custom made. You can only see them using the BetterCapes mod. My real Minecraft account has ${owned}.`;
-  return { label, width, height, items, normalize, info };
-});
+  { label: "Skins", width: 8, height: 8, folder: username + "/mc-skins", items: skinsFor(username) },
+  { label: "Capes", width: 10, height: 16, folder: "capes", items: [...new Set(capes)] },
+].filter(group => group.items.length);
+const display = (name: string) => name.replace(/[-_]/g, " ");
 ---
 
-<section aria-label="Minecraft character" data-character>
+<section aria-label="Minecraft character" data-character data-skin={display(skin)} data-cape={defaultCape && display(defaultCape)}>
   <div class="stage">
-    <canvas class="player" tabindex="0" aria-label="PainterFlow11. Drag or use arrow keys to rotate."></canvas>
-    <div class="toggles">
-      <button type="button" disabled data-back aria-label="Cape">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
-      </button>
-      <button type="button" disabled data-ears aria-label="Ears" title="Toggle ears" aria-pressed="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 10H2V3H9V7 M15 7V3H22V10H20 M5 8H19V21H5Z M9 13V15 M15 13V15" />
-        </svg>
-      </button>
-    </div>
+    <canvas class="player" tabindex="0" aria-label={username + ". Drag or use arrow keys to rotate."}></canvas>
+    {capes.length > 0 && (
+      <div class="toggles">
+        <button type="button" disabled data-back aria-label="Cape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+        </button>
+      </div>
+    )}
   </div>
   <p role="status"></p>
-  {groups.map(({ label, items, width, height, normalize, info }) => (
+  {groups.map(({ label, items, width, height, folder }) => (
     <div class="picker" role="group" aria-label={label}>
       <div class="heading">
         <h3>{label} <span>({items.length})</span></h3>
-        {info && (
-          <button class="info" aria-label={`About ${label.toLowerCase()}`} aria-describedby={`info-${id}-${label}`}>
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <circle cx="10" cy="10" r="8.25" />
-              <path d="M7.65 7.45a2.37 2.37 0 0 1 4.7.4c0 1.65-2.35 1.8-2.35 3.45" />
-              <path d="M10 14.2h.01" stroke-width="1.65" />
-            </svg>
-            <span role="tooltip" id={`info-${id}-${label}`}>{info}</span>
-          </button>
-        )}
       </div>
       <div class="choices" data-kind={label}>
-        {items.map(item => (
-          <button disabled data-src={item.url} title={normalize(item.file)} aria-label={normalize(item.file)} aria-pressed="false">
+        {items.sort((a, b) => a.localeCompare(b, "en")).map(item => (
+          <button disabled data-src={textureUrl(folder, item)} title={display(item)} aria-label={display(item)} aria-pressed="false">
             <canvas width={width} height={height} />
           </button>
         ))}
@@ -87,54 +58,6 @@ const groups = [
     const stage = root.querySelector<HTMLElement>(".stage")!;
     const status = root.querySelector("p")!;
     const canvas = stage.querySelector("canvas")!;
-    const ears = stage.querySelector<HTMLButtonElement>("[data-ears]")!;
-
-    const pane = root.closest(".page-content")!;
-    for (const button of root.querySelectorAll<HTMLButtonElement>(".info")) {
-      const tip = button.querySelector<HTMLElement>('[role="tooltip"]')!;
-      const place = () => {
-        if (!button.matches(":hover, :focus")) return;
-        const bounds = pane.getBoundingClientRect();
-        const anchor = button.getBoundingClientRect();
-        const row = button.parentElement!.getBoundingClientRect();
-        const gap = 7;
-        const width = tip.offsetWidth;
-        const height = tip.offsetHeight;
-        let x = anchor.right + gap;
-        let y = anchor.top + (anchor.height - height) / 2;
-        if (x + width > bounds.right) {
-          x = anchor.left - gap - width;
-          if (x < bounds.left) {
-            x = Math.min(anchor.left, bounds.right - width);
-            const below = row.bottom + gap;
-            const above = row.top - gap - height;
-            y = below + height <= innerHeight || above < 0 ? below : above;
-          }
-        }
-        tip.style.left = `${x}px`;
-        tip.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
-        tip.toggleAttribute("data-positioned", anchor.bottom > 0 && anchor.top < innerHeight);
-      };
-      button.addEventListener("pointerenter", place);
-      button.addEventListener("focus", place);
-      window.addEventListener("resize", place);
-      window.addEventListener("scroll", place, { passive: true });
-    }
-
-    const seasonalSkins = [
-      "Classic", "Classic", "Classic", "Classic", "Classic", "Pride",
-      "Summer", "Pirate", "Business", "Business", "Business", "Christmas",
-    ];
-    const outfits: Record<string, { cape: string; ears: string | null }> = {
-      Christmas: { cape: "Snow Golem", ears: "Blob" },
-      Towerkeeper: { cape: "Hero", ears: "Blob" },
-      Classic: { cape: "Blob", ears: "Blob" },
-      Pride: { cape: "Aurora", ears: null },
-      Mage: { cape: "Purple Heart", ears: "Blob" },
-      Pirate: { cape: "Builder", ears: "Blob" },
-      Summer: { cape: "Home", ears: "Blob" },
-      Business: { cape: "Minecraft Experience", ears: "Blob" },
-    };
 
     async function setup() {
       const { SkinViewer } = await import("skinview3d");
@@ -143,15 +66,15 @@ const groups = [
       viewer.controls.addEventListener("change", () => viewer.render());
       const player = viewer.playerObject;
       player.rotation.y = -.45;
-      player.position.y = -2; // Center the full model including the ears.
 
       new ResizeObserver(() => {
         viewer.setSize(stage.clientWidth, stage.clientHeight);
         viewer.render();
       }).observe(stage);
 
-      const showBack = bindIconCycle<typeof player.backEquipment>(
-        stage.querySelector<HTMLButtonElement>("[data-back]")!,
+      const back = stage.querySelector<HTMLButtonElement>("[data-back]");
+      const showBack = back && bindIconCycle<typeof player.backEquipment>(
+        back,
         [
           {
             value: "cape", label: "Cape", active: true,
@@ -172,19 +95,7 @@ const groups = [
         },
       );
 
-      function updateEquipment() {
-        showBack(player.backEquipment);
-        ears.setAttribute("aria-pressed", String(player.ears.visible));
-        viewer.render();
-      }
-
-      ears.onclick = () => {
-        player.ears.visible = !player.ears.visible;
-        updateEquipment();
-      };
-
       const choices = new Map<string, () => void>();
-      const skin = seasonalSkins[new Date().getMonth()];
       const loaders = new Map<string, () => Promise<void>>();
       const pending = new Map<string, Promise<void>>();
       function load(key: string) {
@@ -211,49 +122,29 @@ const groups = [
           image.src = button.dataset.src!;
           const thumb = button.querySelector("canvas")!;
           try {
-            if (kind === "Skins") {
-              // Enable a skin only when its matching accessories are ready.
-              const outfit = outfits[button.title] ?? outfits.Classic;
-              await Promise.all([image.decode(), load("Capes/" + outfit.cape), load("Ears/" + (outfit.ears ?? "Blob"))]);
-            } else {
-              await image.decode();
-            }
+            await image.decode();
             const ctx = thumb.getContext("2d")!;
-            const scale = image.width / (kind === "Ears" ? 28 : 64);
+            const scale = image.width / 64;
             ctx.imageSmoothingEnabled = false;
-            function crop(x: number, y: number, width: number, height: number, offset = 0) {
-              ctx.drawImage(image, x * scale, y * scale, width * scale, height * scale, offset, 0, width, height);
+            function crop(x: number, y: number, width: number, height: number) {
+              ctx.drawImage(image, x * scale, y * scale, width * scale, height * scale, 0, 0, width, height);
             }
             if (kind === "Skins") {
               crop(8, 8, 8, 8);
               crop(40, 8, 8, 8);
-            } else if (kind === "Ears") {
-              crop(1, 1, 6, 6);
-              crop(15, 1, 6, 6, 8);
             } else crop(1, 1, 10, 16);
 
             function select() {
               if (kind === "Skins") {
                 viewer.loadSkin(image);
-                const outfit = outfits[button.title] ?? outfits.Classic;
-                player.backEquipment = "cape";
-                choices.get(`Capes/${outfit.cape}`)?.();
-                choices.get(`Ears/${outfit.ears ?? "Blob"}`)?.();
-                player.ears.visible = outfit.ears !== null;
-              } else if (kind === "Ears") {
-                // Both halves contain the same 14x7 texture. SkinView3D shares it between ears.
-                const ear = document.createElement("canvas");
-                ear.width = image.width / 2;
-                ear.height = image.height;
-                ear.getContext("2d")!.drawImage(image, 0, 0);
-                viewer.loadEars(ear);
               } else {
                 viewer.loadCape(image, { backEquipment: player.backEquipment ?? "cape" });
               }
               for (const choice of buttons) {
                 choice.setAttribute("aria-pressed", String(choice === button));
               }
-              updateEquipment();
+              showBack?.(player.backEquipment);
+              viewer.render();
             }
             choices.set(`${kind}/${button.title}`, select);
             button.onclick = select;
@@ -263,8 +154,10 @@ const groups = [
           }
         });
       }
-      await load("Skins/" + skin);
-      choices.get("Skins/" + skin)?.();
+      const defaults = ["Skins/" + root.dataset.skin];
+      if (root.dataset.cape) defaults.push("Capes/" + root.dataset.cape);
+      await Promise.all(defaults.map(load));
+      for (const key of defaults) choices.get(key)?.();
       for (const button of stage.querySelectorAll<HTMLButtonElement>("button[disabled]")) {
         button.disabled = !button.onclick;
       }
@@ -314,38 +207,10 @@ const groups = [
   .toggles button { width: 2rem; height: 2rem; }
   .toggles button:hover { background: #ffffff12; }
   svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .toggles :is([aria-pressed="true"], [data-active]) { color: var(--accent); background: #ff9bdd1c; }
-  [data-kind="Ears"] button { padding: .4rem .25rem; }
-  [data-kind="Ears"] canvas { width: 2.8rem; }
+  .toggles [data-active] { color: var(--accent); background: #ff9bdd1c; }
   .picker { margin-top: .75rem; border-top: 1px solid #ffffff24; }
   .heading { position: relative; display: flex; align-items: center; gap: .25rem; margin: .5rem 0; }
   h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
-  .info { width: 20px; height: 20px; color: #a3a3a3; cursor: help; transition: color .14s ease; }
-  .info svg { width: 18px; height: 18px; stroke-width: 1.35; }
-  .info:is(:hover, :focus-visible) { color: #e1e1e1; }
-  [role="tooltip"] {
-    position: fixed;
-    z-index: 120;
-    width: max-content;
-    max-width: min(240px, 90vw);
-    padding: 8px 10px;
-    border: 1px solid #292929;
-    border-radius: 10px;
-    background: #171717;
-    color: #e1e1e1;
-    font: 12px/17px "Libron", Georgia, serif;
-    letter-spacing: -.12px;
-    overflow-wrap: anywhere;
-    text-align: left;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity .14s ease, visibility .14s ease;
-  }
-  .info:is(:hover, :focus) [data-positioned] { opacity: 1; visibility: visible; }
-  @media (prefers-reduced-motion: reduce) {
-    .info, [role="tooltip"] { transition: none; }
-  }
   span { color: #abb9c5; }
   .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
   .choices canvas { width: 2rem; height: auto; image-rendering: pixelated; border-radius: .25rem; }

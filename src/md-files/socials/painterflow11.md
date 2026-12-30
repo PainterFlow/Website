@@ -2,6 +2,27 @@
 title: "PainterFlow11"
 icon: /avatar.png
 description: Find me on GitHub, Bluesky, Discord and Minecraft.
+minecraft:
+  skin: Christmas
+  defaultCape: Snow_Golem
+  capes:
+    - Aurora
+    - Builder
+    - Common
+    - Copper
+    - Follower's
+    - Hero
+    - Home
+    - Minecraft_Experience
+    - Mojang_Office
+    - Pan
+    - Purple_Heart
+    - Snow_Golem
+    - Twisted
+    - Winter_Team_Allay
+    - Winter_Team_Fox
+    - Yearn
+    - Zombie_Horse
 socials:
   - { type: git, handle: PainterFlow, url: "https://github.com/PainterFlow" }
   - { type: bluesky, handle: painterflow11.bsky.social, url: "https://bsky.app/profile/painterflow11.bsky.social" }

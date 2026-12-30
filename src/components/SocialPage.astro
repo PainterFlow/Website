@@ -33,7 +33,7 @@ const socialsPreview = preview(username);
         ))}
       </ul>}
     </section>
-    {username === "painterflow11" && <CharacterViewer />}
+    {frontmatter.minecraft && <CharacterViewer username={username} {...frontmatter.minecraft} />}
   </div>
   <SiteFooter />
 </SiteLayout>

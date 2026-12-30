@@ -14,6 +14,7 @@ const networks = {
 };
 type Profile = {
   title: string; icon: string; description: string; alignment?: "left" | "center" | "right";
+  minecraft?: { skin: string; capes?: string[]; defaultCape?: string };
   stars_shape?: ComponentProps<typeof StarHeader>["shape"];
   socials: { type: keyof typeof networks; handle: string; url: string; favicon?: string }[];
 };
