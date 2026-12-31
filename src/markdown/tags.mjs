@@ -1,19 +1,24 @@
 export const tagPattern = /(?<![\w#/])#(?=\w*[a-zA-Z])\w{3,}/g;
 const mention = /(?<![\w@/])@u:(\w{1,32})(?!\w)/g;
 const author = /(?<![\w@/])@(\w{1,32})(?!\w)/g;
-const combined = pattern => new RegExp(tagPattern.source + "|" + pattern.source, "g");
-const markdown = combined(mention);
-const search = combined(author);
+// Match whole raw URLs first, so nothing inside them becomes a tag or mention.
+// Stop at Markdown link delimiters, but keep balanced parentheses.
+const url = /(?:[hH]ttps?:\/\/|\b[wW]ww\.)(?:[^\s<>()[\]]|\([^\s<>()]*\))+/;
+const combined = (...patterns) => new RegExp([url, ...patterns].map(pattern => pattern.source).join("|"), "g");
+const markdown = combined(tagPattern, mention);
+const search = combined(tagPattern, author);
+const project = combined(mention);
 
 export function displayText(value) {
   return value.replace(mention, "@$1");
 }
 
 export function tagParts(value, mode = "markdown") {
-  const pattern = mode === "search" ? search : mode === "project" ? mention : markdown;
+  const pattern = mode === "search" ? search : mode === "project" ? project : markdown;
   const parts = [];
   let start = 0;
   for (const match of value.matchAll(pattern)) {
+    if (!/^[#@]/.test(match[0])) continue;
     if (match.index > start) parts.push({ text: value.slice(start, match.index) });
     const text = match[1] && mode !== "editor" ? "@" + match[1] : match[0];
     if (match[1]) parts.push({ text, username: match[1].toLowerCase() });

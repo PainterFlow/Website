@@ -1,0 +1,91 @@
+---
+import "../styles/text-field.css";
+const { id = crypto.randomUUID(), issued = false, ...attrs } = Astro.props;
+if (issued) attrs.placeholder = "••••••••••••";
+---
+<span class="text-field account-field spoiler-field" data-issued={issued || undefined}>
+  <input {id} {...attrs} type="password" readonly={issued} />
+  <button type="button" class="reveal" aria-label="Show password" aria-controls={id} hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+        <path class="slash" d="M3 3L21 21"/>
+      </svg>
+  </button>
+</span>
+<script>
+  for (const field of document.querySelectorAll<HTMLElement>(".spoiler-field")) {
+    const input = field.querySelector("input")!;
+    const button = field.querySelector("button")!;
+    const issued = field.hasAttribute("data-issued");
+    const dots = input.placeholder;
+    let password = "";
+    let loading: Promise<void> | undefined;
+    let session = 0;
+    let attempt = 0;
+    let timer: number | undefined;
+
+    function display(show: boolean) {
+      input.type = show ? "text" : "password";
+      button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    }
+    function hide() {
+      attempt++;
+      window.clearTimeout(timer);
+      if (issued) { input.value = ""; input.placeholder = dots; }
+      display(false);
+    }
+    // Load the issued password ahead of the click, and keep it out of the page until it is revealed.
+    function load() {
+      const current = session;
+      return loading ??= (async () => {
+        try {
+          const response = await fetch("/api/issued-password", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+          });
+          if (response.ok && current === session) password = (await response.json()).password;
+        } catch {
+          // The next click tries again.
+        }
+        if (current === session) loading = undefined;
+      })();
+    }
+    window.addEventListener("pagehide", () => {
+      hide();
+      session++;
+      password = "";
+      loading = undefined;
+    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) hide(); });
+    input.form?.addEventListener("reset", hide);
+    field.closest("dialog")?.addEventListener("close", hide);
+    if (issued) {
+      input.onclick = () => { if (input.type === "password") button.click(); };
+      window.addEventListener("pageshow", () => void load());
+    }
+    button.hidden = false;
+    button.onclick = async () => {
+      if (input.type === "text") return hide();
+      if (!issued) return display(true);
+
+      const current = ++attempt;
+      // The dots stay in place if the password has not arrived yet.
+      if (!password) await load();
+      if (current !== attempt) return;
+      if (!password) {
+        input.placeholder = "Password unavailable.";
+        return;
+      }
+      input.value = password;
+      display(true);
+      timer = window.setTimeout(hide, 15000);
+    };
+  }
+</script>
+<style>
+  .text-field.spoiler-field { padding-right: calc(.9rem - 6px); }
+  .reveal { background: transparent; padding: 6px; border: 0; color: inherit; cursor: pointer; }
+  .reveal svg { display: block; }
+  input[type=password] + button .slash { display: none; }
+  [data-issued] input[type=password] { cursor: pointer; }
+  .text-field [placeholder^="•"]::placeholder { color: inherit; }
+</style>

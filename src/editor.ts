@@ -1,4 +1,4 @@
-import { isLongPost } from "./markdown/post-length";
+import { isLongPost, trimBody } from "./markdown/post-length";
 import { displayText, tagParts } from "./markdown/tags.mjs";
 import { put } from "@vercel/blob/client";
 import type { Attachment } from "./markdown/post-body";
@@ -123,7 +123,7 @@ export function initEditor(root: HTMLElement) {
   const resizeBody = autoGrow(body);
   const summaryNote = root.querySelector<HTMLElement>(".summary-note")!;
   function updateSummaryNote() {
-    summaryNote.hidden = !isLongPost(body.value);
+    summaryNote.hidden = !isLongPost(trimBody(body.value));
   }
   body.addEventListener("input", updateSummaryNote);
   updateSummaryNote();
