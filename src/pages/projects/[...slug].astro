@@ -35,9 +35,13 @@ const { Content } = await render(project);
       )}
     </Fragment>
   </StarHeader>
-  {project.data.description && <p><TaggedText project value={project.data.description} /></p>}
+  {project.data.description && <p class="description"><TaggedText project value={project.data.description} /></p>}
   <MarkdownArticle alignment={project.data.alignment}>
     <Content />
   </MarkdownArticle>
   <SiteFooter />
 </SiteLayout>
+
+<style>
+  .description { line-height: 1.65; }
+</style>

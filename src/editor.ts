@@ -160,6 +160,8 @@ export function initEditor(root: HTMLElement) {
     field("confirm-action").textContent = action;
     return new Promise<boolean>(resolve => {
       confirmation.addEventListener("close", () => resolve(confirmation.returnValue === "accept"), { once: true });
+      // Closing without a choice keeps the last value, which could be an old "accept".
+      confirmation.returnValue = "";
       confirmation.showModal();
     });
   }

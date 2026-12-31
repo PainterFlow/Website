@@ -33,6 +33,8 @@ export function embeddedMedia(html: string, includeSpoilers = true) {
   });
 }
 
+export const slugPattern = /^[a-z0-9][a-z0-9-]{0,99}$/;
+
 type Row = {
   author_id: string; username: string;
   alignment: "left" | "center" | "right";
@@ -70,7 +72,7 @@ function linkedFiles(ready: boolean) {
 }
 
 export async function findPost(slug: string, privat: boolean | "editor", includeHtml = true): Promise<Post | undefined> {
-  if (!process.env.DATABASE_URL) return;
+  if (!process.env.DATABASE_URL || !slugPattern.test(slug)) return;
   const sql = db();
   const [alignment, library] = await Promise.all([hasAlignment(), hasLibrary()]);
   const [row] = await sql<Row[]>`
@@ -88,7 +90,7 @@ export function deploymentKey() {
 }
 
 export async function findPostRedirect(slug: string) {
-  if (!process.env.DATABASE_URL || !await hasPostRedirects()) return;
+  if (!process.env.DATABASE_URL || !slugPattern.test(slug) || !await hasPostRedirects()) return;
   const sql = db();
   const [row] = await sql<{ target_slug: string }[]>`
     SELECT r.target_slug FROM post_redirects r JOIN posts p ON p.slug = r.target_slug

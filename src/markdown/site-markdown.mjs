@@ -6,6 +6,7 @@ import { linkTags } from "./tags.mjs";
 
 const symbols = new Map([
   ["--", "—"],
+  ["---", "—"],
   ["...", "…"],
 ]);
 
@@ -21,7 +22,7 @@ const literalElements = new Set([
   "a", "button", "code", "kbd", "pre", "samp", "script", "style", "textarea",
 ]);
 
-const inlineSyntax = /(?<![\p{L}\p{N}_.@/+-])@(?!u:)([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|--|\.\.\./gu;
+const inlineSyntax = /(?<![\p{L}\p{N}_.@/+-])@(?!u:)([a-zA-Z0-9][a-zA-Z0-9_-]*)(?![\p{L}\p{N}_-])|<->|<=>|[-—]{2,}>|->|---?(?!-)|--|\.\.\./gu;
 
 const smallTextToken = "\uE000";
 const smallTextLine = /^((?:(?:[ \t]{0,3}>[ \t]?)|(?:[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+))*[ \t]{0,3})-#[ \t]+/;
@@ -431,7 +432,7 @@ export function siteMarkdown(media, profiles = []) {
   const registry = new Map(media);
   return {
     name: "site-markdown",
-    version: 15,
+    version: 16,
     profiles,
     options: { position: true },
     // Include the entries in Astro's config digest so registry edits rerender existing pages.

@@ -1,4 +1,5 @@
 ---
+import "../../styles/markdown.css";
 import PostBell from "../../components/PostBell.astro";
 import CreatePost from "../../components/CreatePost.astro";
 import AddButton from "../../components/AddButton.astro";
@@ -26,6 +27,11 @@ const { query, canEdit } = search;
   {canEdit && <CreatePost admin={search.user?.admin === true} />}
   <SiteFooter />
 </SiteLayout>
+<script>
+  // Search can add the first spoiler after the page loads.
+  import { startSpoilers } from "../../spoiler-stars";
+  startSpoilers();
+</script>
 <style>
   .post-actions { display: flex; align-items: center; width: 100%; gap: .35rem; }
   .post-actions :global(form) { min-width: 0; }

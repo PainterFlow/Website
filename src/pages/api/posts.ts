@@ -10,7 +10,7 @@ import { renderBody, renderSummary, type Attachment } from "../../markdown/post-
 import { linkMentions } from "../../server/mentions";
 import { displayText } from "../../markdown/tags.mjs";
 import { excerpt } from "../../markdown/excerpt";
-import { deploymentKey, findPost, postFileReferences, postMedia } from "../../server/posts";
+import { deploymentKey, findPost, postFileReferences, postMedia, slugPattern } from "../../server/posts";
 import { generateClientTokenFromReadWriteToken } from "@vercel/blob/client";
 import { audit } from "../../server/audit";
 import { emit } from "../../server/events";
@@ -29,9 +29,12 @@ const attachment = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   alt: z.string().trim().min(1).max(500),
 });
-const content = z.object({ body: z.string().max(250000) });
+// Outer blank lines are invisible but would count towards the long post limit.
+const content = z.object({
+  body: z.string().max(250000).transform(body => body.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd()),
+});
 const identity = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),
+  slug: z.string().regex(slugPattern),
   revision: z.number().int().positive(),
   created: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/),
 });
@@ -42,17 +45,17 @@ const input = z.discriminatedUnion("action", [
   attachment.extend({ action: z.literal("editFile"), id: z.string().uuid() }),
   z.object({ action: z.literal("deleteFile"), id: z.string().uuid() }),
   identity.extend({ action: z.literal("delete") }),
-  content.extend({ action: z.literal("preview"), summary: z.string().max(2000).default(""), slug: identity.shape.slug.optional() }),
+  content.extend({ action: z.literal("preview"), summary: z.string().trim().max(2000).default(""), slug: identity.shape.slug.optional() }),
   content.extend({
     action: z.literal("save"), title: z.string().trim().min(1).max(200),
     alignment: z.enum(["left", "center", "right"]).optional(),
-    summary: z.string().max(2000), privat: z.boolean(),
+    summary: z.string().trim().max(2000), privat: z.boolean(),
   }).extend(identity.partial().shape),
 ]);
 
 function slugForTitle(title: string) {
-  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
-  return base && base !== "drafts" ? base : "post";
+  const base = title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
+  return base && base !== "drafts" ? base : "post-" + crypto.randomUUID().slice(0, 8);
 }
 
 // Preview has no scheduled cleanup. A storage outage must not block new edits.
