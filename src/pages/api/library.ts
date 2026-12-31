@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ cookies, request, url }) => {
   if (!await hasLibrary()) return new Response(null, { status: 503, headers: privateHeaders });
   const offset = Number(url.searchParams.get("offset"));
   if (!Number.isSafeInteger(offset) || offset < 0) return new Response(null, { status: 400 });
-  const search = (url.searchParams.get("q") ?? "").trim().replace(/^@/, "").slice(0, 255);
+  const search = (url.searchParams.get("q") ?? "").replaceAll("\0", "").trim().replace(/^@/, "").slice(0, 255);
   const sql = db();
   const files = await sql`SELECT id, name, alt, mime FROM media_files
     ${search ? sql`WHERE (name || ' ' || alt) ILIKE ${"%" + search.replace(/[!%_]/g, "!$&") + "%"} ESCAPE '!'` : sql``}

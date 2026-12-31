@@ -9,7 +9,7 @@ const { posts, next } = await listPosts(before, query);
 const latest = query ? "/posts/?q=" + encodeURIComponent(query) : "/posts/";
 ---
 <section id="results" aria-label="Posts" aria-live="polite">
-  {!posts.length && <p>{process.env.DATABASE_URL ? query ? "No matching posts." : "No posts yet." : "Posts are temporarily unavailable."}</p>}
+  {!posts.length && <p>{process.env.DATABASE_URL ? before ? "No older posts." : query ? "No matching posts." : "No posts yet." : "Posts are temporarily unavailable."}</p>}
   {posts.map(post => <Post {post} canEdit={canEdit(user, post.author_id)} />)}
   {(before || next) && <nav aria-label="Post pages">
     {before && <a href={latest}>Latest posts</a>}

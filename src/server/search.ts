@@ -1,6 +1,7 @@
 import type { AstroGlobal } from "astro";
 import { limited } from "./limit";
 import { can, editor } from "./auth";
+import { slugPattern } from "./posts";
 
 export async function postSearch({ request, url, cookies, response }: Pick<AstroGlobal, "request" | "url" | "cookies" | "response">) {
   const blocked = await limited(request, "read");
@@ -12,5 +13,6 @@ export async function postSearch({ request, url, cookies, response }: Pick<Astro
   const user = process.env.DATABASE_URL ? await editor(cookies) : undefined;
   const canEdit = can(user, "post_creation");
   if (!process.env.DATABASE_URL) response.status = 503;
-  return { user, query, canEdit, before: url.searchParams.get("before") };
+  const before = url.searchParams.get("before");
+  return { user, query, canEdit, before: before && slugPattern.test(before) ? before : null };
 }
