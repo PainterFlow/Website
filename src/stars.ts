@@ -73,6 +73,8 @@ type Shape = "dynamic island" | "face" | "circle" | "horizon" | {
   points: [number, number][];
   tips: readonly (readonly [number, number, HTMLCanvasElement, number])[];
   tipPoints: [number, number][];
+  // Wide lettering is drawn larger than the other shapes, with less scatter to stay legible.
+  lettering?: boolean;
 };
 
 export async function miziusPoints() {
@@ -167,6 +169,28 @@ export async function vsqPoints() {
   return { points, tips: [], tipPoints: points };
 }
 
+export async function critismPoints() {
+  const font = "bold 300px Libron";
+  await document.fonts.load(font, "critism");
+  const mask = document.createElement("canvas");
+  const ctx = mask.getContext("2d")!;
+  // Extra space keeps the letters apart on narrow screens.
+  const spacing = 26;
+  const letters = [..."critism"];
+  ctx.font = font;
+  const metrics = ctx.measureText("critism");
+  mask.width = Math.ceil(metrics.width + spacing * (letters.length - 1));
+  mask.height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent);
+  ctx.font = font;
+  let x = 0;
+  for (const letter of letters) {
+    ctx.fillText(letter, x, metrics.actualBoundingBoxAscent);
+    x += ctx.measureText(letter).width + spacing;
+  }
+  const { points } = maskPoints(ctx);
+  return { points, tips: [], tipPoints: points, lettering: true };
+}
+
 export async function elevenPoints() {
   const font = "italic 320px Libron";
   await document.fonts.load(font, "11");
@@ -225,9 +249,10 @@ function makeStar(shape: Shape | null, width: number, height: number, size: numb
   } else if (shape && shape !== "face") {
     const pool = Math.random() < 0.04 ? shape.tipPoints : shape.points;
     const [u, v] = highlight ?? pool[Math.floor(Math.random() * pool.length)];
-    const scatter = () => highlight ? 0 : size * 0.018 * (Math.random() + Math.random() - 1);
-    x = width / 2 + size * u + scatter();
-    y = height / 2 + size * v + scatter();
+    const scatter = () => highlight ? 0 : size * (shape.lettering ? 0.004 : 0.018) * (Math.random() + Math.random() - 1);
+    const span = shape.lettering ? Math.min(size * 2.1, width * 0.9) : size;
+    x = width / 2 + span * u + scatter();
+    y = height * (shape.lettering ? 0.46 : 0.5) + span * v + scatter();
   } else if (shape === "face") {
     if (highlight) {
       [x, y] = highlight;

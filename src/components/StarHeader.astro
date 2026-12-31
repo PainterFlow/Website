@@ -34,11 +34,13 @@ const dashboard = dashboardShapes.find(tab => tab === shape);
 </header>
 
 <script>
-  import { missingPoints, miziusPoints, questionPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
+  import { critismPoints, missingPoints, miziusPoints, questionPoints, anytypePoints, birdPoints, elevenPoints, startStars, vsqPoints } from "../stars";
 
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas[data-shape]")) {
     if (canvas.dataset.shape === "mizius") {
       miziusPoints().then(points => startStars(canvas, points), () => startStars(canvas, "circle"));
+    } else if (canvas.dataset.shape === "critism") {
+      critismPoints().then(points => startStars(canvas, points));
     } else if (canvas.dataset.shape === "404") {
       startStars(canvas, missingPoints());
     } else if (canvas.dataset.shape === "dynamic island") {
