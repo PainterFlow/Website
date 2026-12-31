@@ -1,4 +1,4 @@
-export const tagPattern = /(?<![\w#])#(?=\w*[a-zA-Z])\w{3,}/g;
+export const tagPattern = /(?<![\w#/])#(?=\w*[a-zA-Z])\w{3,}/g;
 const mention = /(?<![\w@/])@u:(\w{1,32})(?!\w)/g;
 const author = /(?<![\w@/])@(\w{1,32})(?!\w)/g;
 const combined = pattern => new RegExp(tagPattern.source + "|" + pattern.source, "g");

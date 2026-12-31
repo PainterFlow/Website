@@ -13,7 +13,8 @@ Bluesky uses the 1200 by 630 Open Graph image in `public/blob-face-preview.jpg`.
 X uses the original `public/blob-face.jpg`.
 Discord reads the Components V2 preview in `src/components/LinkPreview.astro`.
 Posts and projects use the first 180 characters of paragraph text, or the
-summary or description if the page has no paragraphs.
+summary or description if the page has no paragraphs. Without either, they use
+the remaining text, such as lists and headings.
 If Discord falls back to Open Graph, it may show the same image as Bluesky.
 
 ## Email and passkeys
@@ -110,7 +111,7 @@ Use standard Markdown for bullets, emphasis, headings, links, images and code. A
 | --- | --- |
 | `__underlined__` in posts or `<u>underlined</u>` in static Markdown | Underlined text |
 | `---` on its own line after a blank line | Divider |
-| `--` | Em dash |
+| `--` or `---` inside text | Em dash |
 | `\|\| spoiler \|\|` | Click or press Enter to reveal the spoiler |
 | `->`, `--->`, `——->`, `<->`, `<=>`, `...` | →, ⟶, ⟶, ↔, ⇔, … |
 | `-# Smaller text` | Small gray paragraph |
