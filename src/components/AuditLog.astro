@@ -1,4 +1,5 @@
 ---
+import SpoilerInput from "./SpoilerInput.astro";
 import { db } from "../server/db";
 import { can, canEdit } from "../server/auth";
 import ExpandingRow from "./ExpandingRow.astro";
@@ -60,7 +61,7 @@ const href = (n: number) => "?q=" + encodeURIComponent(q) + "&page=" + n;
         <Button data-action="delete">Delete post</Button>
       </>}
       {row.restorable && can(user,"user_management") && <>
-        <input type="password" autocomplete="new-password" placeholder="New password, 15+ characters" minlength="15" maxlength="256" required />
+        <SpoilerInput aria-label="New password" autocomplete="new-password" placeholder="New password, 15+ characters" minlength="15" maxlength="256" required />
         <Button data-action="restore">Restore account</Button>
       </>}
       </footer>
