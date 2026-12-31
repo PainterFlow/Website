@@ -21,6 +21,7 @@ minecraft:
     - Twisted
     - Winter_Team_Allay
     - Winter_Team_Fox
+    - Winter_Team_Zombie
     - Yearn
     - Zombie_Horse
 socials:
