@@ -1,3 +1,8 @@
+// Outer blank lines are invisible, so they are not saved and do not count.
+export function trimBody(body: string) {
+  return body.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+}
+
 // Match PostgreSQL length(body) in posts.long_post, including emoji and newlines.
 export function isLongPost(body: string) {
   const limit = 500;
