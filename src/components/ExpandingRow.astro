@@ -84,7 +84,7 @@ const { id, label } = Astro.props;
     dialog.onclose = () => {
       animation?.cancel();
       animation = undefined;
-      const password = dialog.querySelector("input[type=password]");
+      const password = dialog.querySelector(".spoiler-field input");
       if (password instanceof HTMLInputElement) password.value = "";
     };
   }
