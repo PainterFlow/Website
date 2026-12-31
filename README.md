@@ -123,7 +123,7 @@ Use inline code to show the markers literally.
 Media mentions accept root-relative paths and HTTPS URLs. Put site media in `public/` and omit `public` from the URL. Video mentions support MP4, WebM, OGV and YouTube watch or share links. Image mentions use the file extension to recognize images.
 
 Store images in `public/cdn/` and use `/cdn/` paths in `src/md-files/md-media.yml`.
-Set `stars_shape` in project or socials Markdown front matter. Choose `blob face`, `red blobface`, `circle`, `raining stars` (`horizon`), `twitter bird` (`bird`), `eleven`, `vsq`, `anytype`, `question`, `dynamic island`, `404`, `mizius`, `settings`, `users`, `stats` or `audit`. Projects default to `eleven` and profiles to `circle`. The public stats effect uses sample curves.
+Set `stars_shape` in project or socials Markdown front matter. Choose `blob face`, `red blobface`, `circle`, `raining stars` (`horizon`), `twitter bird` (`bird`), `eleven`, `vsq`, `anytype`, `question`, `dynamic island`, `404`, `mizius`, `critism`, `settings`, `users`, `stats` or `audit`. Projects default to `eleven` and profiles to `circle`. The public stats effect uses sample curves.
 
 Set `preview: blobui-settings` in project front matter to reuse the image and alt text below on the homepage.
 
