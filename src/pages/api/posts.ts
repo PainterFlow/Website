@@ -1,4 +1,4 @@
-import { isLongPost } from "../../markdown/post-length";
+import { isLongPost, trimBody } from "../../markdown/post-length";
 import { dangerouslyDeleteByTag, waitUntil } from "@vercel/functions";
 import { optimizeImage } from "../../server/images.mjs";
 import { notifyPost } from "../../server/push";
@@ -29,10 +29,7 @@ const attachment = z.object({
   name: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/),
   alt: z.string().trim().min(1).max(500),
 });
-// Outer blank lines are invisible but would count towards the long post limit.
-const content = z.object({
-  body: z.string().max(250000).transform(body => body.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd()),
-});
+const content = z.object({ body: z.string().max(250000).transform(trimBody) });
 const identity = z.object({
   slug: z.string().regex(slugPattern),
   revision: z.number().int().positive(),

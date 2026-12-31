@@ -1,6 +1,7 @@
 ---
 import "../styles/text-field.css";
 const { id = crypto.randomUUID(), issued = false, ...attrs } = Astro.props;
+if (issued) attrs.placeholder = "••••••••••••";
 ---
 <span class="text-field account-field spoiler-field" data-issued={issued || undefined}>
   <input {id} {...attrs} type="password" readonly={issued} />
@@ -16,7 +17,11 @@ const { id = crypto.randomUUID(), issued = false, ...attrs } = Astro.props;
     const input = field.querySelector("input")!;
     const button = field.querySelector("button")!;
     const issued = field.hasAttribute("data-issued");
-    let pending: AbortController | undefined;
+    const dots = input.placeholder;
+    let password = "";
+    let loading: Promise<void> | undefined;
+    let session = 0;
+    let attempt = 0;
     let timer: number | undefined;
 
     function display(show: boolean) {
@@ -24,40 +29,55 @@ const { id = crypto.randomUUID(), issued = false, ...attrs } = Astro.props;
       button.setAttribute("aria-label", show ? "Hide password" : "Show password");
     }
     function hide() {
-      pending?.abort();
-      pending = undefined;
+      attempt++;
       window.clearTimeout(timer);
-      if (issued) { input.value = ""; input.placeholder = ""; }
+      if (issued) { input.value = ""; input.placeholder = dots; }
       display(false);
     }
-    window.addEventListener("pagehide", hide);
+    // Load the issued password ahead of the click, and keep it out of the page until it is revealed.
+    function load() {
+      const current = session;
+      return loading ??= (async () => {
+        try {
+          const response = await fetch("/api/issued-password", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+          });
+          if (response.ok && current === session) password = (await response.json()).password;
+        } catch {
+          // The next click tries again.
+        }
+        if (current === session) loading = undefined;
+      })();
+    }
+    window.addEventListener("pagehide", () => {
+      hide();
+      session++;
+      password = "";
+      loading = undefined;
+    });
     document.addEventListener("visibilitychange", () => { if (document.hidden) hide(); });
     input.form?.addEventListener("reset", hide);
     field.closest("dialog")?.addEventListener("close", hide);
-    if (issued) input.onclick = () => { if (input.type === "password") button.click(); };
+    if (issued) {
+      input.onclick = () => { if (input.type === "password") button.click(); };
+      window.addEventListener("pageshow", () => void load());
+    }
     button.hidden = false;
     button.onclick = async () => {
-      if (input.type === "text" || pending) return hide();
+      if (input.type === "text") return hide();
       if (!issued) return display(true);
 
-      pending = new AbortController();
-      const { signal } = pending;
-      display(true);
-      input.placeholder = "Loading...";
-      try {
-        const response = await fetch("/api/issued-password", {
-          signal, method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-        });
-        if (!response.ok) throw new Error();
-        const { password } = await response.json();
-        if (signal.aborted) return;
-        input.value = password;
-        timer = window.setTimeout(hide, 15000);
-      } catch {
-        if (signal.aborted) return;
-        hide();
+      const current = ++attempt;
+      // The dots stay in place if the password has not arrived yet.
+      if (!password) await load();
+      if (current !== attempt) return;
+      if (!password) {
         input.placeholder = "Password unavailable.";
+        return;
       }
+      input.value = password;
+      display(true);
+      timer = window.setTimeout(hide, 15000);
     };
   }
 </script>
@@ -66,16 +86,6 @@ const { id = crypto.randomUUID(), issued = false, ...attrs } = Astro.props;
   .reveal { background: transparent; padding: 6px; border: 0; color: inherit; cursor: pointer; }
   .reveal svg { display: block; }
   input[type=password] + button .slash { display: none; }
-  input[type=password]:not(:focus):not(:placeholder-shown),
-  [data-issued] input[type=password][placeholder=""] {
-    color: transparent;
-    background:
-      radial-gradient(circle, #ddd 1px, transparent 1.3px) 0 center / 11px 9px,
-      radial-gradient(circle, #999 1px, transparent 1.3px) 4px center / 7px 13px;
-    height: 18px;
-    max-width: 10rem;
-    margin-right: auto;
-    border-radius: 4px;
-    cursor: pointer;
-  }
+  [data-issued] input[type=password] { cursor: pointer; }
+  .text-field [placeholder^="•"]::placeholder { color: inherit; }
 </style>
