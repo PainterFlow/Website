@@ -22,6 +22,7 @@ minecraft:
     - Winter_Team_Allay
     - Winter_Team_Fox
     - Winter_Team_Zombie
+    - Winter_Winner
     - Yearn
     - Zombie_Horse
 socials:
